@@ -32,12 +32,9 @@
 	if not ok_b or type(boardinfo) ~= "table" then boardinfo = {} end
 	local ok_i, sysinfo = pcall(util.ubus, "system", "info")
 	if not ok_i or type(sysinfo) ~= "table" then sysinfo = {} end
-	local ok_n, netdevs = pcall(util.ubus, "network.device", "status")
-	if not ok_n or type(netdevs) ~= "table" then netdevs = {} end
-	local raw_mac = (type(netdevs["br-lan"]) == "table" and netdevs["br-lan"].macaddr)
-		or (type(netdevs["eth0"]) == "table" and netdevs["eth0"].macaddr)
-		or fs.readfile("/sys/class/net/br-lan/address")
+	local raw_mac = fs.readfile("/sys/class/net/br-lan/address")
 		or fs.readfile("/sys/class/net/eth0/address")
+		or fs.readfile("/sys/class/net/lan1/address")
 		or ""
 	local mac = tostring(raw_mac):gsub("%s+", ""):upper()
 	local media_url = media or "/luci-static/winbox-legacy"

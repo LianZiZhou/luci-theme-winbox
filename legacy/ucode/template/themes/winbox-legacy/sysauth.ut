@@ -6,10 +6,11 @@
 {% include('header', { blank_page: true }) %}
 
 {%
+	import { readfile } from 'fs';
+
 	const boardinfo = ubus.call('system', 'board') ?? {};
 	const sysinfo = ubus.call('system', 'info') ?? {};
-	const netdevs = ubus.call('network.device', 'status') ?? {};
-	const mac = uc(trim(netdevs['br-lan']?.macaddr ?? netdevs['eth0']?.macaddr ?? netdevs['lan1']?.macaddr ?? ''));
+	const mac = uc(trim(readfile('/sys/class/net/br-lan/address') ?? readfile('/sys/class/net/eth0/address') ?? readfile('/sys/class/net/lan1/address') ?? ''));
 	const cred_err = !!(fuser && !auth_plugin);
 	const status_err = cred_err || !!auth_plugin;
 -%}
