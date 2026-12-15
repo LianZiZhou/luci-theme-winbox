@@ -1,0 +1,112 @@
+name: Build and release
+
+# Every push is built and installed on real OpenWrt root file systems. A push to main whose version
+# has no release yet is published as one.
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      fresh: ${{ steps.version.outputs.fresh }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check
+        run: node tools/check.mjs
+
+      - name: Build
+        run: SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) node tools/build.mjs
+
+      - name: Look for an existing release
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^PKG_VERSION:=//p' Makefile)
+          release=$(sed -n 's/^PKG_RELEASE:=//p' Makefile)
+          tag=v$version
+          [ "$release" = 1 ] || tag=$tag-r$release
+          # an API error must not look like a missing release
+          existing=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName --jq '.[].tagName')
+          if grep -qxF "$tag" <<< "$existing"; then fresh=false; else fresh=true; fi
+          printf '%s\n' "version=$version" "tag=$tag" "fresh=$fresh" | tee -a "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: dist/
+          if-no-files-found: error
+
+  install:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - openwrt: 24.10.8
+            package: '*.ipk'
+          - openwrt: 25.12.6
+            package: '*.apk'
+    name: Install on OpenWrt ${{ matrix.openwrt }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: dist
+
+      - name: Install, open, remove
+        run: |
+          docker run -d --name openwrt openwrt/rootfs:x86-64-${{ matrix.openwrt }} /sbin/init
+          docker cp tools/test-install.sh openwrt:/root/
+          docker cp dist/${{ matrix.package }} openwrt:/root/
+          docker exec openwrt sh -c 'sh /root/test-install.sh /root/${{ matrix.package }}'
+
+      - name: Router log
+        if: failure()
+        run: docker exec openwrt logread || docker logs openwrt
+
+  release:
+    needs: [build, install]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.build.outputs.fresh == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: dist
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          {
+            awk -v v="$VERSION" '/^## / { on = ($2 == v); next } on' CHANGELOG.md
+            printf '\n| OpenWrt | 安装包 |\n|---|---|\n| 25.12 及以上 | `.apk` |\n| 24.10 及以下 | `.ipk` |\n'
+          } > notes.md
+          cd dist
+          sha256sum * > ../sha256sums.txt
+          cd ..
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md dist/* sha256sums.txt

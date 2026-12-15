@@ -1,0 +1,733 @@
+'use strict';
+'require baseclass';
+'require winbox.wb as wbm';
+'require winbox.mdi as mdi';
+'require winbox.table as tbl';
+'require winbox.data as dm';
+'require winbox.form as fm';
+
+/*
+ * Native windows: tables, objects and tools that talk to the router directly instead of showing a
+ * LuCI page. What they contain is described in net.js, ip.js and sys.js.
+ */
+
+const wb = wbm.api, data = dm.api;
+const tr = wb.tr;
+const defs = {};
+
+let sh = null;                   /* set by the shell: { host, apps, raise, remove, save, event, open } */
+let seq = 0;
+
+/* ------------------------------------------------------------- window basics */
+
+/* everything the shell expects from a window, page windows extend it too */
+class Pane {
+	constructor(o) {
+		const mem = wb.store('geo')?.[o.geokey] || {}, g = o.geo || {};
+
+		this.id = 'n' + (++seq);
+		this.key = o.key;
+		this.path = o.path;
+		this.geokey = o.geokey;
+		this.geo = g;
+		this.known = !!(g.w || mem.w);
+		this.win = new mdi.Win({
+			host: sh.host, title: o.title, icon: o.icon, obj: o.obj,
+			x: g.x, y: g.y, w: g.w || mem.w, h: g.h || mem.h, expanded: g.e ?? (innerWidth <= 760 && !o.small),
+			minW: o.minW ?? 300, minH: o.minH ?? 150,
+			onclose: () => this.close(), onnew: o.onnew,
+			onfocus: () => sh.raise(this),
+			onlayout: () => this.sync?.(),
+			ondrag: (on) => sh.host.classList.toggle('drag', on),
+			onchange: () => { this.remember(); sh.save(); }
+		});
+		this.r = { title: o.title, icon: o.icon, obj: o.obj, tabs: [], tab: 0 };
+	}
+
+	z(n) { this.win.el.style.zIndex = n; }
+	focused(on) { this.win.focus(on); }
+	guard() { return Promise.resolve(true); }
+
+	/* centre, then step by 20px while another window sits on the same corner */
+	cascade() {
+		if (this.geo.x != null || this.win.expanded)
+			return;
+
+		this.win.centered = true;
+
+		const l = this.win.limits(), r = this.win.rect();
+		let d = 0;
+
+		const near = (a) => { const q = a.win.rect(); return Math.abs(q.x - r.x - d) < 16 && Math.abs(q.y - r.y - d) < 16; };
+
+		while (d < 400 && sh.apps.some((a) => a !== this && !a.win.expanded && near(a)))
+			d += 20;
+
+		this.win.centered = false;
+		this.win.m.x = Math.max(0, Math.min(r.x + d, l.w - r.w));
+		this.win.m.y = Math.max(0, Math.min(r.y + d, l.h - r.h));
+		this.win.layout();
+	}
+
+	/* the size counts as chosen by the user once it differs from the one the content asked for */
+	remember() {
+		const r = this.win.rect();
+
+		if (this.win.expanded || !this.geokey || (this.auto && r.w == this.auto.w && r.h == this.auto.h))
+			return;
+
+		const geo = wb.store('geo') || {};
+
+		this.auto = null;
+
+		geo[this.geokey] = { w: r.w, h: r.h };
+		wb.store('geo', geo);
+	}
+
+	/* size from the content unless the user resized this kind of window before */
+	fit(w, h) {
+		if (!this.known) {
+			const l = this.win.limits();
+
+			this.win.setSize(Math.min(Math.max(w + 2, this.win.headWidth()), l.w - 24), wb.clamp(h + this.win.head.offsetHeight + 1, this.win.minH(), l.h - 24));
+			this.auto = this.win.rect();
+		}
+
+		this.win.layout();
+		this.cascade();
+	}
+
+	async close(force) {
+		if (!force && !await this.guard())
+			return;
+
+		if (!sh.apps.includes(this))
+			return;
+
+		this.dispose();
+		this.win.destroy();
+		sh.remove(this);
+	}
+
+	dispose() {}
+}
+
+/* ------------------------------------------------------------------- tables */
+
+class TableWin extends Pane {
+	constructor(def, tab, geo) {
+		super({ key: '@' + def.id, path: '@' + def.id, geokey: '@' + def.id, geo, title: tr(def.title), icon: def.icon, minW: 400, onnew: () => open('@' + def.id + '/' + this.tab.id, { fresh: true }) });
+
+		/* a provisional size, so that the table does not take itself for a narrow one */
+		this.win.layout();
+		this.def = def;
+		this.tabs = def.tabs.filter((t) => !t.need || t.need());
+		this.views = {};
+		this.r.tabs = this.tabs.map((t) => ({ text: tr(t.title), path: '@' + def.id + '/' + t.id, href: '#' + def.id + '/' + t.id }));
+		this.show(Math.max(0, this.tabs.findIndex((t) => t.id == tab)), true);
+	}
+
+	view(t) {
+		const v = this.views[t.id];
+
+		if (v)
+			return v;
+
+		const menu = t.add && typeof(t.add) == 'object';
+		let known = null;
+
+		/* a new entry is selected and scrolled into view as soon as it shows up */
+		const create = (d) => openObject(d, { added: () => { known = new Set(table.rows.map((r) => r.id)); } });
+		const o = {
+			key: 'n.' + this.def.id + '.' + t.id, alwaysConfirm: t.alwaysConfirm,
+			add: t.add && { text: t.addText ? tr(t.addText) : tr('New'), menu: menu ? () => t.add.map((a) => ({ text: tr(a.text), click: () => create(a.make()) })) : null, click: menu ? null : () => create(t.add()) },
+			onOpen: t.open && ((r) => { const d = t.open(r); d && openObject(d); }),
+			canOpen: (r) => !t.canOpen || t.canOpen(r),
+			canToggle: !!t.toggle, onToggle: (rows, on) => run(() => t.toggle(rows, on)),
+			onRemove: t.remove && ((rows) => run(() => t.remove(rows))),
+			canRemove: (rows) => rows.every((r) => !r.fixed),
+			actions: (rows) => (t.actions ? t.actions(rows) : []).concat(t.config ? t.config() : []).filter(Boolean).map((a) => Object.assign({}, a, { text: tr(a.text) })),
+			canReorder: !!t.move, onMove: (rows, target, after) => run(() => t.move(rows, target, after)),
+			onComment: t.comment && ((rows, text) => run(() => t.comment(rows, text))),
+			comment: t.comment && ((r) => r.comment || ''),
+			onLive: t.live === false ? null : (on) => w.pause(!on),
+			status: t.status, stick: t.stick
+		};
+		const table = new tbl.Table(o);
+		const cols = t.cols.map((c) => Object.assign({}, c, { text: tr(c.text) }));
+		const draw = () => {
+			const e = (t.wait || t.src).map((n) => data.error(n)).find((x) => x);
+
+			table.setModel(cols, t.rows().map(norm), e && !t.quiet ? clean(e) : t.empty ? tr(t.empty) : null);
+
+			const fresh = known && table.rows.find((r) => !known.has(r.id));
+
+			if (fresh) {
+				known = null;
+				table.select([ fresh.id ], fresh.id);
+				table.scrollTo(table.index(fresh.id));
+			}
+
+			if (this.waiting) {
+				this.waiting = false;
+
+				const i = table.implicit();
+
+				this.fit(i.w, i.h);
+				this.win.el.style.visibility = '';
+			}
+		};
+		const w = data.watch(t.src, draw, t.wait);
+
+		table.el.addEventListener('dragover', (ev) => { if (t.drop && ev.dataTransfer?.types.includes('Files')) { ev.preventDefault(); table.el.classList.add('drop'); } });
+		table.el.addEventListener('dragleave', (ev) => { if (!table.el.contains(ev.relatedTarget)) table.el.classList.remove('drop'); });
+		table.el.addEventListener('drop', (ev) => { table.el.classList.remove('drop'); if (t.drop && ev.dataTransfer?.files.length) { ev.preventDefault(); t.drop(ev.dataTransfer.files); } });
+
+		return (this.views[t.id] = { table, w, draw });
+	}
+
+	show(i, first) {
+		const t = this.tabs[i];
+
+		if (this.tab && this.tab !== t)
+			this.views[this.tab.id].w.pause(true);
+
+		this.tab = t;
+		this.path = '@' + this.def.id + '/' + t.id;
+		this.r.tab = i;
+
+		if (first) {
+			this.waiting = true;
+			this.win.el.style.visibility = 'hidden';
+			setTimeout(() => { if (this.waiting) { this.waiting = false; this.fit(620, 340); this.win.el.style.visibility = ''; } }, 600);
+		}
+
+		const v = this.view(t);
+
+		if (!first && v.table.live)
+			v.w.pause(false);
+
+		this.win.setTabs(this.r.tabs, i, (n) => this.show(n), (n) => open(this.r.tabs[n].path, { fresh: true }));
+		this.win.body.replaceChildren(v.table.el);
+
+		if (first && this.known)
+			this.fit();
+
+		if (!first) {
+			v.table.refresh();
+			this.focusIn();
+			sh.raise(this);
+			sh.save();
+		}
+	}
+
+	go(path) { const i = this.tabs.findIndex((t) => t.id == path.split('/')[1]); if (i >= 0 && this.tabs[i] !== this.tab) this.show(i); }
+	next(d) { if (this.tabs.length > 1) this.show((this.r.tab + d + this.tabs.length) % this.tabs.length); }
+	focusIn() { if (!this.win.el.contains(document.activeElement)) this.views[this.tab.id].table.el.focus({ preventScroll: true }); }
+	reload() { data.refresh(...this.tab.src); }
+	dispose() { for (const k in this.views) { this.views[k].w.stop(); this.views[k].table.destroy(); } }
+}
+
+/* { id, v: { col: value } } -> table row */
+function norm(r) {
+	const cells = {};
+
+	for (const k in r.v) {
+		const x = r.v[k];
+
+		if (x != null && x !== '')
+			cells[k] = typeof(x) == 'object' ? x : { t: String(x) };
+	}
+
+	return Object.assign({}, r, { cells });
+}
+
+/* failures of direct actions show up as an event */
+function run(fn) {
+	return Promise.resolve().then(fn).catch((e) => sh.event(tr('Action failed') + ': ' + clean(e), 'bad'));
+}
+
+const clean = (e) => String(e?.message || e).replace(/^RPC call to \S+ failed with (error|ubus code) -?\d+: /, '').replace(/\n[\s\S]*$/, '');
+
+/* ------------------------------------------------------------------ objects */
+
+class ObjWin extends Pane {
+	constructor(d, geo) {
+		super({ key: d.path || 'new' + seq, path: d.path, geokey: 'o.' + d.kind, geo, title: tr(d.title), icon: d.icon, obj: d.isNew ? tr('new') : d.name, minW: 240, small: true });
+
+		this.d = d;
+		this.err = E('div', { 'class': 'err', 'hidden': true });
+		this.flags = E('div', { 'class': 'flg' });
+		this.form = new fm.Form({ tabs: d.tabs, values: d.read(), ro: d.ro, onchange: () => { this.state(); this.grow(); }, onshow: () => this.grow() });
+		this.side = E('div', { 'class': 'rt', 'hidden': true });
+
+		const ro = d.ro || !d.save;
+
+		this.cancel = wb.btn({ text: tr(ro ? 'Close' : 'Cancel'), cls: 'w64', click: () => this.close() });
+		this.apply = ro || d.only ? '' : wb.btn({ text: tr('Apply'), cls: 'w64', click: () => this.save(false) });
+		this.ok = ro ? '' : wb.btn({ text: tr(d.ok || 'OK'), cls: 'w64', click: () => this.save(true) });
+		this.win.body.replaceChildren(E('div', { 'class': 'wbobj' }, [
+			this.form.top, E('div', { 'class': 'md' }, [ this.form.box, this.side ]), this.err,
+			E('div', { 'class': 'bt' }, [ this.flags, this.cancel, this.apply, this.ok ])
+		]));
+		this.win.setTabs([], 0);
+		this.buildSide();
+		this.state();
+
+		this.w = data.watch(d.src || [], () => this.refresh());
+		this.win.el.addEventListener('keydown', (ev) => {
+			if (ev.key == 'Enter' && !ev.defaultPrevented && !ev.target.matches('textarea, button') && !ev.target.closest('.wbt')) {
+				ev.preventDefault();
+				ro ? this.close() : this.save(true);
+			}
+		});
+
+		const m = this.form.measure(), sw = this.side.hidden ? 0 : this.side.offsetWidth;
+
+		this.fit(Math.max(m.w + sw + 2, m.t + 8), Math.max(this.want(), (this.side.hidden ? 0 : this.side.scrollHeight + 70), 200 * wb.settings.uiSize / 12));
+	}
+
+	/* height that shows the open tab completely */
+	want() { return this.form.content() + this.form.top.offsetHeight + this.cancel.offsetHeight + 11 + (this.err.hidden ? 0 : this.err.offsetHeight); }
+
+	/* a taller tab makes room for itself as long as the user has not chosen a size */
+	grow() {
+		if (!this.auto || this.win.expanded)
+			return;
+
+		const l = this.win.limits(), m = this.win.m, h = Math.min(this.want() + this.win.head.offsetHeight + 1, l.h - 24);
+
+		if (h <= m.h)
+			return;
+
+		m.y = Math.max(0, Math.min(m.y, l.h - h - 8));
+		this.win.setSize(m.w, h);
+		this.auto = this.win.rect();
+	}
+
+	buildSide() {
+		const d = this.d, g = [], flat = (text, icon, click) => wb.btn({ text: tr(text), icon, cls: 'flat', click });
+
+		if (d.toggle) {
+			this.sw = wb.toggle(tr('Enabled'), this.form.values['.on'], (on) => { this.form.values['.on'] = on; on === this.form.orig['.on'] ? this.form.dirty.delete('.on') : this.form.dirty.add('.on'); this.state(); });
+			g.push(E('div', { 'class': 'tg' }, [ this.sw ]));
+		}
+
+		const std = [];
+
+		if (d.copy && !d.isNew)
+			std.push(flat('Copy', 'copy', () => openObject(d.copy(this.form.values))));
+
+		if (d.remove && !d.isNew)
+			std.push(flat('Remove', 'close', async () => {
+				if (await wb.dialog({ body: E('span', {}, [ tr('Do you want to delete "%s" ?').replace('%s', d.name) ]) }))
+					this.act(() => d.remove().then(() => this.close()));
+			}));
+
+		if (std.length)
+			g.push(E('div', { 'class': 'st' }, std));
+
+		const group = (title, icon, list) => {
+			list = (list || []).filter((a) => a && (!a.show || a.show()));
+
+			if (list.length && !d.isNew)
+				g.push(E('div', { 'class': 'wbrm' }, [ E('div', { 'class': 'hh' }, [ wb.icon(icon), tr(title) ]), ...list.map((a) => flat(a.text, null, () => this.act(() => a.click(this)))) ]));
+		};
+
+		group('Actions', 'acts', d.actions);
+		group('Configuration', 'wrench', d.config);
+		this.side.replaceChildren(...g);
+		this.side.hidden = !g.length;
+	}
+
+	act(fn) {
+		this.fail('');
+
+		return Promise.resolve().then(fn).catch((e) => this.fail(clean(e)));
+	}
+
+	fail(text) {
+		this.err.hidden = !text;
+		this.err.textContent = text;
+	}
+
+	refresh() {
+		const d = this.d;
+
+		if (!d.isNew && d.gone?.())
+			return this.close(true);
+
+		if (!this.saving)
+			this.form.load(d.read());
+
+		if (this.sw && !this.form.dirty.has('.on'))
+			this.sw.set(this.form.values['.on']);
+
+		this.state();
+	}
+
+	state() {
+		const on = this.form.dirty.size > 0 || this.d.isNew;
+
+		[ this.apply, this.ok ].forEach((b) => b && b.classList.toggle('accent', on));
+
+		if (this.apply)
+			this.apply.disabled = !on || !!this.saving;
+
+		if (this.ok)
+			this.ok.disabled = !!this.saving;
+
+		this.flags.replaceChildren(...(this.d.flags && !this.d.isNew ? this.d.flags(this.form.values) : []).filter((f) => f && f[1]).map((f) => E('span', { 'class': f[2] || '' }, [ tr(f[0]) ])));
+	}
+
+	async save(close) {
+		const f = this.form;
+
+		if (this.saving)
+			return;
+
+		if (!f.validate(true))
+			return;
+
+		if (!f.dirty.size && !this.d.isNew)
+			return close && this.close();
+
+		this.fail('');
+		this.saving = true;
+		this.state();
+
+		try {
+			if (this.d.isNew)
+				this.added?.();
+
+			const sid = await this.d.save(f.values, f.dirty, this);
+
+			this.saving = false;
+
+			if (close || this.d.isNew)
+				this.close();
+
+			/* Apply on a new object keeps it open as an existing one */
+			if (!close && this.d.isNew && this.d.reopen)
+				openObject(this.d.reopen(sid, f.values));
+
+			if (!close && !this.d.isNew) {
+				f.accept();
+				this.refresh();
+			}
+		}
+		catch (e) {
+			this.saving = false;
+			this.fail(clean(e));
+			this.state();
+		}
+	}
+
+	go() {}
+	next(d) { this.form.next(d); }
+	focusIn() { if (!this.win.el.contains(document.activeElement)) this.win.el.focus({ preventScroll: true }); }
+	reload() { data.refresh(...this.d.src || []); }
+	dispose() { this.w.stop(); }
+}
+
+/* -------------------------------------------------------------------- tools */
+
+/* QueryPanel: parameters on top, live results below, Start / Stop */
+class ToolWin extends Pane {
+	constructor(def, arg, geo) {
+		super({ key: '@' + def.id, path: '@' + def.id, geokey: '@' + def.id, geo, title: tr(def.title), icon: def.icon, minW: 360, minH: 240, onnew: () => open('@' + def.id, { fresh: true }) });
+
+		const d = this.def = def.tool(arg);
+
+		this.rows = [];
+		this.err = E('div', { 'class': 'err', 'hidden': true });
+		this.form = new fm.Form({ tabs: [ { fields: d.fields } ], values: Object.assign({}, d.values) });
+		this.table = new tbl.Table({ key: 'n.' + def.id, cls: 'sub', actions: d.actions, status: () => this.text || '', stick: d.stick, onOpen: d.open && ((r) => d.open(r)) });
+		this.cols = d.cols.map((c) => Object.assign({}, c, { text: tr(c.text) }));
+		this.go1 = wb.btn({ text: '', icon: 'playf', icls: 'white', cls: 'w64 green', click: () => this.toggle() });
+		this.win.body.replaceChildren(E('div', { 'class': 'wbobj tool' }, [
+			E('div', { 'class': 'md' }, [ this.form.box ]), this.err, this.table.el,
+			E('div', { 'class': 'bt' }, [ E('div', { 'class': 'flg' }), wb.btn({ text: tr('Close'), cls: 'w64', click: () => this.close() }), this.go1 ])
+		]));
+		this.win.setTabs([], 0);
+		this.draw();
+		this.state();
+		this.win.el.addEventListener('keydown', (ev) => {
+			if (ev.key == 'Enter' && !ev.defaultPrevented && ev.target.closest('.wbform')) {
+				ev.preventDefault();
+				this.toggle();
+			}
+		});
+
+		const m = this.form.measure(), t = this.table.implicit();
+
+		this.fit(Math.max(m.w, t.w, 420), m.h + t.h + 40);
+
+		if (arg)
+			this.toggle();
+		else
+			setTimeout(() => this.form.focus(), 0);
+	}
+
+	draw() { this.table.setModel(this.cols, this.rows.map(norm)); }
+
+	state() {
+		const on = !!this.job;
+
+		this.go1.querySelector('.tx').textContent = tr(on ? 'Stop' : 'Start');
+		this.go1.querySelector('.ic').replaceWith(wb.icon(on ? 'stopf' : 'playf', 'white'));
+		this.go1.classList.toggle('green', !on);
+		this.go1.classList.toggle('red', on);
+	}
+
+	async toggle() {
+		if (this.job) {
+			this.job.stopped = true;
+			this.job = null;
+
+			return this.state();
+		}
+
+		if (!this.form.validate(true))
+			return;
+
+		const job = this.job = { stopped: false };
+
+		this.err.hidden = true;
+		this.rows = [];
+		this.text = '';
+		this.draw();
+		this.state();
+
+		try {
+			await this.def.run(this.form.values, {
+				get stopped() { return job.stopped; },
+				put: (row) => { if (job.stopped) return; const i = this.rows.findIndex((r) => r.id == row.id); i < 0 ? this.rows.push(row) : this.rows[i] = row; this.draw(); },
+				text: (t) => { if (!job.stopped) { this.text = t; this.table.foot(); } }
+			});
+		}
+		catch (e) {
+			this.err.hidden = false;
+			this.err.textContent = clean(e);
+		}
+
+		if (this.job === job) {
+			this.job = null;
+			this.state();
+		}
+	}
+
+	go() {}
+	next() {}
+	focusIn() { if (!this.win.el.contains(document.activeElement)) this.form.focus(); }
+	reload() { this.job || this.toggle(); }
+	dispose() { if (this.job) this.job.stopped = true; this.table.destroy(); }
+}
+
+/* ------------------------------------------------------------- UCI helpers */
+
+const isOn = (v, def) => v == null ? !!def : /^(1|on|true|yes|enabled)$/.test(v);
+const opt = (f) => f.o === undefined ? f.id : f.o;
+
+/*
+ * Object backed by one UCI section. o: { cfg, type, sid, kind, title, icon, name, tabs, src, toggle: { o, inv, def },
+ *   make(values) -> section name, preset, after(tx, sid, values, isNew, dirty), drop(tx), path, reopen, ... }
+ * With "virtual" the object exists even without a section: sid is a function then and the section is
+ * created, with the values in "virtual", when something is changed.
+ */
+function uciObject(o) {
+	const cur = () => typeof(o.sid) == 'function' ? o.sid() : o.sid;
+	const sec = () => cur() != null ? data.section(o.cfg, cur()) : null;
+	const fields = [].concat(...o.tabs.map((t) => t.fields)).filter((f) => f && f.id && !f.live);
+	const isNew = o.sid == null && !o.virtual;
+
+	const read = () => {
+		const s = sec() || {}, v = {};
+
+		fields.forEach((f) => {
+			const raw = s[opt(f)];
+
+			if (f.get)
+				v[f.id] = f.get(s, cur());
+			else if (f.type == 'check')
+				v[f.id] = f.inv ? !isOn(raw, !f.def) : isOn(raw, f.def);
+			else if (f.multi)
+				v[f.id] = data.list(raw);
+			else
+				v[f.id] = raw == null ? (f.def ?? '') : Array.isArray(raw) ? raw.join(' ') : String(raw);
+		});
+
+		if (o.toggle)
+			v['.on'] = o.toggle.inv ? !isOn(s[o.toggle.o], !(o.toggle.def ?? true)) : isOn(s[o.toggle.o], o.toggle.def ?? true);
+
+		return isNew ? Object.assign(v, o.preset) : v;
+	};
+
+	/* option values for UCI, null removes the option */
+	const write = (values, only) => {
+		const out = {};
+
+		fields.forEach((f) => {
+			const k = opt(f), v = values[f.id];
+
+			if (!k || f.put || (only && !only.has(f.id)))
+				return;
+
+			/* options of hidden fields do not apply to this object any more */
+			if (f.show && !f.show(values))
+				out[k] = out[k] ?? null;
+			else if (f.type == 'check')
+				out[k] = v === !!f.def ? null : (v !== !!f.inv ? '1' : '0');
+			else
+				out[k] = data.empty(v) || (f.def != null && v === f.def && !f.keep) ? null : f.multi && f.join ? v.join(' ') : v;
+		});
+
+		if (o.toggle && (!only || only.has('.on')))
+			out[o.toggle.o] = values['.on'] === (o.toggle.def ?? true) ? null : o.toggle.inv ? (values['.on'] ? '0' : '1') : (values['.on'] ? '1' : '0');
+
+		return out;
+	};
+
+	const label = (verb, name) => tr(verb) + ': ' + tr(o.title) + (name ? ' ' + name : '');
+
+	return Object.assign({
+		isNew, read, src: [ 'uci:' + o.cfg ], gone: () => !sec(),
+		save: async (values, dirty) => {
+			let sid = cur();
+
+			await data.commit(label(isNew ? 'add' : 'change', isNew ? o.namer?.(values) : o.name), (tx) => {
+				/* switching a type field changes which options are valid */
+				const all = isNew || fields.some((f) => f.type && f.reset && dirty.has(f.id));
+
+				if (sid == null) {
+					const name = o.make?.(values), h = tx.add(o.cfg, o.type, name, Object.assign(write(values, isNew ? null : dirty), o.virtual));
+
+					sid = name || h;
+				}
+				else {
+					const ch = write(values, all ? null : dirty);
+
+					if (Object.keys(ch).length)
+						tx.set(o.cfg, sid, ch);
+				}
+
+				fields.forEach((f) => { if (f.put && (isNew || dirty.has(f.id))) f.put(tx, sid, values[f.id], values, isNew); });
+				o.after?.(tx, sid, values, isNew, dirty);
+			});
+
+			return sid?.sid ?? sid;
+		},
+		remove: isNew || o.fixed ? null : () => data.commit(label('remove', o.name), (tx) => { tx.del(o.cfg, cur()); o.drop?.(tx); })
+	}, o, o.src ? { src: [ 'uci:' + o.cfg ].concat(o.src) } : {});
+}
+
+/* common table operations on UCI rows; a row carries its section name in .sid */
+const uci = {
+	toggle: (cfg, rows, on, o) => data.commit(tr(on ? 'enable' : 'disable') + ': ' + rows.map((r) => r.name || r.id).join(', '), (tx) => rows.forEach((r) => {
+		const def = o?.def ?? true;
+
+		if (r.sid)
+			tx.set(cfg, r.sid, { [o?.o || 'enabled']: on === def ? null : o?.inv ? (on ? '0' : '1') : (on ? '1' : '0') });
+	})),
+	remove: (cfg, rows, extra) => data.commit(tr('remove') + ': ' + rows.map((r) => r.name || r.id).join(', '), (tx) => rows.forEach((r) => { if (r.sid) { tx.del(cfg, r.sid); extra?.(tx, r); } })),
+	comment: (cfg, rows, text, o) => data.commit(tr('comment') + ': ' + (text || rows[0].name || ''), (tx) => rows.forEach((r) => r.sid && tx.set(cfg, r.sid, { [o || 'name']: text || null }))),
+	move: (cfg, rows, target, after) => data.commit(tr('move') + ': ' + rows.map((r) => r.name || r.id).join(', '), (tx) => {
+		const ids = rows.map((r) => r.sid), all = data.sections(cfg).map((s) => s['.name']).filter((s) => !ids.includes(s));
+
+		all.splice(all.indexOf(target.sid) + (after ? 1 : 0), 0, ...ids);
+		tx.order(cfg, all);
+	})
+};
+
+/* ---------------------------------------------------------------- registry */
+
+function openObject(d, o) {
+	const old = d.path && sh.apps.find((a) => a.key == d.path);
+
+	if (old) {
+		sh.raise(old);
+
+		return old;
+	}
+
+	const a = new ObjWin(d, o?.geo);
+
+	a.added = o?.added;
+	sh.push(a);
+
+	if (d.isNew || d.focus)
+		setTimeout(() => a.form.focus(), 0);
+
+	return a;
+}
+
+/* open("@interfaces/iface:lan") */
+function open(path, o) {
+	const [ , id, arg ] = /^@([^\/]+)\/?(.*)$/.exec(path) || [], def = defs[id];
+
+	if (!def)
+		return false;
+
+	const old = !o?.fresh && sh.apps.slice().reverse().find((a) => a.key == '@' + id);
+
+	if (arg && arg.includes(':') && def.objects) {
+		const k = arg.slice(0, arg.indexOf(':')), name = arg.slice(k.length + 1);
+		const ready = data.load(...(def.objects[k].src || []));
+
+		ready.then(() => { const d = def.objects[k].make(name); if (d && !d.gone?.()) openObject(d, o); }).catch(() => {});
+
+		return true;
+	}
+
+	if (old && !def.object) {
+		sh.raise(old);
+
+		if (arg && !def.tool)
+			old.go(path);
+
+		if (!def.tool || !o?.arg)
+			return true;
+
+		old.close();
+	}
+
+	if (def.object) {
+		data.load(...(def.src || [])).then(() => openObject(Object.assign(def.object(), { path: '@' + id }), o)).catch((e) => sh.event(tr('Action failed') + ': ' + clean(e), 'bad'));
+
+		return true;
+	}
+
+	if (def.run) {
+		def.run();
+
+		return true;
+	}
+
+	sh.push(def.tool ? new ToolWin(def, o?.arg, o?.geo) : new TableWin(def, arg, o?.geo));
+
+	return true;
+}
+
+const api = {
+	Pane, open, openObject, uciObject, uci, isOn, run, clean,
+	init: (shell) => { sh = shell; },
+	event: (...a) => sh.event(...a),
+	openPage: (p) => sh.open(p),
+	hasPage: (p) => sh.has(p),
+	redraw: (key) => sh.apps.forEach((a) => { if (a.key == key && a.views) a.views[a.tab.id].draw(); }),
+	define: (...list) => list.forEach((d) => { defs[d.id] = d; }),
+	defs,
+	/* native window that replaces a LuCI page */
+	replaces(path) {
+		for (const id in defs) {
+			const m = defs[id].pages && Object.keys(defs[id].pages).find((p) => path == p || path.startsWith(p + '/'));
+
+			if (m && (!defs[id].need || defs[id].need()))
+				return '@' + id + (defs[id].pages[path] || defs[id].pages[m] ? '/' + (defs[id].pages[path] || defs[id].pages[m]) : '');
+		}
+
+		return null;
+	}
+};
+
+return baseclass.extend({ __init__() { this.api = api; } });

@@ -1,0 +1,30 @@
+{#
+ luci-theme-winbox - WinBox 4 style desktop for LuCI
+ Licensed to the public under the Apache License 2.0.
+-#}
+
+{% include('header', { blank_page: true }) %}
+
+<div class="wbl-top"><span id="wbl-brand"></span><span id="wbl-set"></span></div>
+<div class="wbl">
+	<form class="wbl-form" method="post" id="wbl-form">
+		<div class="wbl-logo" id="wbl-logo"></div>
+		<div class="wbl-grid">
+			<div class="st{{ fuser ? ' err' : '' }}" id="wbl-status" data-error="{{ fuser ? 1 : 0 }}">{{ fuser ? _('Invalid username and/or password! Please try again.') : '' }}</div>
+			<label for="wbl-host" data-t="Connect to">Connect to</label>
+			<input class="wbf" id="wbl-host" type="text" spellcheck="false" autocomplete="off" />
+			<label for="luci_username" data-t="Login">{{ _('Username') }}</label>
+			<input class="wbf half" name="luci_username" id="luci_username" type="text" autocomplete="username" value="{{ entityencode(duser, true) }}" />
+			<label for="luci_password" data-t="Password">{{ _('Password') }}</label>
+			<input class="wbf half" name="luci_password" id="luci_password" type="password" autocomplete="current-password" autofocus />
+			<div class="bt">
+				<button type="submit" class="wbb accent w64" id="wbl-go"><span class="tx" data-t="Connect">{{ _('Log in') }}</span></button>
+				<button type="button" class="wbb" id="wbl-save" hidden><span class="tx" data-t="Save to list">Save to list</span></button>
+			</div>
+		</div>
+	</form>
+	<div class="wbl-side"><div class="hd"><div class="wbtabs"><button type="button" class="on" data-t="Saved">Saved</button></div></div></div>
+</div>
+<script>L.require('winbox.login')</script>
+
+{% include('footer', { blank_page: true }) %}

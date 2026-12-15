@@ -1,0 +1,84 @@
+{
+	"luci-theme-winbox": {
+		"description": "Grant access to the native windows of the WinBox theme",
+		"read": {
+			"cgi-io": [ "exec" ],
+			"ubus": {
+				"file": [ "exec", "list", "read", "stat" ],
+				"iwinfo": [ "assoclist", "countrylist", "freqlist", "info", "scan" ],
+				"log": [ "read" ],
+				"luci": [ "getConntrackList", "getLEDs", "getMountPoints", "getProcessList", "getTimezones" ],
+				"luci-rpc": [ "getBoardJSON", "getDHCPLeases", "getHostHints", "getNetworkDevices", "getWirelessDevices" ],
+				"luci.wireguard": [ "getWgInstances" ],
+				"network": [ "get_proto_handlers" ],
+				"network.device": [ "status" ],
+				"network.interface": [ "dump" ],
+				"rc": [ "list" ],
+				"system": [ "board", "info" ],
+				"uci": [ "changes", "get" ]
+			},
+			"file": {
+				"/proc/stat": [ "read" ],
+				"/sys/class/net/*/brforward": [ "read" ],
+				"/sys/class/net/*/brport/port_no": [ "read" ],
+				"/etc/crontabs/root": [ "read" ],
+				"/etc/dropbear/authorized_keys": [ "read" ],
+				"/etc/rc.local": [ "read" ],
+				"/sbin/ip -[46] -j neigh show": [ "exec" ],
+				"/sbin/ip -[46] -j route show table all": [ "exec" ],
+				"/sbin/ip -[46] -j rule show": [ "exec" ],
+				"/usr/sbin/nft --terse --json list ruleset": [ "exec" ],
+				"/bin/ping": [ "exec", "list" ],
+				"/bin/traceroute": [ "exec", "list" ],
+				"/usr/bin/ping": [ "exec", "list" ],
+				"/usr/bin/traceroute": [ "exec", "list" ],
+				"/usr/bin/nslookup": [ "exec", "list" ]
+			},
+			"uci": [ "dhcp", "dropbear", "firewall", "network", "system", "uhttpd", "wireless" ]
+		},
+		"write": {
+			"ubus": {
+				"file": [ "exec", "write" ],
+				"hostapd.*": [ "del_client" ],
+				"luci": [ "setLocaltime", "setPassword" ],
+				"luci.wireguard": [ "generateKeyPair", "generatePsk" ],
+				"rc": [ "init" ],
+				"system": [ "reboot" ],
+				"uci": [ "add", "apply", "confirm", "delete", "order", "set" ]
+			},
+			"file": {
+				"/bin/kill": [ "exec" ],
+				"/etc/init.d/cron reload": [ "exec" ],
+				"/sbin/ifdown": [ "exec" ],
+				"/sbin/ifup": [ "exec" ],
+				"/sbin/wifi": [ "exec" ],
+				"/etc/crontabs/root": [ "write" ],
+				"/etc/dropbear/authorized_keys": [ "write" ],
+				"/etc/rc.local": [ "write" ]
+			},
+			"uci": [ "dhcp", "dropbear", "firewall", "network", "system", "uhttpd", "wireless" ]
+		}
+	},
+
+	"luci-theme-winbox-files": {
+		"description": "Grant access to all files (Files window of the WinBox theme)",
+		"read": {
+			"cgi-io": [ "download" ],
+			"ubus": {
+				"file": [ "list", "read", "stat" ]
+			},
+			"file": {
+				"/*": [ "list", "read" ]
+			}
+		},
+		"write": {
+			"cgi-io": [ "upload" ],
+			"ubus": {
+				"file": [ "remove", "write" ]
+			},
+			"file": {
+				"/*": [ "write" ]
+			}
+		}
+	}
+}
