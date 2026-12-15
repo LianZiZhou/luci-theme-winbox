@@ -14,7 +14,7 @@
 		end
 	end
 
-	local ver = '2.0.1'
+	local ver = '2.0.2'
 	local sys = require "luci.sys"
 	local util = require "luci.util"
 	local http = require "luci.http"
@@ -75,7 +75,7 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1">
 		<meta name="darkreader-lock">
 		<link rel="stylesheet" href="<%= esc(media_url) %>/cascade.css?v=<%= ver %>">
-		<link rel="icon" href="<%= esc(media_url) %>/logo.svg" sizes="any">
+		<link rel="icon" href="<%= esc(media_url) %>/logo.svg" type="image/svg+xml" sizes="any">
 		<% if page_node and page_node.css then %>
 		<link rel="stylesheet" href="<%= esc(res_url) %>/<%= esc(page_node.css) %>">
 		<% end %>
@@ -87,7 +87,7 @@
 		<% if has_xhr_js then %>
 		<script src="<%= esc(res_url) %>/xhr.js?v=<%= ver %>"></script>
 		<% end %>
-		<% if has_cbi_js then %>
+		<% if has_cbi_js and not blank_page then %>
 		<script src="<%= esc(res_url) %>/cbi.js?v=<%= ver %>"></script>
 		<% end %>
 		<script>
@@ -99,7 +99,7 @@
 
 				/* avoid a flash of the wrong theme before the scripts run */
 				r.setAttribute('data-darkmode', s.themeMode == 1 || (!s.themeMode && matchMedia('(prefers-color-scheme: dark)').matches));
-				window.WB = { frame: !!(fe && fe.wbHost), host: fe && fe.wbHost, nopw: <%= nopw and 'true' or 'false' %> };
+				window.WB = { frame: !!(fe && fe.wbHost), host: fe && fe.wbHost, media: "<%= esc(media_url) %>", board: { hostname: "<%= esc(hostname) %>", model: "<%= esc(boardinfo.model or '') %>", release: { description: "<%= esc((type(boardinfo.release) == 'table' and boardinfo.release.description) or '') %>", version: "<%= esc((type(boardinfo.release) == 'table' and boardinfo.release.version) or '') %>" } }, nopw: <%= nopw and 'true' or 'false' %> };
 
 				/* a script that could not be fetched, for example while the network restarts, is tried again */
 				WB.retry = function() {
@@ -112,10 +112,19 @@
 				};
 				WB.ready = function() { try { sessionStorage.removeItem('winbox.try.' + (window.name || 'top')); } catch (e) {} };
 				WB.start = function(name) {
+					var go = function() {
+						if (window.L && L.require)
+							L.require(name).then(name == 'winbox.shell' ? null : WB.ready, WB.retry);
+						else
+							WB.retry();
+					};
+
 					if (window.L && L.require)
-						L.require(name).then(name == 'winbox.shell' ? null : WB.ready, WB.retry);
+						go();
+					else if (d.readyState == 'loading')
+						d.addEventListener('DOMContentLoaded', go, { once: true });
 					else
-						WB.retry();
+						go();
 				};
 
 				<% if desktop then %>
@@ -187,6 +196,12 @@
 					return WB.host.loggedout();
 
 				r.className = '<%= blank_page and 'wb-login' or 'wb-public' %>';
+				<% if blank_page then %>
+				window.addEventListener('unhandledrejection', function(e) {
+					if (e && e.reason && /RPC call to uci\//.test(String(e.reason.message || e.reason)))
+						e.preventDefault();
+				});
+				<% end %>
 				<% end %>
 			})(document, document.documentElement);
 		</script>
@@ -210,7 +225,7 @@
 		<% if has_xhr_js then %>
 		<script src="<%= esc(res_url) %>/xhr.js?v=<%= ver %>"></script>
 		<% end %>
-		<% if has_cbi_js then %>
+		<% if has_cbi_js and not blank_page then %>
 		<script src="<%= esc(res_url) %>/cbi.js?v=<%= ver %>"></script>
 		<% end %>
 		<style>
@@ -218,9 +233,10 @@
 			.wbc-app { position: fixed; inset: 0; display: grid; grid-template: auto minmax(0, 1fr) auto / 210px minmax(0, 1fr); }
 			.wbc-app.wbc-nomenu { grid-template-columns: minmax(0, 1fr); }
 			.wbc-left { grid-row: 1 / 4; grid-column: 1; display: flex; flex-direction: column; background: var(--body); border-right: 1px solid var(--workspace); min-height: 0; z-index: 20; }
-			.wbc-logo { display: flex; align-items: center; gap: 8px; padding: 10px 12px; color: var(--laccent); text-decoration: none; font-weight: var(--w7); font-size: calc(var(--fs) + 3px); border-bottom: 1px solid var(--borderlight); }
+			.wbc-logo { display: flex; align-items: center; gap: 6px; padding: 8px 12px; color: var(--laccent); text-decoration: none; font-weight: var(--w7); font-size: calc(16 * var(--f)); border-bottom: 1px solid var(--borderlight); }
 			.wbc-logo:hover { color: var(--laccent); }
-			.wbc-logo svg { width: 20px; height: 20px; flex: none; }
+			.wbc-logo svg { width: 20px; height: 20px; flex: none; color: #293239; }
+			:root[data-darkmode="true"] .wbc-logo svg { color: #FFFFFF; }
 			.wbc-menu { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 0; }
 			.wbc-ms { display: flex; align-items: center; justify-content: space-between; width: 100%; border: 0; background: transparent; color: var(--fade); text-transform: uppercase; font-size: calc(var(--fs) - 2px); font-weight: var(--w7); letter-spacing: .4px; padding: 7px 10px 7px 12px; cursor: pointer; text-align: left; }
 			.wbc-ms:hover { color: var(--laccent); background: rgb(var(--base) / .06); }
@@ -232,7 +248,7 @@
 			.wbc-mi:hover { background: rgb(var(--base) / .1); color: var(--laccent); }
 			.wbc-mi.on { background: var(--tbact2); color: var(--laccent); font-weight: var(--w6); border-left: 2px solid var(--primary); padding-left: 18px; }
 			.wbc-mi.top.on { padding-left: 10px; }
-			.wbc-hdr { grid-column: 2; display: flex; align-items: center; gap: 6px; background: var(--body); border-bottom: 1px solid var(--border); padding: 4px 8px; min-height: 36px; min-width: 0; }
+			.wbc-hdr { grid-column: 2; display: flex; align-items: center; gap: 6px; background: var(--body); border-bottom: 1px solid var(--border); padding: 3px 8px; min-height: 30px; min-width: 0; }
 			.wbc-app.wbc-nomenu .wbc-hdr, .wbc-app.wbc-nomenu .wbc-body, .wbc-app.wbc-nomenu .wbc-foot { grid-column: 1; }
 			.wbc-hdr .burger { display: none; }
 			.wbc-hdr .title { font-weight: var(--w6); color: var(--laccent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -340,8 +356,8 @@
 			<div class="wbc-mask" onclick="WBClassic.toggleMenu()"></div>
 			<aside class="wbc-left" id="wbc-left">
 				<a class="wbc-logo" href="<%= esc(disp.build_url(category)) %>">
-					<svg viewBox="0 0 160 170" aria-hidden="true"><path d="M73 25a14 14 0 0 1 14 0l42 24a14 14 0 0 1 7 12v48a14 14 0 0 1-7 12l-42 24a14 14 0 0 1-14 0l-42-24a14 14 0 0 1-7-12V61a14 14 0 0 1 7-12z" fill="#1192F0"/><g fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"><path d="M50 78a43 43 0 0 1 60 0M61.5 91a26 26 0 0 1 37 0"/></g><circle cx="80" cy="107" r="7" fill="#fff"/></svg>
-					<span>OpenWrt</span>
+					<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M28 3.3a8 8 0 0 1 8 0l18.6 10.7a8 8 0 0 1 4 6.9v22.2a8 8 0 0 1-4 6.9L36 60.7a8 8 0 0 1-8 0L9.4 50a8 8 0 0 1-4-6.9V20.9a8 8 0 0 1 4-6.9ZM14.61 26.61a24.6 24.6 0 0 1 34.78 0 2.1 2.1 0 0 1-2.97 2.97 20.4 20.4 0 0 0-28.84 0 2.1 2.1 0 0 1-2.97-2.97ZM21.68 33.68a14.6 14.6 0 0 1 20.64 0 2.1 2.1 0 0 1-2.97 2.97 10.4 10.4 0 0 0-14.7 0 2.1 2.1 0 0 1-2.97-2.97ZM28 44a4 4 0 1 1 8 0 4 4 0 1 1-8 0Z"/></svg>
+					<b>OpenWrt</b>
 				</a>
 				<nav class="wbc-menu">
 				<%

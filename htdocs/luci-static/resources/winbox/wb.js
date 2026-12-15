@@ -5,18 +5,25 @@
 
 /* Shared toolkit of the shell and the page frames: settings, popups, menus, tooltips, inputs, QR. */
 
-const KEY = 'winbox.settings';
 const LEGACY = !!(window.WB && window.WB.legacy);
+const KEY = LEGACY ? 'winbox.legacy.settings' : 'winbox.settings';
+const OTHER_KEY = LEGACY ? 'winbox.settings' : 'winbox.legacy.settings';
+const LANG_KEY = 'winbox.lang';
+const LEGACY_ZOOM = [ 8, 11, 14, 17, 22 ]; /* 72, 96, 120, 144, 192 DPI (75%..200% of 11px Tahoma) */
 
 const DEFAULTS = {
 	themeMode: LEGACY ? 2 : 0, /* 0 auto, 1 dark, 2 light */
 	lang: 'auto',             /* 'auto' | 'en' | 'zh-CN' | 'zh-TW' | 'fr' | 'es' | 'ru' | custom */
 	uiSize: LEGACY ? 11 : 12, spacingSize: LEGACY ? 11 : 12,
-	fontWeight: 380, accFontWeightDiff: 50, letterSpacing: 0, fontName: LEGACY ? 'Tahoma' : 'Inter',
+	fontWeight: 380, accFontWeightDiff: 50, letterSpacing: 0,
+	fontName: LEGACY ? 'Tahoma' : 'Inter', monoFontName: LEGACY ? 'Consolas' : 'JetBrains Mono',
 	hidePasswords: true, confirmTableRemove: true, confirmCloseDirty: true,
-	tableToolsInToolbar: LEGACY ? 1 : 0, hasTableColumnSeparator: true, tableRowPadding: LEGACY ? 2 : 3,
+	tableToolsInToolbar: LEGACY ? 1 : 0, hasTableColumnSeparator: true, tableRowPadding: LEGACY ? 1 : 3,
+	commentType: 'header',    /* 'header' | 'column' */
 	inlineComments: false,    /* false = WinBox ;;; comment row above item, true = Comment column */
-	resourcePanel: true, menuCollapsed: false,
+	commentColFront: false,
+	termBufferSize: 1000,
+	resourcePanel: true, menuCollapsed: false, menuSections: false, autosaveOnClose: true,
 	resItems: LEGACY
 		? { id: true, model: true, mem: true, hdd: true, cpu: true, temp: true, up: true, time: true, date: true }
 		: { id: true, model: true, mem: true, hdd: true, cpu: true, temp: true, up: true, time: true }
@@ -27,13 +34,72 @@ const watchers = [];
 const popups = [];
 let tipEl = null, tipTimer = null, tipPos = [ 0, 0 ];
 
+function readSharedLang() {
+	try {
+		const raw = localStorage.getItem(LANG_KEY);
+
+		if (!raw)
+			return null;
+
+		return raw[0] == '"' ? JSON.parse(raw) : raw;
+	}
+	catch (e) {
+		return null;
+	}
+}
+
+function syncLangStorage(lang) {
+	const val = lang || 'auto';
+
+	try { localStorage.setItem(LANG_KEY, val); } catch (e) {}
+
+	try {
+		const raw = localStorage.getItem(OTHER_KEY);
+		const other = raw ? (JSON.parse(raw) || {}) : (LEGACY ? {} : null);
+
+		if (other && typeof(other) == 'object') {
+			if (val == 'auto')
+				delete other.lang;
+			else
+				other.lang = val;
+
+			localStorage.setItem(OTHER_KEY, JSON.stringify(other));
+		}
+	}
+	catch (e) {}
+}
+
+function syncCommentPair(out, src) {
+	if (src && 'commentType' in src && !('inlineComments' in src))
+		out.inlineComments = (out.commentType === 'column');
+	else if (src && 'inlineComments' in src && !('commentType' in src))
+		out.commentType = out.inlineComments ? 'column' : 'header';
+	else {
+		out.commentType = out.commentType === 'column' ? 'column' : 'header';
+		out.inlineComments = (out.commentType === 'column');
+	}
+}
+
+function emitComments() {
+	try {
+		window.dispatchEvent(new CustomEvent('wb-comments', { detail: settings }));
+		document.dispatchEvent(new CustomEvent('wb-comments', { detail: settings }));
+	}
+	catch (e) {}
+}
+
 function load() {
 	let s = {};
 
 	try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
 
-	const out = Object.assign({}, DEFAULTS, s);
+	const sharedLang = readSharedLang();
+	const out = Object.assign({}, DEFAULTS, sharedLang ? { lang: sharedLang } : null, s);
 
+	if (sharedLang && !s.lang)
+		out.lang = sharedLang;
+
+	syncCommentPair(out, s);
 	out.resItems = Object.assign({}, DEFAULTS.resItems, s.resItems || {});
 
 	return out;
@@ -44,15 +110,16 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 function applySettings() {
 	const s = settings, st = document.documentElement.style;
-	const fs = s.uiSize, sc = s.spacingSize / 12, f = fs / 12;
+	const base = LEGACY ? 11 : 12;
+	const fs = s.uiSize, sc = s.spacingSize / base, f = fs / base;
 	const even = (n) => { const r = Math.round(n * f); return r + (r % 2); };
 	const weight = (n) => Math.min(n + s.accFontWeightDiff, 800);
-	const lh = Math.round(fs * .96875) + Math.round(fs * .2412);
+	const lh = LEGACY ? Math.round(14 * f) : (Math.round(fs * .96875) + Math.round(fs * .2412));
 	const swh = (lh + 2) - ((lh + 2) % 2), swo = Math.floor(swh / 5), swk = swh - swo * 2;
 	const swso = Math.floor(swh / 6), swsk = swh - swso * 2;
 	const vars = {
-		'--fs': fs + 'px', '--lh': lh + 'px',
-		'--f': f + 'px', '--s': sc + 'px', '--i12': even(12) + 'px', '--i20': even(20) + 'px',
+		'--fs': fs + 'px', '--lh': lh + 'px', '--zoom': String(f),
+		'--f': f + 'px', '--s': sc + 'px', '--i12': even(12) + 'px', '--i20': even(LEGACY ? 16 : 20) + 'px',
 		'--swh': swh + 'px', '--swo': swo + 'px', '--swk': swk + 'px',
 		'--swso': swso + 'px', '--swsk': swsk + 'px',
 		'--w': s.fontWeight, '--w4': weight(400), '--w5': weight(500), '--w6': weight(600), '--w7': weight(700), '--w8': weight(800),
@@ -86,9 +153,14 @@ function applySettings() {
 const changed = () => { applySettings(); watchers.slice().forEach((fn) => fn(settings)); };
 
 window.addEventListener('storage', (ev) => {
-	if (ev.key == KEY) {
+	if (ev.key == KEY || ev.key == LANG_KEY) {
+		const prevComments = settings.commentType + '|' + settings.commentColFront;
+
 		settings = load();
 		changed();
+
+		if ((settings.commentType + '|' + settings.commentColFront) != prevComments)
+			emitComments();
 	}
 });
 
@@ -480,7 +552,7 @@ function popup(o) {
 			el.style.maxHeight = '';
 
 			if (o.align == 'sub') {
-				x = rect.right - 4; y = rect.top;
+				x = LEGACY ? rect.right : rect.right - 4; y = rect.top;
 				el.style.maxHeight = (H - 24) + 'px';
 				y = Math.max(12, Math.min(y, H - 12 - el.offsetHeight));
 			}
@@ -527,16 +599,36 @@ function popup(o) {
 	return self;
 }
 
-function menu(x, y, items) {
+function menu(x, y, items, parentMenu) {
 	const el = E('div', { 'class': 'wbmenu', 'tabindex': -1 });
+	let childSub = null, subTimer = null;
+	const closeChild = () => {
+		clearTimeout(subTimer);
+		if (childSub) {
+			const c = childSub;
+
+			childSub = null;
+			c.close();
+		}
+	};
+	const closeRoot = () => {
+		if (parentMenu)
+			parentMenu.closeRoot();
+		else
+			self.close();
+	};
 	const self = {
-		el, opened: true,
+		el, opened: true, closeRoot,
 		close() {
 			if (!this.opened)
 				return;
 
 			this.opened = false;
-			popups.splice(popups.indexOf(this), 1);
+			closeChild();
+			const idx = popups.indexOf(this);
+
+			if (idx >= 0)
+				popups.splice(idx, 1);
 			el.remove();
 			api.onpopup(popups.length);
 		}
@@ -549,10 +641,84 @@ function menu(x, y, items) {
 		if (it == '-')
 			return el.appendChild(E('hr'));
 
-		el.appendChild(E('div', {
-			'class': it.enabled === false ? 'off' : '',
-			'click': () => { self.close(); it.click(); }
-		}, [ it.icon ? icons.icon(it.icon, 's12 ' + (it.icls || '')) : '', E('span', {}, [ it.text ]), it.shortcut ? E('span', { 'class': 'sc' }, [ it.shortcut ]) : '' ]));
+		const raw = String(it.text ?? '');
+		const tabIdx = raw.indexOf('\t');
+		let label = tabIdx >= 0 ? raw.slice(0, tabIdx) : raw;
+		const accel = (tabIdx >= 0 ? raw.slice(tabIdx + 1).trim() : '') || it.key || it.shortcut || '';
+		const subItems = typeof(it.items) == 'function' ? it.items : Array.isArray(it.items) ? () => it.items : null;
+		let checked = it.checked;
+
+		if (checked === undefined) {
+			if (/^✓\s*/.test(label)) {
+				checked = true;
+				label = label.replace(/^✓\s*/, '');
+			}
+			else if (/^\s{2,}/.test(label)) {
+				checked = false;
+				label = label.replace(/^\s+/, '');
+			}
+		}
+
+		if (subItems)
+			label = label.replace(/\s*[▸►>]\s*$/, '');
+
+		let children;
+
+		if (LEGACY) {
+			const gutter = E('span', { 'class': 'mc chk', 'style': 'display:inline-grid;place-items:center' }, [
+				checked ? '✓' : (it.icon ? icons.icon(it.icon, 's12 ' + (it.icls || '')) : '')
+			]);
+			const rightCol = (accel || subItems) ? E('span', { 'class': 'mk sc' }, [ accel || '▸' ]) : '';
+
+			children = [ gutter, E('span', { 'class': 'ml' }, [ label ]), rightCol ];
+		}
+		else {
+			const prefix = checked ? '✓ ' : '';
+
+			children = [
+				(it.keepIcon && it.icon) ? icons.icon(it.icon, 's12 ' + (it.icls || '')) : '',
+				E('span', {}, [ prefix + label ]),
+				subItems ? E('span', { 'class': 'sc' }, [ '▸' ]) : ((it.keepIcon && accel) ? E('span', { 'class': 'sc' }, [ accel ]) : '')
+			];
+		}
+
+		const openSubMenu = (row) => {
+			closeChild();
+			const list = subItems();
+
+			if (!list || !list.length)
+				return;
+
+			const r = row.getBoundingClientRect();
+
+			childSub = menu(r.right, r.top, list, self);
+
+			if (r.right + childSub.el.offsetWidth > innerWidth && r.left >= childSub.el.offsetWidth)
+				childSub.el.style.left = Math.max(0, r.left - childSub.el.offsetWidth) + 'px';
+		};
+
+		const row = E('div', {
+			'class': (it.enabled === false ? 'off' : '') + (checked ? ' chk' : '') + (subItems ? ' sub' : ''),
+			'pointerenter': () => {
+				clearTimeout(subTimer);
+				if (subItems && it.enabled !== false)
+					subTimer = setTimeout(() => self.opened && openSubMenu(row), 160);
+				else if (childSub)
+					subTimer = setTimeout(closeChild, 160);
+			},
+			'click': (ev) => {
+				if (subItems) {
+					ev.stopPropagation();
+
+					return openSubMenu(row);
+				}
+
+				closeRoot();
+				it.click?.();
+			}
+		}, children);
+
+		el.appendChild(row);
 	});
 
 	document.body.appendChild(el);
@@ -560,7 +726,8 @@ function menu(x, y, items) {
 	api.onpopup(popups.length);
 	el.style.left = Math.max(0, Math.min(x, innerWidth - el.offsetWidth)) + 'px';
 	el.style.top = Math.max(0, Math.min(y, innerHeight - el.offsetHeight)) + 'px';
-	el.focus({ preventScroll: true });
+	if (!parentMenu)
+		el.focus({ preventScroll: true });
 	el.addEventListener('keydown', (ev) => {
 		const list = [].filter.call(el.children, (n) => n.localName == 'div' && !n.classList.contains('off'));
 		let i = list.findIndex((n) => n.classList.contains('cur'));
@@ -571,8 +738,13 @@ function menu(x, y, items) {
 			list[i]?.classList.add('cur');
 			ev.preventDefault();
 		}
-		else if (ev.key == 'Enter') {
+		else if (ev.key == 'Enter' || (ev.key == 'ArrowRight' && list[i]?.classList.contains('sub'))) {
 			list[i]?.click();
+			ev.preventDefault();
+		}
+		else if (ev.key == 'ArrowLeft' && parentMenu) {
+			self.close();
+			parentMenu.el.focus({ preventScroll: true });
 			ev.preventDefault();
 		}
 	});
@@ -612,6 +784,46 @@ function showTip(content, above, pos) {
 	api.ontip(tipEl);
 }
 
+function showRichTip(el, main, accent, sub) {
+	hideTip();
+
+	const m = typeof(main) == 'function' ? main() : main;
+	const a = typeof(accent) == 'function' ? accent() : accent;
+	const s = typeof(sub) == 'function' ? sub() : sub;
+
+	if (!m && !a && !s)
+		return null;
+
+	const nodes = [];
+
+	if (m) nodes.push(E('span', { 'class': 'tt-main' }, [ m ]));
+	if (a) nodes.push(E('span', { 'class': 'tt-acc' }, [ a ]));
+	if (s) nodes.push(E('span', { 'class': 'tt-sub' }, [ s ]));
+
+	tipEl = E('div', { 'class': 'wbtip rich' }, nodes);
+	document.body.appendChild(tipEl);
+
+	const w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+	let x = tipPos[0], y = tipPos[1] + 20;
+
+	if (Array.isArray(el) && el.length >= 2) {
+		x = el[0];
+		y = el[1] + 20;
+	}
+	else if (el && el.getBoundingClientRect) {
+		const r = el.getBoundingClientRect();
+
+		x = r.left;
+		y = (r.bottom + h + 10 > innerHeight && r.top > h + 6) ? r.top - h - 4 : r.bottom + 4;
+	}
+
+	tipEl.style.left = Math.max(0, (x + w + 10 > innerWidth) ? innerWidth - w - 10 : x) + 'px';
+	tipEl.style.top = Math.max(0, Math.min(y, innerHeight - h - 6)) + 'px';
+	api.ontip(tipEl);
+
+	return tipEl;
+}
+
 function tip(el, content, above, delay) {
 	el.addEventListener('pointermove', (ev) => { tipPos = [ ev.clientX, ev.clientY ]; });
 	el.addEventListener('pointerenter', (ev) => {
@@ -629,10 +841,12 @@ function tip(el, content, above, delay) {
 
 /* ------------------------------------------------------------------ widgets */
 
-/* btn({ text, icon, icls, cls, title, click, ind, badge }) */
+/* btn({ text, icon, icls, cls, title, click, ind, badge, href }) */
 function btn(o) {
 	const iconOnly = o.icon && !o.text;
-	const b = E('button', { 'type': 'button', 'class': 'wbb ' + (iconOnly ? 'ico ' : '') + (o.cls || '') });
+	const b = o.href
+		? E('a', { 'href': o.href, 'role': 'button', 'class': 'wbb ' + (iconOnly ? 'ico ' : '') + (o.cls || ''), 'style': 'text-decoration:none' })
+		: E('button', { 'type': 'button', 'class': 'wbb ' + (iconOnly ? 'ico ' : '') + (o.cls || '') });
 
 	if (o.icon) {
 		const ic = icons.icon(o.icon, o.icls);
@@ -729,7 +943,7 @@ function combo(o) {
 
 	/* as wide as the widest entry */
 	if (o.fit) {
-		const cv = document.createElement('canvas').getContext('2d'), cs = getComputedStyle(document.body);
+		const cv = document.createElement('canvas').getContext('2d'), cs = getComputedStyle(document.body || document.documentElement);
 
 		cv.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
 		el.style.width = Math.ceil(Math.max(40, ...el.items.map((i) => cv.measureText(i.text).width)) * 1.04 + 34) + 'px';
@@ -755,7 +969,17 @@ function combo(o) {
 
 		list = el.items.filter((i) => !filter || (i.text + ' ' + (i.desc || '')).toLowerCase().includes(filter.toLowerCase()));
 		list.forEach((it) => {
-			const row = E('div', { 'class': 'itm' + (it.value === el.value ? ' sel' : ''), 'click': () => pick(it) }, [ it.icon ? icons.icon(it.icon, 's12 ' + (it.icls || '')) : icon ? E('span', { 'class': 'noic' }) : '', E('span', {}, [ it.text ]), it.desc ? E('span', { 'class': 'ds' }, [ it.desc ]) : '' ]);
+			const isSel = it.value === el.value;
+			let lblStyle = null;
+
+			if (o.fontPreview) {
+				const fn = String(it.text || '').replace(/["\\;{}]/g, '');
+				const fam = /^(system-ui|sans-serif|serif|monospace|ui-sans-serif|ui-monospace)$/i.test(fn) ? fn : '"' + fn + '", system-ui, sans-serif';
+
+				lblStyle = 'font-family:' + fam + (isSel ? ';text-decoration:underline' : '');
+			}
+
+			const row = E('div', { 'class': 'itm' + (isSel ? ' sel' : ''), 'click': () => pick(it) }, [ it.icon ? icons.icon(it.icon, 's12 ' + (it.icls || '')) : icon ? E('span', { 'class': 'noic' }) : '', E('span', lblStyle ? { 'style': lblStyle } : {}, [ it.text ]), it.desc ? E('span', { 'class': 'ds' }, [ it.desc ]) : '' ]);
 
 			if (it.buttons || it.button) {
 				const bs = E('span', { 'class': 'bs' });
@@ -786,7 +1010,7 @@ function combo(o) {
 		const box = fill();
 
 		pop = popup({
-			anchor: el, cls: 'list', focus: false, content: [ box, o.footer ? o.footer(() => pop.close()) : null ],
+			anchor: el, align: o.alignRight ? 'right' : 'left', cls: 'list', focus: false, content: [ box, o.footer ? o.footer(() => pop.close()) : null ],
 			onclose() { pop = null; focus = -1; if (!o.editable) sync(); }
 		});
 		pop.box = box;
@@ -884,10 +1108,15 @@ function combo(o) {
 function dialog(o) {
 	return new Promise((resolve) => {
 		const done = (v) => { ov.remove(); api.ondialog(-1); document.removeEventListener('keydown', key, true); resolve(v); };
-		const buttons = o.buttons || [
-			{ text: tr('Cancel'), value: false },
-			{ text: o.ok || tr('OK'), cls: 'accent', value: true, focus: true }
-		];
+		const buttons = o.buttons || (LEGACY
+			? [
+				{ text: o.ok || tr('OK'), cls: 'accent def', value: true, focus: true },
+				{ text: tr('Cancel'), value: false }
+			]
+			: [
+				{ text: tr('Cancel'), value: false },
+				{ text: o.ok || tr('OK'), cls: 'accent', value: true, focus: true }
+			]);
 		const key = (ev) => {
 			if (ev.key == 'Enter' && o.enter && ev.target.matches('input') && !ev.defaultPrevented) {
 				ev.preventDefault();
@@ -901,10 +1130,14 @@ function dialog(o) {
 				done(false);
 			}
 		};
-		const title = E('div', { 'class': 't' }, [
-			E('span', {}, [ o.title || tr('Confirmation needed') ]),
-			btn({ icon: 'close', cls: 'flat', title: tr('Close'), click: () => done(false) })
-		]);
+		const closeBtn = LEGACY ? btn({ cls: 'ico flat wbl-cap-cls', title: tr('Close'), click: () => done(false) }) : null;
+
+		if (closeBtn)
+			closeBtn.setAttribute('aria-label', tr('Close'));
+
+		const title = E('div', { 'class': 'dh t' }, LEGACY
+			? [ E('span', {}, [ o.title || tr('Confirmation needed') ]), closeBtn ]
+			: [ E('span', {}, [ o.title || tr('Confirmation needed') ]) ]);
 		const dlg = E('div', { 'class': 'wbdlg', 'role': 'dialog', 'aria-modal': 'true' }, [
 			title,
 			E('div', { 'class': 'c' }, [].concat(o.body)),
@@ -918,28 +1151,30 @@ function dialog(o) {
 			}))
 		]);
 
-		/* dialogs can be moved by dragging their title bar */
-		let drag = null;
+		/* Legacy Win32 dialogs can be moved by dragging their caption bar; WinBox 4 WDialog is centered & non-draggable */
+		if (LEGACY) {
+			let drag = null;
 
-		title.addEventListener('pointerdown', (ev) => {
-			if (ev.button || ev.target.closest('button'))
-				return;
+			title.addEventListener('pointerdown', (ev) => {
+				if (ev.button || ev.target.closest('button'))
+					return;
 
-			const r = dlg.getBoundingClientRect();
+				const r = dlg.getBoundingClientRect();
 
-			drag = { px: ev.clientX, py: ev.clientY, x: r.left, y: r.top };
-			title.setPointerCapture(ev.pointerId);
-		});
-		title.addEventListener('pointermove', (ev) => {
-			if (!drag)
-				return;
+				drag = { px: ev.clientX, py: ev.clientY, x: r.left, y: r.top };
+				title.setPointerCapture(ev.pointerId);
+			});
+			title.addEventListener('pointermove', (ev) => {
+				if (!drag)
+					return;
 
-			dlg.style.position = 'fixed';
-			dlg.style.left = clamp(drag.x + ev.clientX - drag.px, 0, Math.max(0, innerWidth - dlg.offsetWidth)) + 'px';
-			dlg.style.top = clamp(drag.y + ev.clientY - drag.py, 0, Math.max(0, innerHeight - dlg.offsetHeight)) + 'px';
-		});
-		title.addEventListener('pointerup', () => { drag = null; });
-		title.addEventListener('pointercancel', () => { drag = null; });
+				dlg.style.position = 'fixed';
+				dlg.style.left = clamp(drag.x + ev.clientX - drag.px, 0, Math.max(0, innerWidth - dlg.offsetWidth)) + 'px';
+				dlg.style.top = clamp(drag.y + ev.clientY - drag.py, 0, Math.max(0, innerHeight - dlg.offsetHeight)) + 'px';
+			});
+			title.addEventListener('pointerup', () => { drag = null; });
+			title.addEventListener('pointercancel', () => { drag = null; });
+		}
 
 		const ov = E('div', { 'class': 'wbov' }, [ dlg ]);
 
@@ -963,9 +1198,46 @@ function saveSettings() {
 	changed();
 }
 
+function zoom(d) {
+	if (LEGACY) {
+		if (!d) {
+			settings.uiSize = DEFAULTS.uiSize;
+			settings.spacingSize = DEFAULTS.spacingSize;
+		}
+		else {
+			let idx = 0, best = 1e9;
+
+			LEGACY_ZOOM.forEach((z, i) => {
+				const dist = Math.abs(settings.uiSize - z);
+
+				if (dist < best) { best = dist; idx = i; }
+			});
+			const next = LEGACY_ZOOM[clamp(idx + (d > 0 ? 1 : -1), 0, LEGACY_ZOOM.length - 1)];
+
+			settings.uiSize = next;
+			settings.spacingSize = next;
+		}
+	}
+	else {
+		if (!d) {
+			settings.uiSize = DEFAULTS.uiSize;
+			settings.spacingSize = DEFAULTS.spacingSize;
+		}
+		else {
+			settings.uiSize = clamp(settings.uiSize + d, 8, 30);
+			settings.spacingSize = clamp(settings.spacingSize + d, 8, 30);
+		}
+	}
+
+	saveSettings();
+}
+
+const canZoomIn = () => LEGACY ? settings.uiSize < LEGACY_ZOOM[LEGACY_ZOOM.length - 1] : settings.uiSize < 30;
+const canZoomOut = () => LEGACY ? settings.uiSize > LEGACY_ZOOM[0] : settings.uiSize > 8;
+
 const api = {
-	legacy: LEGACY, icons,
-	tr, i18n, clamp, btn, radio, toggle, slider, combo, dialog, popup, menu, tip, showTip, hideTip, closePopups,
+	legacy: LEGACY, icons, zoomSteps: LEGACY_ZOOM, zoom, canZoomIn, canZoomOut,
+	tr, i18n, clamp, btn, radio, toggle, slider, combo, dialog, popup, menu, tip, showTip, showRichTip, hideTip, closePopups,
 	copyText, downloadText, pickFile, qrSvg, qrMatrix,
 	icon: (n, c) => icons.icon(n, c),
 	hasIcon: (n) => icons.has(n),
@@ -974,24 +1246,65 @@ const api = {
 	get settings() { return settings; },
 
 	set(key, value) {
-		settings[key] = value;
+		const prevLang = settings.lang;
+		const isCommentKey = key == 'commentType' || key == 'inlineComments' || key == 'commentColFront';
+
+		if (key == 'commentType') {
+			settings.commentType = value === 'column' ? 'column' : 'header';
+			settings.inlineComments = (settings.commentType === 'column');
+		}
+		else if (key == 'inlineComments') {
+			settings.inlineComments = !!value;
+			settings.commentType = settings.inlineComments ? 'column' : 'header';
+		}
+		else {
+			settings[key] = value;
+		}
+
+		if (key == 'lang' || settings.lang !== prevLang)
+			syncLangStorage(settings.lang);
+
 		saveSettings();
+
+		if (isCommentKey)
+			emitComments();
 	},
 
 	resetSettings() {
+		const prevLang = settings.lang;
+		const prevComments = settings.commentType + '|' + settings.commentColFront;
+
 		settings = Object.assign({}, DEFAULTS, { resItems: Object.assign({}, DEFAULTS.resItems) });
+
+		if (settings.lang !== prevLang)
+			syncLangStorage(settings.lang);
+
 		saveSettings();
+
+		if ((settings.commentType + '|' + settings.commentColFront) != prevComments)
+			emitComments();
 	},
 
 	importSettings(obj) {
 		if (!obj || typeof(obj) != 'object')
 			return;
 
+		const prevLang = settings.lang;
+		const prevComments = settings.commentType + '|' + settings.commentColFront;
+
 		for (const k in DEFAULTS)
 			if (k in obj)
 				settings[k] = k == 'resItems' ? Object.assign({}, DEFAULTS.resItems, obj[k]) : obj[k];
 
+		syncCommentPair(settings, obj);
+
+		if (settings.lang !== prevLang)
+			syncLangStorage(settings.lang);
+
 		saveSettings();
+
+		if ((settings.commentType + '|' + settings.commentColFront) != prevComments)
+			emitComments();
 	},
 
 	watch(fn) { watchers.push(fn); },

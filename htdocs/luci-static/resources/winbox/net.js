@@ -356,7 +356,7 @@ const ifaces = {
 				return names.map((n) => {
 					const s = data.section('network', n), i = live(n), dev = devOf(n), off = nat.isOn(s?.disabled), z = zoneOf(n), proto = s?.proto || i?.proto || 'none';
 
-					return { id: n, name: n, sid: s && n, zone: z, disabled: off, fixed: !s || n == 'loopback', v: Object.assign({
+					return { id: n, name: n, sid: s && n, zone: z, disabled: off, fixed: !s || n == 'loopback', cls: [ (i?.dynamic || !s) ? 'dyn' : '', i?.up ? 'run' : '' ].filter(Boolean).join(' '), v: Object.assign({
 						f: flag((off ? 'X' : '') + (i?.dynamic || !s ? 'D' : '') + (i?.up ? 'R' : '')),
 						name: { t: n, icon: ifIcon(n, proto), icls: i?.up ? 'green' : 'fade' }, proto: protoName(proto), dev,
 						zone: z && { t: z, icon: 'zone', icls: zoneColor(z) }, addr: v4(i).join(', '), addr6: v6(i).join(', '),
@@ -396,7 +396,7 @@ const ifaces = {
 			rows: () => uniq(Object.keys(devs()).concat(data.sections('network', 'device').map((s) => s.name))).map((n) => {
 				const d = devs()[n], s = devSection(n), m = masterOf(n), t = devType(n);
 
-				return { id: n, name: n, sid: s?.['.name'], dtype: t, fixed: !s, v: Object.assign({
+				return { id: n, name: n, sid: s?.['.name'], dtype: t, fixed: !s, cls: [ !s ? 'dyn' : '', (d?.up && d?.link?.carrier !== false) ? 'run' : '' ].filter(Boolean).join(' '), v: Object.assign({
 					f: flag((s ? '' : 'D') + (d?.up && d?.link?.carrier !== false ? 'R' : '') + (m ? 'S' : '')), name: { t: n, icon: devIcon(n), icls: d?.up && d?.link?.carrier !== false ? 'green' : 'fade' },
 					type: tr(TYPES[t] || t), mtu: d?.mtu, rate: d ? speed(d) || (d.link?.carrier ? '' : tr('no link')) : '', mac: d?.mac, used: m || (get('ifdump') || []).filter((i) => i.device == n || i.l3_device == n).map((i) => i['interface']).join(', ')
 				}, trafficCells(n)) };
@@ -476,7 +476,7 @@ const bridge = {
 			rows: () => uniq(Object.keys(devs()).filter((n) => devs()[n].bridge).concat(allBridges().map((b) => b.name))).map((n) => {
 				const d = devs()[n], s = devSection(n), lb = !s && legacyBridge(n);
 
-				return { id: n, name: n, sid: s?.['.name'], legacyIf: lb?.['.name'], fixed: !s, v: Object.assign({ f: flag((s || lb ? '' : 'D') + (d?.up ? 'R' : '')), name: { t: n, icon: 'brdg', icls: d?.up ? 'green' : 'fade' }, ports: portsOf(n).join(', '), stp: tr((d?.stp ?? nat.isOn((s || lb)?.stp)) ? 'yes' : 'no'), vlan: tr(data.sections('network', 'bridge-vlan').some((x) => x.device == n) ? 'yes' : 'no'), mtu: d?.mtu, mac: d?.mac }, trafficCells(n)) };
+				return { id: n, name: n, sid: s?.['.name'], legacyIf: lb?.['.name'], fixed: !s, cls: [ !(s || lb) ? 'dyn' : '', d?.up ? 'run' : '' ].filter(Boolean).join(' '), v: Object.assign({ f: flag((s || lb ? '' : 'D') + (d?.up ? 'R' : '')), name: { t: n, icon: 'brdg', icls: d?.up ? 'green' : 'fade' }, ports: portsOf(n).join(', '), stp: tr((d?.stp ?? nat.isOn((s || lb)?.stp)) ? 'yes' : 'no'), vlan: tr(data.sections('network', 'bridge-vlan').some((x) => x.device == n) ? 'yes' : 'no'), mtu: d?.mtu, mac: d?.mac }, trafficCells(n)) };
 			}),
 			open: (r) => r.legacyIf ? ifaceObject(r.legacyIf) : deviceObject(r.id), add: () => deviceObject(null, { type: 'bridge', name: freeBridge(), ports: [] }), remove: (rows) => nat.uci.remove('network', rows)
 		},
@@ -492,7 +492,7 @@ const bridge = {
 					uniq(list(devs()[b]?.ports).concat(cfgPorts)).forEach((n) => {
 						const d = devs()[n], fixed = !cfgPorts.includes(n), of = (un) => vl.filter((v) => v.device == b && vports(v).some((p) => p.n == n && p.un == un)).map((v) => v.vlan).join(', ');
 
-						out.push({ id: b + '/' + n, name: n, bridge: b, fixed, v: Object.assign({ f: flag((fixed ? 'D' : '') + (d?.link?.carrier ? 'R' : 'I')), name: { t: n, icon: devIcon(n), icls: d?.link?.carrier ? 'green' : 'fade' }, bridge: b, rate: speed(d) || (d?.link?.carrier ? '' : tr('no link')), un: of(true), ta: of(false), mac: d?.mac }, trafficCells(n)) });
+						out.push({ id: b + '/' + n, name: n, bridge: b, fixed, cls: [ fixed ? 'dyn' : '', d?.link?.carrier ? 'run' : 'inv' ].filter(Boolean).join(' '), v: Object.assign({ f: flag((fixed ? 'D' : '') + (d?.link?.carrier ? 'R' : 'I')), name: { t: n, icon: devIcon(n), icls: d?.link?.carrier ? 'green' : 'fade' }, bridge: b, rate: speed(d) || (d?.link?.carrier ? '' : tr('no link')), un: of(true), ta: of(false), mac: d?.mac }, trafficCells(n)) });
 					});
 				});
 
@@ -555,7 +555,7 @@ const bridge = {
 		{
 			id: 'hosts', title: 'Hosts', src: [ 'brhosts', 'netdev', 'hints', 'uci:network' ],
 			cols: [ { id: 'f', text: '' }, { id: 'mac', text: 'MAC Address' }, { id: 'host', text: 'Host' }, { id: 'on', text: 'On Interface' }, { id: 'bridge', text: 'Bridge' }, { id: 'age', text: 'Age', align: 'right' } ],
-			rows: () => (get('brhosts') || []).filter((h, i, l) => l.findIndex((x) => x.mac == h.mac && x.port == h.port && x.bridge == h.bridge) == i).map((h) => ({ id: h.bridge + h.mac + h.port, name: h.mac, v: { f: flag(h.local ? 'DL' : 'DE'), mac: h.mac, host: data.hostName(h.mac), on: h.port && { t: h.port, icon: devIcon(h.port), icls: 'green' }, bridge: h.bridge, age: h.local ? '' : fmt.time(h.age) } }))
+			rows: () => (get('brhosts') || []).filter((h, i, l) => l.findIndex((x) => x.mac == h.mac && x.port == h.port && x.bridge == h.bridge) == i).map((h) => ({ id: h.bridge + h.mac + h.port, name: h.mac, cls: 'dyn', v: { f: flag(h.local ? 'DL' : 'DE'), mac: h.mac, host: data.hostName(h.mac), on: h.port && { t: h.port, icon: devIcon(h.port), icls: 'green' }, bridge: h.bridge, age: h.local ? '' : fmt.time(h.age) } }))
 		}
 	]
 };
@@ -670,14 +670,14 @@ const wireguard = {
 		{
 			id: 'wireguard', title: 'WireGuard', src: [ 'uci:network', 'ifdump', 'netdev', 'uci:firewall', 'protos', 'wg' ], quiet: true,
 			cols: [ { id: 'f', text: '' }, { id: 'name', text: 'Name' }, { id: 'addr', text: 'Address' }, { id: 'port', text: 'Listen Port', align: 'right' }, { id: 'key', text: 'Public Key' }, { id: 'peers', text: 'Peers', align: 'right' } ].concat(trafficCols),
-			rows: () => wgIfs().map((s) => { const n = s['.name'], i = live(n), off = nat.isOn(s.disabled); return { id: n, name: n, sid: n, disabled: off, v: Object.assign({ f: flag((off ? 'X' : '') + (i?.up ? 'R' : '')), name: { t: n, icon: 'wg', icls: i?.up ? 'green' : 'fade' }, addr: list(s.addresses).join(', '), port: wgLive(n).listen_port || s.listen_port, key: wgLive(n).public_key, peers: data.sections('network', 'wireguard_' + n).length }, trafficCells(n)) }; }),
+			rows: () => wgIfs().map((s) => { const n = s['.name'], i = live(n), off = nat.isOn(s.disabled); return { id: n, name: n, sid: n, disabled: off, cls: i?.up ? 'run' : '', v: Object.assign({ f: flag((off ? 'X' : '') + (i?.up ? 'R' : '')), name: { t: n, icon: 'wg', icls: i?.up ? 'green' : 'fade' }, addr: list(s.addresses).join(', '), port: wgLive(n).listen_port || s.listen_port, key: wgLive(n).public_key, peers: data.sections('network', 'wireguard_' + n).length }, trafficCells(n)) }; }),
 			open: (r) => ifaceObject(r.id), add: () => newIface('wireguard', 'wg', 'lan').make(), toggle: (rows, on) => nat.uci.toggle('network', rows, on, { o: 'disabled', inv: true }),
 			remove: (rows) => nat.uci.remove('network', rows, (tx, r) => { setZone(tx, r.id, null); data.sections('network', 'wireguard_' + r.id).forEach((x) => tx.del('network', x['.name'])); })
 		},
 		{
 			id: 'peers', title: 'Peers', src: [ 'uci:network', 'wg', 'ifdump' ], quiet: true,
 			cols: [ { id: 'f', text: '' }, { id: 'name', text: 'Name' }, { id: 'iface', text: 'Interface' }, { id: 'key', text: 'Public Key' }, { id: 'ep', text: 'Endpoint' }, { id: 'ips', text: 'Allowed Address' }, { id: 'rx', text: 'Rx', align: 'right' }, { id: 'tx', text: 'Tx', align: 'right' }, { id: 'hs', text: 'Last Handshake', align: 'right' } ],
-			rows: () => data.sections('network').filter((s) => /^wireguard_/.test(s['.type'])).map((s) => { const p = wgPeer(s), off = nat.isOn(s.disabled), age = +p.latest_handshake ? Date.now() / 1000 - p.latest_handshake : null; return { id: s['.name'], sid: s['.name'], name: s.description || s.public_key, comment: s.description || '', disabled: off, v: { f: flag((off ? 'X' : '') + (age != null && age < 180 ? 'R' : '')), name: { t: s.description || '', icon: 'user', icls: age != null && age < 180 ? 'green' : 'fade' }, iface: s['.type'].slice(10), key: s.public_key, ep: p.endpoint && p.endpoint != '(none)' ? p.endpoint : s.endpoint_host ? s.endpoint_host + ':' + (s.endpoint_port || 51820) : '', ips: list(s.allowed_ips).join(', '), rx: p.transfer_rx != null ? fmt.bytes(+p.transfer_rx) : '', tx: p.transfer_tx != null ? fmt.bytes(+p.transfer_tx) : '', hs: age != null ? fmt.time(age) : '' } }; }),
+			rows: () => data.sections('network').filter((s) => /^wireguard_/.test(s['.type'])).map((s) => { const p = wgPeer(s), off = nat.isOn(s.disabled), age = +p.latest_handshake ? Date.now() / 1000 - p.latest_handshake : null; return { id: s['.name'], sid: s['.name'], name: s.description || s.public_key, comment: s.description || '', disabled: off, cls: (age != null && age < 180) ? 'run' : '', v: { f: flag((off ? 'X' : '') + (age != null && age < 180 ? 'R' : '')), name: { t: s.description || '', icon: 'user', icls: age != null && age < 180 ? 'green' : 'fade' }, iface: s['.type'].slice(10), key: s.public_key, ep: p.endpoint && p.endpoint != '(none)' ? p.endpoint : s.endpoint_host ? s.endpoint_host + ':' + (s.endpoint_port || 51820) : '', ips: list(s.allowed_ips).join(', '), rx: p.transfer_rx != null ? fmt.bytes(+p.transfer_rx) : '', tx: p.transfer_tx != null ? fmt.bytes(+p.transfer_tx) : '', hs: age != null ? fmt.time(age) : '' } }; }),
 			open: (r) => peerObject(r.sid), add: () => peerObject(null, { iface: wgIfs()[0]?.['.name'] || '', allowed_ips: [] }), toggle: (rows, on) => nat.uci.toggle('network', rows, on, { o: 'disabled', inv: true }), remove: (rows) => nat.uci.remove('network', rows),
 			comment: (rows, text) => nat.uci.comment('network', rows, text, 'description'),
 			actions: (rows) => [ { text: 'Export Config / QR', icon: 'qr', enabled: rows.length == 1, click: () => exportPeerConfig(rows[0].sid) } ]
@@ -810,7 +810,7 @@ const wifi = {
 		{
 			id: 'wifi', title: 'WiFi', src: [ 'uci:wireless', 'uci:network', 'wifi', 'netdev', 'assoc' ],
 			cols: [ { id: 'f', text: '' }, { id: 'ssid', text: 'SSID' }, { id: 'mode', text: 'Mode' }, { id: 'radio', text: 'Radio' }, { id: 'chan', text: 'Channel' }, { id: 'sec', text: 'Security' }, { id: 'net', text: 'Network' }, { id: 'cl', text: 'Clients', align: 'right' } ].concat(trafficCols, [ { id: 'ifn', text: 'Interface' }, { id: 'bssid', text: 'BSSID', autohide: true } ]),
-			rows: () => wifis().map((s) => { const l = wifLive(s), i = l?.iwinfo || {}, off = nat.isOn(s.disabled), dead = off || nat.isOn(data.section('wireless', s.device)?.disabled), r = data.section('wireless', s.device), rb = radioBand(r); return { id: s['.name'], sid: s['.name'], name: s.ssid || s.mesh_id, disabled: off, v: Object.assign({ f: flag((off ? 'X' : dead ? 'I' : '') + (l && !dead ? 'R' : '')), ssid: { t: s.ssid || s.mesh_id || '', icon: 'wifi', icls: l && !dead ? 'green' : 'fade' }, mode: tr(MODES[s.mode] || s.mode || ''), radio: s.device, chan: (i.channel || r?.channel || '') + (rb && BANDS[rb] ? ' (' + BANDS[rb] + ')' : ''), sec: tr(ENC[encBase(s.encryption)] || s.encryption || 'none'), net: list(s.network).join(', '), cl: (get('assoc') || []).filter((a) => a.ifname == l?.ifname).length, ifn: l?.ifname, bssid: i.bssid }, trafficCells(l?.ifname)) }; }),
+			rows: () => wifis().map((s) => { const l = wifLive(s), i = l?.iwinfo || {}, off = nat.isOn(s.disabled), dead = off || nat.isOn(data.section('wireless', s.device)?.disabled), r = data.section('wireless', s.device), rb = radioBand(r); return { id: s['.name'], sid: s['.name'], name: s.ssid || s.mesh_id, disabled: off, cls: (l && !dead) ? 'run' : (!off && dead ? 'inv' : ''), v: Object.assign({ f: flag((off ? 'X' : dead ? 'I' : '') + (l && !dead ? 'R' : '')), ssid: { t: s.ssid || s.mesh_id || '', icon: 'wifi', icls: l && !dead ? 'green' : 'fade' }, mode: tr(MODES[s.mode] || s.mode || ''), radio: s.device, chan: (i.channel || r?.channel || '') + (rb && BANDS[rb] ? ' (' + BANDS[rb] + ')' : ''), sec: tr(ENC[encBase(s.encryption)] || s.encryption || 'none'), net: list(s.network).join(', '), cl: (get('assoc') || []).filter((a) => a.ifname == l?.ifname).length, ifn: l?.ifname, bssid: i.bssid }, trafficCells(l?.ifname)) }; }),
 			open: (r) => wifiObject(r.sid), add: () => wifiObject(null, { device: radios()[0]?.['.name'], mode: 'ap', ssid: 'OpenWrt', encryption: 'psk2', network: data.section('network', 'lan') ? [ 'lan' ] : [] }),
 			toggle: (rows, on) => nat.uci.toggle('wireless', rows, on, { o: 'disabled', inv: true }), remove: (rows) => nat.uci.remove('wireless', rows),
 			actions: () => [ { text: 'Scanner', click: () => nat.open('@wifiscan') } ]
@@ -818,7 +818,7 @@ const wifi = {
 		{
 			id: 'radios', title: 'Radios', src: [ 'uci:wireless', 'wifi' ],
 			cols: [ { id: 'f', text: '' }, { id: 'name', text: 'Name' }, { id: 'hw', text: 'Hardware' }, { id: 'band', text: 'Band' }, { id: 'chan', text: 'Channel', align: 'right' }, { id: 'ht', text: 'Channel Width' }, { id: 'pw', text: 'Tx Power', align: 'right' }, { id: 'cc', text: 'Country' } ],
-			rows: () => radios().map((s) => { const l = wlive(s['.name']), i = list(l.interfaces)[0]?.iwinfo || l.iwinfo || {}, off = nat.isOn(s.disabled), rb = radioBand(s); return { id: s['.name'], sid: s['.name'], name: s['.name'], disabled: off, v: { f: flag((off ? 'X' : '') + (l.up ? 'R' : '')), name: { t: s['.name'], icon: 'radio', icls: l.up ? 'green' : 'fade' }, hw: i.hardware?.name || s.type, band: BANDS[rb] || rb, chan: i.channel || s.channel, ht: s.htmode, pw: i.txpower != null ? i.txpower + ' dBm' : '', cc: s.country } }; }),
+			rows: () => radios().map((s) => { const l = wlive(s['.name']), i = list(l.interfaces)[0]?.iwinfo || l.iwinfo || {}, off = nat.isOn(s.disabled), rb = radioBand(s); return { id: s['.name'], sid: s['.name'], name: s['.name'], disabled: off, cls: l.up ? 'run' : '', v: { f: flag((off ? 'X' : '') + (l.up ? 'R' : '')), name: { t: s['.name'], icon: 'radio', icls: l.up ? 'green' : 'fade' }, hw: i.hardware?.name || s.type, band: BANDS[rb] || rb, chan: i.channel || s.channel, ht: s.htmode, pw: i.txpower != null ? i.txpower + ' dBm' : '', cc: s.country } }; }),
 			open: (r) => radioObject(r.sid), toggle: (rows, on) => nat.uci.toggle('wireless', rows, on, { o: 'disabled', inv: true })
 		},
 		{
@@ -871,6 +871,6 @@ const wifiscan = {
 	})
 };
 
-const api = { devs, devIcon, devItems, ifItems, zoneItems, zoneColor, zones, zoneOf, live, v4, v6, devOf, addrs, flag, uniq, ifaceObject };
+const api = { devs, devSection, devIcon, devItems, ifItems, zoneItems, zoneColor, zones, zoneOf, live, v4, v6, devOf, addrs, flag, uniq, ifaceObject, radios, wifis, radioBand, encBase, ENC, BANDS, isLegacyNet };
 
 return baseclass.extend({ __init__() { nat.define(wifi, wifiscan, ifaces, bridge, wireguard); this.api = api; } });

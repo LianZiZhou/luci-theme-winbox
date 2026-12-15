@@ -4,10 +4,11 @@
 
 /*
  * WinBox 3.43 Exact 1:1 Legacy Icon Pack for luci-theme-winbox-legacy.
- * Toolbar, control, arrow & disabled 3D embossed icons are extracted directly
- * from WinBox 3.43 PE BITMAP resources with Win10 SysColor palette remapping
- * (0x0043b1e8) and crispEdges pixel-run paths.
- * Overrides every key in winbox.icons (91 BIG + 97 SMALL) via setPack().
+ * - All 62 UI/toolbar/control/arrow/disabled bitmaps extracted directly from
+ *   winbox64.exe v3.43 PE BITMAP resources (0x0043b1e8 palette remapped).
+ * - All 22 RouterOS WinBox 3 sidebar & file-browser 16x16 icons extracted
+ *   losslessly pixel-for-pixel from genuine WinBox 3.
+ * Overrides every key in winbox.icons (98 BIG + 121 SMALL) via setPack().
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -15,15 +16,16 @@ const s = (body) => '<svg viewBox="0 0 16 16">' + body + '</svg>';
 const px = (body) => '<svg viewBox="0 0 16 16"><g shape-rendering="crispEdges">' + body + '</g></svg>';
 const dual = (act, dis) => '<svg viewBox="0 0 16 16"><g class="act" shape-rendering="crispEdges">' + act + '</g><g class="dis" shape-rendering="crispEdges">' + dis + '</g></svg>';
 
-/* Exact extracted WinBox 3.43 PE BITMAP resources (16x16, Win10 SysColor palette remapped) */
+/* Exact extracted WinBox 3.43 PE BITMAP resources (16x16) */
 const BMP_0300 = px("<path fill=\"#A0A0A0\" d=\"M4 4h8v1h-8zM4 5h2v1h-2zM5 6h1v1h-1zM5 7h2v1h-2zM6 8h1v1h-1zM6 9h2v1h-2zM7 10h1v1h-1z\"/><path fill=\"#FFF\" d=\"M10 5h2v1h-2zM10 6h1v1h-1zM9 7h2v1h-2zM9 8h1v1h-1zM8 9h2v1h-2zM8 10h1v1h-1z\"/>");
 const BMP_0301 = px("<path fill=\"#A0A0A0\" d=\"M7 4h1v1h-1zM6 5h2v1h-2zM6 6h1v1h-1zM5 7h2v1h-2zM5 8h1v1h-1zM4 9h2v1h-2z\"/><path fill=\"#FFF\" d=\"M8 4h1v1h-1zM8 5h2v1h-2zM9 6h1v1h-1zM9 7h2v1h-2zM10 8h1v1h-1zM10 9h2v1h-2zM4 10h8v1h-8z\"/>");
 const BMP_0302 = px("<path fill=\"#CBCBCB\" d=\"M4 4h8v1h-8zM4 5h2v1h-2zM5 6h1v1h-1zM5 7h2v1h-2zM6 8h1v1h-1zM6 9h2v1h-2zM7 10h1v1h-1z\"/><path fill=\"#FAFAFA\" d=\"M10 5h2v1h-2zM10 6h1v1h-1zM9 7h2v1h-2zM9 8h1v1h-1zM8 9h2v1h-2zM8 10h1v1h-1z\"/>");
 const BMP_0303 = px("<path fill=\"#CBCBCB\" d=\"M7 4h1v1h-1zM6 5h2v1h-2zM6 6h1v1h-1zM5 7h2v1h-2zM5 8h1v1h-1zM4 9h2v1h-2z\"/><path fill=\"#FAFAFA\" d=\"M8 4h1v1h-1zM8 5h2v1h-2zM9 6h1v1h-1zM9 7h2v1h-2zM10 8h1v1h-1zM10 9h2v1h-2zM4 10h8v1h-8z\"/>");
+const BMP_0304 = px("<path fill=\"#000\" d=\"M3 6h7v1h-7zM4 7h5v1h-5zM5 8h3v1h-3zM6 9h1v1h-1z\"/>");
 const BMP_0305 = px('<path fill="#FAF5EC" d="M0 0h16v16H0z"/><path fill="#A0A0A0" d="M0 0h1v1H0zM2 0h1v1H2zM4 0h1v1H4zM6 0h1v1H6zM8 0h1v1H8zM10 0h1v1H10zM12 0h1v1H12zM14 0h1v1H14zM1 1h1v1H1zM3 1h1v1H3zM5 1h1v1H5zM7 1h1v1H7zM9 1h1v1H9zM11 1h1v1H11zM13 1h1v1H13zM15 1h1v1H15z"/>');
 const BMP_0323 = px("<path fill=\"#000\" d=\"M4 4h7v1h-7zM6 6h3v2h-3zM4 8h7v1h-7zM5 9h5v1h-5zM6 10h3v1h-3zM7 11h1v1h-1z\"/>");
-const BMP_0325 = px("<path fill=\"#000\" d=\"M4 6h9v1h-9zM5 7h7v1h-7zM6 8h5v1h-5zM7 9h3v1h-3zM8 10h1v1h-1z\"/>");
-const BMP_0326 = px("<path fill=\"#000\" d=\"M8 6h1v1h-1zM7 7h3v1h-3zM6 8h5v1h-5zM5 9h7v1h-7zM4 10h9v1h-9z\"/>");
+const BMP_0325 = dual("<path fill=\"#000\" d=\"M4 6h9v1h-9zM5 7h7v1h-7zM6 8h5v1h-5zM7 9h3v1h-3zM8 10h1v1h-1z\"/>", "<path fill=\"#919991\" d=\"M4 6h9v1h-9zM5 7h7v1h-7zM6 8h5v1h-5zM7 9h3v1h-3zM8 10h1v1h-1z\"/>");
+const BMP_0326 = dual("<path fill=\"#000\" d=\"M8 6h1v1h-1zM7 7h3v1h-3zM6 8h5v1h-5zM5 9h7v1h-7zM4 10h9v1h-9z\"/>", "<path fill=\"#919991\" d=\"M8 6h1v1h-1zM7 7h3v1h-3zM6 8h5v1h-5zM5 9h7v1h-7zM4 10h9v1h-9z\"/>");
 const BMP_0329 = px("<path fill=\"#343434\" d=\"M7 4h2v3h-2zM4 7h8v2h-8zM7 9h2v3h-2z\"/>");
 const BMP_0330 = px("<path fill=\"#343434\" d=\"M4 7h8v2h-8z\"/>");
 const BMP_0331 = px("<path fill=\"#3E3E3E\" d=\"M0 0h15v1h-15zM0 1h1v13h-1zM14 1h1v13h-1zM4 4h2v1h-2zM9 4h2v1h-2zM4 5h3v1h-3zM8 5h3v1h-3zM5 6h5v1h-5zM6 7h3v1h-3zM5 8h5v1h-5zM4 9h3v1h-3zM8 9h3v1h-3zM4 10h2v1h-2zM9 10h2v1h-2zM0 14h15v1h-15z\"/><path fill=\"#FFF\" d=\"M1 1h13v1h-13zM1 2h1v12h-1z\"/><path fill=\"#EAE6EA\" d=\"M2 2h11v2h-11zM2 4h2v2h-2zM6 4h3v1h-3zM11 4h2v2h-2zM7 5h1v1h-1zM2 6h3v1h-3zM10 6h3v1h-3zM2 7h4v1h-4zM9 7h4v1h-4zM2 8h3v1h-3zM10 8h3v1h-3zM2 9h2v2h-2zM7 9h1v1h-1zM11 9h2v2h-2zM6 10h3v1h-3zM2 11h11v2h-11z\"/><path fill=\"#D5D7D5\" d=\"M13 2h1v11h-1zM2 13h12v1h-12z\"/>");
@@ -46,7 +48,8 @@ const BMP_0418 = dual("<path fill=\"#5B5B5B\" d=\"M2 2h8v1h-8zM2 3h1v9h-1zM10 3h
 const BMP_0419 = dual("<path fill=\"#7F6A3C\" d=\"M6 2h3v1h-3zM5 3h1v2h-1zM9 3h1v2h-1zM7 4h1v1h-1zM4 5h1v1h-1zM10 5h1v1h-1zM4 6h7v1h-7z\"/><path fill=\"#725E53\" d=\"M3 3h2v1h-2zM10 3h2v1h-2zM2 4h1v9h-1z\"/><path fill=\"#FFFAA6\" d=\"M6 3h3v1h-3zM6 4h1v1h-1zM5 5h2v1h-2z\"/><path fill=\"#B4966D\" d=\"M3 4h2v1h-2zM10 4h2v1h-2zM3 5h1v2h-1zM11 5h1v2h-1zM3 7h9v1h-9zM3 8h4v5h-4z\"/><path fill=\"#FFEC9D\" d=\"M8 4h1v1h-1zM7 5h3v1h-3z\"/><path fill=\"#605046\" d=\"M12 4h1v4h-1zM3 13h4v1h-4z\"/><path fill=\"#5B5B5B\" d=\"M7 8h6v1h-6zM7 9h1v5h-1zM13 9h1v1h-1zM14 10h1v4h-1zM7 14h8v1h-8z\"/><path fill=\"#FFF\" d=\"M8 9h4v1h-4zM8 10h1v1h-1zM11 10h1v1h-1zM8 11h6v1h-6zM8 12h1v1h-1zM13 12h1v1h-1zM8 13h6v1h-6z\"/><path fill=\"#858585\" d=\"M12 9h1v1h-1zM12 10h2v1h-2z\"/><path fill=\"#B9B9B9\" d=\"M9 10h2v1h-2zM9 12h4v1h-4z\"/>", "<path fill=\"#A0A0A0\" d=\"M6 2h3v1h-3zM3 3h9v1h-9zM2 4h11v5h-11zM2 9h12v1h-12zM2 10h13v3h-13zM3 13h12v1h-12zM7 14h8v1h-8z\"/><path fill=\"#FFF\" d=\"M13 5h1v4h-1zM15 11h1v4h-1zM4 14h3v1h-3zM8 15h8v1h-8z\"/>");
 const BMP_0420 = dual("<path fill=\"#A1A1A1\" d=\"M8 1h1v1h-1zM7 2h1v1h-1zM6 3h1v1h-1zM5 4h1v1h-1zM4 5h1v1h-1zM3 6h1v1h-1zM3 8h1v1h-1zM4 9h1v1h-1zM5 10h1v1h-1zM6 11h1v1h-1zM7 12h1v1h-1zM8 13h1v1h-1z\"/><path fill=\"#000\" d=\"M9 1h1v1h-1zM8 2h2v1h-2zM7 3h1v1h-1zM9 3h1v1h-1zM6 4h1v1h-1zM9 4h4v1h-4zM5 5h1v1h-1zM12 5h1v5h-1zM4 6h1v1h-1zM3 7h1v1h-1zM4 8h1v1h-1zM5 9h1v1h-1zM6 10h1v1h-1zM9 10h4v1h-4zM7 11h1v1h-1zM9 11h1v1h-1zM8 12h2v1h-2zM9 13h1v1h-1z\"/><path fill=\"#6C6CFF\" d=\"M8 3h1v1h-1zM7 4h2v1h-2zM6 5h6v1h-6zM5 6h7v1h-7z\"/><path fill=\"#0000B4\" d=\"M4 7h8v1h-8zM5 8h7v1h-7zM6 9h6v1h-6zM7 10h2v1h-2zM8 11h1v1h-1z\"/>", "<path fill=\"#A0A0A0\" d=\"M8 1h2v1h-2zM7 2h3v1h-3zM6 3h4v1h-4zM5 4h8v1h-8zM4 5h9v1h-9zM3 6h10v3h-10zM4 9h9v1h-9zM5 10h8v1h-8zM6 11h4v1h-4zM7 12h3v1h-3zM8 13h2v1h-2z\"/><path fill=\"#FFF\" d=\"M10 2h1v2h-1zM13 5h1v6h-1zM10 11h4v1h-4zM10 12h1v2h-1zM9 14h2v1h-2z\"/>");
 const BMP_0421 = dual("<path fill=\"#000\" d=\"M6 1h1v1h-1zM6 2h2v1h-2zM6 3h1v1h-1zM8 3h1v1h-1zM3 4h4v1h-4zM9 4h1v1h-1zM3 5h1v5h-1zM10 5h1v1h-1zM11 6h1v1h-1zM12 7h1v1h-1zM11 8h1v1h-1zM10 9h1v1h-1zM3 10h4v1h-4zM9 10h1v1h-1zM6 11h1v1h-1zM8 11h1v1h-1zM6 12h2v1h-2zM6 13h1v1h-1z\"/><path fill=\"#A1A1A1\" d=\"M7 1h1v1h-1zM8 2h1v1h-1zM9 3h1v1h-1zM10 4h1v1h-1zM11 5h1v1h-1zM12 6h1v1h-1zM12 8h1v1h-1zM11 9h1v1h-1zM10 10h1v1h-1zM9 11h1v1h-1zM8 12h1v1h-1zM7 13h1v1h-1z\"/><path fill=\"#6C6CFF\" d=\"M7 3h1v1h-1zM7 4h2v1h-2zM4 5h6v1h-6zM4 6h7v1h-7z\"/><path fill=\"#0000B4\" d=\"M4 7h8v1h-8zM4 8h7v1h-7zM4 9h6v1h-6zM7 10h2v1h-2zM7 11h1v1h-1z\"/>", "<path fill=\"#A0A0A0\" d=\"M6 1h2v1h-2zM6 2h3v1h-3zM6 3h4v1h-4zM3 4h8v1h-8zM3 5h9v1h-9zM3 6h10v3h-10zM3 9h9v1h-9zM3 10h8v1h-8zM6 11h4v1h-4zM6 12h3v1h-3zM6 13h2v1h-2z\"/><path fill=\"#FFF\" d=\"M13 7h1v2h-1zM12 9h2v1h-2zM11 10h2v1h-2zM4 11h2v1h-2zM10 11h2v1h-2zM9 12h2v1h-2zM8 13h2v1h-2zM7 14h2v1h-2z\"/>");
-const BMP_0440 = dual("<path fill=\"#000\" d=\"M6 4h2v5h-2zM6 10h2v2h-2z\"/>", "<path fill=\"#A0A0A0\" d=\"M6 4h2v5h-2zM6 10h2v2h-2z\"/>");
+const BMP_0440 = px("<path fill=\"#000\" d=\"M6 4h2v5h-2zM6 10h2v2h-2z\"/>");
+const BMP_0441 = px("<path fill=\"#A0A0A0\" d=\"M6 4h2v5h-2zM6 10h2v2h-2z\"/>");
 const BMP_0444 = px("<path fill=\"#000\" d=\"M8 2h1v1h-1zM7 3h3v1h-3zM6 4h5v1h-5zM5 5h7v1h-7zM4 6h9v1h-9zM4 9h9v1h-9zM5 10h7v1h-7zM6 11h5v1h-5zM7 12h3v1h-3zM8 13h1v1h-1z\"/>");
 const BMP_0445 = px("<path fill=\"#919991\" d=\"M8 3h1v1h-1zM7 4h3v1h-3zM6 5h5v1h-5zM5 6h7v1h-7zM4 7h9v1h-9z\"/><path fill=\"#000\" d=\"M4 10h9v1h-9zM5 11h7v1h-7zM6 12h5v1h-5zM7 13h3v1h-3zM8 14h1v1h-1z\"/>");
 const BMP_0446 = px("<path fill=\"#000\" d=\"M8 3h1v1h-1zM7 4h3v1h-3zM6 5h5v1h-5zM5 6h7v1h-7zM4 7h9v1h-9z\"/><path fill=\"#919991\" d=\"M4 10h9v1h-9zM5 11h7v1h-7zM6 12h5v1h-5zM7 13h3v1h-3zM8 14h1v1h-1z\"/>");
@@ -54,552 +57,149 @@ const BMP_0447 = px("<path fill=\"#000\" d=\"M4 6h9v1h-9zM5 7h7v1h-7zM6 8h5v1h-5
 const BMP_0448 = px("<path fill=\"#000\" d=\"M8 6h1v1h-1zM7 7h3v1h-3zM6 8h5v1h-5zM5 9h7v1h-7zM4 10h9v1h-9z\"/>");
 const BMP_0449 = px("<path fill=\"#919991\" d=\"M8 3h1v1h-1zM7 4h3v1h-3zM6 5h5v1h-5zM5 6h7v1h-7zM4 7h9v1h-9zM4 10h9v1h-9zM5 11h7v1h-7zM6 12h5v1h-5zM7 13h3v1h-3zM8 14h1v1h-1z\"/>");
 
-/* Crisp 16x16 Win32 / RouterOS sidebar & domain icons */
-const GLOBE = (c1, c2, badge) => s(
-	'<circle cx="8" cy="8" r="6.5" fill="' + c1 + '" stroke="#000" stroke-width="1"/>' +
-	'<path d="M2 8h12M8 1.5c2.2 1.8 3.2 4.1 3.2 6.5S10.2 12.7 8 14.5C5.8 12.7 4.8 10.4 4.8 8S5.8 3.3 8 1.5z" fill="none" stroke="' + c2 + '" stroke-width="1"/>' +
-	'<ellipse cx="6" cy="4.6" rx="2.2" ry="1.1" fill="#FFF" fill-opacity="0.5"/>' +
-	(badge || '')
-);
+/* Lossless 1:1 Authentic RouterOS WinBox 3 16x16 Pixel Icons */
+const ROS_QUICKSET = px("<path fill=\"#E6E686\" d=\"M3 1h1v1h-1zM1 3h1v2h-1zM6 4h1v1h-1zM3 6h2v1h-2z\"/><path fill=\"#EAE6A2\" d=\"M4 1h1v1h-1zM6 3h1v1h-1z\"/><path fill=\"#BCBCBC\" d=\"M11 1h2v1h-2zM10 2h1v1h-1zM13 2h1v1h-1zM9 3h1v1h-1zM14 3h1v1h-1zM11 5h1v1h-1z\"/><path fill=\"#EFEBE7\" d=\"M2 2h1v1h-1zM5 2h1v1h-1zM0 3h1v2h-1zM2 5h1v1h-1zM5 5h1v1h-1zM9 11h1v2h-1z\"/><path fill=\"#DCE024\" d=\"M3 2h1v1h-1zM2 3h1v2h-1zM5 4h1v1h-1zM3 5h2v1h-2z\"/><path fill=\"#E0E030\" d=\"M4 2h1v1h-1zM5 3h1v1h-1z\"/><path fill=\"#9E9E9E\" d=\"M11 2h1v1h-1zM10 3h1v1h-1zM9 4h1v1h-1zM10 5h1v1h-1zM11 6h1v1h-1z\"/><path fill=\"#A2A2A2\" d=\"M12 2h1v1h-1zM13 3h1v1h-1z\"/><path fill=\"#C4C4C4\" d=\"M11 3h1v1h-1z\"/><path fill=\"#E1DD19\" d=\"M3 3h2v2h-2z\"/><path fill=\"#D0D0D0\" d=\"M12 3h1v2h-1z\"/><path fill=\"#7C7C7C\" d=\"M8 4h1v1h-1z\"/><path fill=\"#B5B5B5\" d=\"M10 4h1v1h-1z\"/><path fill=\"#DBDBDB\" d=\"M11 4h1v1h-1z\"/><path fill=\"#A1A1A1\" d=\"M13 4h1v1h-1zM12 5h1v1h-1z\"/><path fill=\"#BABABA\" d=\"M14 4h1v1h-1zM13 5h1v1h-1zM12 6h1v1h-1z\"/><path fill=\"#686868\" d=\"M7 5h1v1h-1zM6 6h1v1h-1zM5 7h1v1h-1zM4 8h1v1h-1zM3 9h1v1h-1zM2 10h1v1h-1zM1 11h1v1h-1z\"/><path fill=\"#1E1E1E\" d=\"M8 5h1v1h-1zM7 6h1v1h-1zM6 7h1v1h-1zM5 8h1v1h-1zM4 9h1v1h-1zM3 10h1v1h-1zM2 11h1v1h-1z\"/><path fill=\"#737373\" d=\"M9 5h1v1h-1zM10 6h1v1h-1z\"/><path fill=\"#3B3B3B\" d=\"M8 6h2v1h-2zM7 7h1v1h-1zM6 8h1v1h-1zM5 9h1v1h-1zM4 10h1v1h-1zM3 11h1v1h-1z\"/><path fill=\"#4C4C4C\" d=\"M8 7h1v1h-1zM7 8h1v1h-1zM6 9h1v1h-1zM5 10h1v1h-1zM4 11h1v1h-1z\"/><path fill=\"#434343\" d=\"M9 7h1v1h-1zM8 8h1v1h-1zM7 9h1v1h-1zM6 10h1v1h-1zM5 11h1v1h-1zM3 12h2v1h-2z\"/><path fill=\"#212121\" d=\"M10 7h1v1h-1zM9 8h1v1h-1zM8 9h1v1h-1zM7 10h1v1h-1zM6 11h1v1h-1zM2 12h1v1h-1zM5 12h1v1h-1zM3 13h2v1h-2z\"/><path fill=\"#7A7A7A\" d=\"M11 7h1v1h-1z\"/><path fill=\"#606060\" d=\"M10 8h1v1h-1zM9 9h1v1h-1zM8 10h1v1h-1zM7 11h1v1h-1zM6 12h1v1h-1zM5 13h1v1h-1zM4 14h1v1h-1z\"/><path fill=\"#E1E141\" d=\"M10 11h1v2h-1z\"/><path fill=\"#E1E569\" d=\"M11 11h1v2h-1z\"/><path fill=\"#3F3F3F\" d=\"M1 12h1v1h-1zM2 13h1v1h-1zM3 14h1v1h-1z\"/><path fill=\"#E2E2E2\" d=\"M1 13h1v1h-1zM2 14h1v1h-1zM3 15h1v1h-1z\"/>");
+const ROS_WIFI     = px("<path fill=\"#E2E6EA\" d=\"M4 1h1v1h-1zM11 1h1v1h-1z\"/><path fill=\"#BDC1C5\" d=\"M5 1h1v1h-1zM10 1h1v1h-1z\"/><path fill=\"#A0A8B0\" d=\"M6 1h1v1h-1zM9 1h1v1h-1z\"/><path fill=\"#91A1A1\" d=\"M7 1h2v1h-2zM7 3h2v1h-2z\"/><path fill=\"#D1D5D9\" d=\"M3 2h1v1h-1zM12 2h1v1h-1z\"/><path fill=\"#A6AEB6\" d=\"M4 2h1v1h-1z\"/><path fill=\"#C3C7CB\" d=\"M5 2h1v1h-1zM2 4h1v1h-1zM4 5h1v1h-1zM11 5h1v1h-1z\"/><path fill=\"#DBDFE3\" d=\"M6 2h1v1h-1zM3 5h1v1h-1zM12 5h1v1h-1z\"/><path fill=\"#E9E9E9\" d=\"M7 2h1v1h-1z\"/><path fill=\"#E4E8EC\" d=\"M8 2h1v1h-1z\"/><path fill=\"#D9DDE1\" d=\"M9 2h1v1h-1zM1 6h1v1h-1zM14 6h1v1h-1z\"/><path fill=\"#C0C4C8\" d=\"M10 2h1v1h-1z\"/><path fill=\"#A5ADB5\" d=\"M11 2h1v1h-1z\"/><path fill=\"#D6DADE\" d=\"M2 3h1v1h-1zM13 3h1v1h-1z\"/><path fill=\"#BABEC2\" d=\"M3 3h1v1h-1z\"/><path fill=\"#E0E4E8\" d=\"M4 3h1v1h-1zM4 6h1v1h-1zM11 6h1v1h-1z\"/><path fill=\"#CDD1D5\" d=\"M5 3h1v1h-1zM10 3h1v1h-1z\"/><path fill=\"#AAAEB2\" d=\"M6 3h1v1h-1zM9 3h1v1h-1z\"/><path fill=\"#DEE2E6\" d=\"M11 3h1v1h-1z\"/><path fill=\"#B9BDC1\" d=\"M12 3h1v1h-1z\"/><path fill=\"#E6EAEE\" d=\"M1 4h1v1h-1zM14 4h1v1h-1z\"/><path fill=\"#E3E7EB\" d=\"M3 4h1v1h-1zM5 5h1v1h-1zM10 5h1v1h-1zM7 6h2v1h-2z\"/><path fill=\"#C6CACE\" d=\"M4 4h1v1h-1zM11 4h1v1h-1z\"/><path fill=\"#B4B8BC\" d=\"M5 4h1v1h-1zM10 4h1v1h-1z\"/><path fill=\"#D4D8DC\" d=\"M6 4h1v1h-1zM9 4h1v1h-1zM3 6h1v1h-1zM12 6h1v1h-1zM5 7h1v1h-1zM10 7h1v1h-1z\"/><path fill=\"#E5E9ED\" d=\"M7 4h2v1h-2zM13 6h1v1h-1z\"/><path fill=\"#E1E5E9\" d=\"M12 4h1v1h-1zM1 7h1v1h-1zM14 7h1v1h-1z\"/><path fill=\"#C2C6CA\" d=\"M13 4h1v1h-1z\"/><path fill=\"#DADEE2\" d=\"M1 5h2v1h-2zM14 5h1v1h-1z\"/><path fill=\"#B7BBBF\" d=\"M6 5h1v1h-1zM9 5h1v1h-1z\"/><path fill=\"#93A3A3\" d=\"M7 5h2v1h-2z\"/><path fill=\"#D7DBDF\" d=\"M13 5h1v1h-1z\"/><path fill=\"#E7EBEF\" d=\"M2 6h1v1h-1zM6 7h1v1h-1zM9 7h1v1h-1z\"/><path fill=\"#CCD0D4\" d=\"M5 6h1v1h-1zM10 6h1v1h-1z\"/><path fill=\"#C5C9CD\" d=\"M6 6h1v1h-1zM9 6h1v1h-1z\"/><path fill=\"#EFEFEF\" d=\"M2 7h1v1h-1zM4 8h1v1h-1zM6 8h1v1h-1zM9 8h1v1h-1zM11 8h1v1h-1zM13 8h1v1h-1z\"/><path fill=\"#DCE0E4\" d=\"M3 7h1v1h-1zM12 7h1v1h-1z\"/><path fill=\"#EEE\" d=\"M4 7h1v1h-1zM11 7h1v1h-1zM13 7h1v1h-1z\"/><path fill=\"#E9EDF1\" d=\"M1 8h1v1h-1zM3 8h1v1h-1zM5 8h1v1h-1zM10 8h1v1h-1zM12 8h1v1h-1zM14 8h1v1h-1z\"/><path fill=\"#A9B9B9\" d=\"M7 8h2v3h-2z\"/><path fill=\"#8ACA7A\" d=\"M6 11h1v1h-1zM9 11h1v1h-1zM6 14h1v1h-1zM9 14h1v1h-1z\"/><path fill=\"#25A505\" d=\"M7 11h2v1h-2zM6 12h4v2h-4zM7 14h2v1h-2z\"/><path fill=\"#B1B1B1\" d=\"M2 12h1v2h-1zM14 12h1v2h-1z\"/><path fill=\"#6E6E6E\" d=\"M3 12h1v2h-1z\"/><path fill=\"#333\" d=\"M4 12h2v2h-2zM10 12h3v2h-3z\"/><path fill=\"#727272\" d=\"M13 12h1v2h-1z\"/>");
+const ROS_IFACE    = px("<path fill=\"#1D7905\" d=\"M3 4h12v1h-12zM3 5h1v4h-1zM14 5h1v6h-1zM3 9h2v1h-2zM4 10h1v1h-1zM6 10h1v1h-1zM8 10h1v1h-1zM10 10h1v1h-1zM12 10h1v1h-1z\"/><path fill=\"#25A505\" d=\"M4 5h10v1h-10zM4 6h1v3h-1zM8 6h2v3h-2zM13 6h1v3h-1zM5 9h9v1h-9z\"/><path fill=\"#373737\" d=\"M5 6h3v3h-3zM10 6h3v3h-3z\"/><path fill=\"#E1DD19\" d=\"M5 10h1v1h-1zM7 10h1v1h-1zM9 10h1v1h-1zM11 10h1v1h-1zM13 10h1v1h-1z\"/><path fill=\"#A9B9B9\" d=\"M1 1h2v14h-2z\"/>");
+const ROS_WG       = px("<path fill=\"#D8C0C8\" d=\"M5 1h1v1h-1z\"/><path fill=\"#C38393\" d=\"M6 1h1v1h-1z\"/><path fill=\"#BA6A7A\" d=\"M7 1h1v1h-1zM7 14h1v1h-1z\"/><path fill=\"#BD7185\" d=\"M8 1h1v1h-1zM8 14h1v1h-1z\"/><path fill=\"#C88898\" d=\"M9 1h1v1h-1z\"/><path fill=\"#DDC5CD\" d=\"M10 1h1v1h-1zM14 10h1v1h-1z\"/><path fill=\"#E3CFDB\" d=\"M3 2h1v1h-1z\"/><path fill=\"#A52D45\" d=\"M4 2h1v1h-1z\"/><path fill=\"#940C24\" d=\"M5 2h1v1h-1z\"/><path fill=\"#AD3145\" d=\"M6 2h1v1h-1z\"/><path fill=\"#D5919D\" d=\"M7 2h1v1h-1z\"/><path fill=\"#FCF4FC\" d=\"M8 2h1v1h-1zM5 8h1v1h-1z\"/><path fill=\"#E3BBC3\" d=\"M9 2h1v1h-1z\"/><path fill=\"#AB3F53\" d=\"M10 2h1v1h-1z\"/><path fill=\"#A42C44\" d=\"M11 2h1v1h-1z\"/><path fill=\"#E1C9D1\" d=\"M12 2h1v1h-1zM13 3h1v1h-1z\"/><path fill=\"#E3D7DB\" d=\"M2 3h1v1h-1zM1 5h1v1h-1z\"/><path fill=\"#95112D\" d=\"M3 3h1v1h-1z\"/><path fill=\"#AF1327\" d=\"M4 3h1v1h-1z\"/><path fill=\"#C32333\" d=\"M5 3h1v1h-1z\"/><path fill=\"#C84450\" d=\"M6 3h1v1h-1z\"/><path fill=\"#FEF6FE\" d=\"M7 3h1v1h-1zM9 8h1v1h-1zM6 10h1v1h-1z\"/><path fill=\"#EFCBD7\" d=\"M9 3h1v1h-1z\"/><path fill=\"#E5B9BD\" d=\"M10 3h1v1h-1z\"/><path fill=\"#A92139\" d=\"M11 3h1v1h-1z\"/><path fill=\"#900C28\" d=\"M12 3h1v1h-1z\"/><path fill=\"#FFF\" d=\"M8 3h1v2h-1zM8 6h1v1h-1zM10 6h1v1h-1zM5 7h1v1h-1zM6 11h1v1h-1zM10 11h1v1h-1zM8 13h1v1h-1z\"/><path fill=\"#AF475F\" d=\"M2 4h1v1h-1z\"/><path fill=\"#A71727\" d=\"M3 4h1v1h-1z\"/><path fill=\"#C42434\" d=\"M4 4h1v1h-1z\"/><path fill=\"#C22232\" d=\"M5 4h1v1h-1zM3 5h2v1h-2zM3 6h1v1h-1z\"/><path fill=\"#C43C44\" d=\"M6 4h1v1h-1z\"/><path fill=\"#E2AAB2\" d=\"M7 4h1v1h-1z\"/><path fill=\"#D98999\" d=\"M9 4h1v1h-1z\"/><path fill=\"#B5192D\" d=\"M10 4h1v1h-1zM4 9h1v1h-1zM3 10h1v1h-1z\"/><path fill=\"#B01428\" d=\"M11 4h1v1h-1z\"/><path fill=\"#9D0925\" d=\"M12 4h1v1h-1zM12 8h1v1h-1zM11 9h1v1h-1z\"/><path fill=\"#A32B43\" d=\"M13 4h1v1h-1z\"/><path fill=\"#920A22\" d=\"M2 5h1v1h-1zM13 5h1v2h-1z\"/><path fill=\"#C02C38\" d=\"M5 5h1v1h-1z\"/><path fill=\"#DE969E\" d=\"M6 5h1v1h-1z\"/><path fill=\"#E9B5C1\" d=\"M7 5h1v1h-1z\"/><path fill=\"#EEC6CE\" d=\"M8 5h1v1h-1z\"/><path fill=\"#FFF7FF\" d=\"M9 5h1v1h-1zM7 9h1v1h-1z\"/><path fill=\"#E1A9B1\" d=\"M10 5h1v1h-1z\"/><path fill=\"#AA122A\" d=\"M11 5h1v1h-1z\"/><path fill=\"#A81028\" d=\"M12 5h1v1h-1zM2 7h1v2h-1z\"/><path fill=\"#DEC6CE\" d=\"M14 5h1v1h-1z\"/><path fill=\"#C995A1\" d=\"M1 6h1v1h-1z\"/><path fill=\"#A01428\" d=\"M2 6h1v1h-1z\"/><path fill=\"#BF1F2F\" d=\"M4 6h1v1h-1zM3 7h1v1h-1z\"/><path fill=\"#ECC4CC\" d=\"M5 6h1v1h-1z\"/><path fill=\"#FBF3FB\" d=\"M6 6h1v1h-1z\"/><path fill=\"#EFC7CF\" d=\"M7 6h1v1h-1z\"/><path fill=\"#AF2337\" d=\"M11 6h1v1h-1z\"/><path fill=\"#A60E26\" d=\"M12 6h1v1h-1zM3 11h1v1h-1z\"/><path fill=\"#C58595\" d=\"M14 6h1v1h-1zM14 9h1v1h-1z\"/><path fill=\"#F7EBEF\" d=\"M9 6h1v2h-1z\"/><path fill=\"#BC6C7C\" d=\"M1 7h1v1h-1z\"/><path fill=\"#C13141\" d=\"M4 7h1v1h-1z\"/><path fill=\"#D07080\" d=\"M6 7h1v1h-1z\"/><path fill=\"#B3172B\" d=\"M7 7h1v1h-1z\"/><path fill=\"#E4ACB4\" d=\"M8 7h1v1h-1zM6 8h1v1h-1z\"/><path fill=\"#FFF8FF\" d=\"M10 7h1v1h-1z\"/><path fill=\"#A4182C\" d=\"M11 7h1v1h-1z\"/><path fill=\"#A30B23\" d=\"M12 7h1v1h-1zM11 8h1v1h-1zM8 11h1v1h-1zM4 12h1v1h-1z\"/><path fill=\"#980420\" d=\"M13 7h1v1h-1z\"/><path fill=\"#B86878\" d=\"M14 7h1v1h-1z\"/><path fill=\"#B56575\" d=\"M1 8h1v1h-1z\"/><path fill=\"#BD1D2D\" d=\"M3 8h1v1h-1z\"/><path fill=\"#BA2632\" d=\"M4 8h1v1h-1z\"/><path fill=\"#B53545\" d=\"M7 8h1v1h-1z\"/><path fill=\"#EDC9D5\" d=\"M8 8h1v1h-1z\"/><path fill=\"#DFA7AF\" d=\"M10 8h1v1h-1z\"/><path fill=\"#97031F\" d=\"M13 8h1v1h-1z\"/><path fill=\"#B46474\" d=\"M14 8h1v1h-1z\"/><path fill=\"#BF7F8F\" d=\"M1 9h1v1h-1z\"/><path fill=\"#A50D25\" d=\"M2 9h1v1h-1z\"/><path fill=\"#B71B2F\" d=\"M3 9h1v1h-1z\"/><path fill=\"#D27282\" d=\"M5 9h1v1h-1z\"/><path fill=\"#FBEFF3\" d=\"M6 9h1v1h-1z\"/><path fill=\"#FDFDFD\" d=\"M8 9h1v1h-1z\"/><path fill=\"#FAF2FA\" d=\"M9 9h1v1h-1z\"/><path fill=\"#BE5A66\" d=\"M10 9h1v1h-1z\"/><path fill=\"#9B0723\" d=\"M12 9h1v1h-1z\"/><path fill=\"#900820\" d=\"M13 9h1v1h-1zM3 12h1v1h-1z\"/><path fill=\"#DBB7C3\" d=\"M1 10h1v1h-1z\"/><path fill=\"#950D25\" d=\"M2 10h1v1h-1z\"/><path fill=\"#C2465A\" d=\"M4 10h1v1h-1z\"/><path fill=\"#F1D5D9\" d=\"M5 10h1v1h-1z\"/><path fill=\"#E1B9C1\" d=\"M7 10h1v1h-1z\"/><path fill=\"#B73B4F\" d=\"M8 10h1v1h-1z\"/><path fill=\"#E5BDC5\" d=\"M9 10h1v1h-1z\"/><path fill=\"#F8ECF0\" d=\"M10 10h1v1h-1z\"/><path fill=\"#9B0F23\" d=\"M11 10h1v1h-1z\"/><path fill=\"#990521\" d=\"M12 10h1v1h-1z\"/><path fill=\"#910921\" d=\"M13 10h1v1h-1zM12 12h1v1h-1z\"/><path fill=\"#EEE\" d=\"M1 11h1v1h-1z\"/><path fill=\"#991D31\" d=\"M2 11h1v1h-1z\"/><path fill=\"#C55565\" d=\"M4 11h1v1h-1z\"/><path fill=\"#C5616D\" d=\"M5 11h1v1h-1z\"/><path fill=\"#BB4F63\" d=\"M7 11h1v1h-1z\"/><path fill=\"#BC5864\" d=\"M9 11h1v1h-1z\"/><path fill=\"#A02438\" d=\"M11 11h1v1h-1z\"/><path fill=\"#95011D\" d=\"M12 11h1v1h-1z\"/><path fill=\"#9A223A\" d=\"M13 11h1v1h-1zM11 13h1v1h-1z\"/><path fill=\"#D9B5C1\" d=\"M2 12h1v1h-1z\"/><path fill=\"#A81828\" d=\"M5 12h1v1h-1z\"/><path fill=\"#F5E9ED\" d=\"M6 12h1v1h-1z\"/><path fill=\"#E9C5D1\" d=\"M7 12h1v1h-1z\"/><path fill=\"#BE5E6E\" d=\"M8 12h1v1h-1z\"/><path fill=\"#EACED2\" d=\"M9 12h1v1h-1z\"/><path fill=\"#F2DEEA\" d=\"M10 12h1v1h-1zM7 13h1v1h-1z\"/><path fill=\"#920222\" d=\"M11 12h1v1h-1z\"/><path fill=\"#DBC3CB\" d=\"M13 12h1v1h-1z\"/><path fill=\"#DAB6C2\" d=\"M3 13h1v1h-1zM5 14h1v1h-1z\"/><path fill=\"#951D35\" d=\"M4 13h1v1h-1z\"/><path fill=\"#930B23\" d=\"M5 13h1v1h-1z\"/><path fill=\"#B14559\" d=\"M6 13h1v1h-1z\"/><path fill=\"#F4DCE4\" d=\"M9 13h1v1h-1z\"/><path fill=\"#A93D51\" d=\"M10 13h1v1h-1z\"/><path fill=\"#DAC2CA\" d=\"M12 13h1v1h-1z\"/><path fill=\"#EFEFEF\" d=\"M4 14h1v1h-1z\"/><path fill=\"#C28292\" d=\"M6 14h1v1h-1z\"/><path fill=\"#C48494\" d=\"M9 14h1v1h-1z\"/><path fill=\"#DDB9C5\" d=\"M10 14h1v1h-1z\"/>");
+const ROS_BRIDGE   = px("<path fill=\"#4E769E\" d=\"M1 1h3v1h-3zM12 1h3v1h-3zM1 2h1v1h-1zM3 2h1v1h-1zM12 2h1v1h-1zM14 2h1v1h-1zM1 3h3v1h-3zM12 3h3v1h-3zM4 4h3v1h-3zM9 4h3v1h-3zM4 5h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM11 5h1v1h-1zM4 6h3v1h-3zM9 6h3v1h-3zM4 9h3v1h-3zM9 9h3v1h-3zM4 10h1v1h-1zM6 10h1v1h-1zM9 10h1v1h-1zM11 10h1v1h-1zM4 11h3v1h-3zM9 11h3v1h-3zM1 12h3v1h-3zM12 12h3v1h-3zM1 13h1v1h-1zM3 13h1v1h-1zM12 13h1v1h-1zM14 13h1v1h-1zM1 14h3v1h-3zM12 14h3v1h-3z\"/><path fill=\"#86A2BE\" d=\"M4 1h1v1h-1zM11 1h1v1h-1zM6 3h1v1h-1zM9 3h1v1h-1zM1 4h1v1h-1zM14 4h1v1h-1zM3 6h1v1h-1zM12 6h1v1h-1zM3 9h1v1h-1zM12 9h1v1h-1zM1 11h1v1h-1zM14 11h1v1h-1zM6 12h1v1h-1zM9 12h1v1h-1zM4 14h1v1h-1zM11 14h1v1h-1z\"/><path fill=\"#4D79A5\" d=\"M2 2h1v1h-1zM10 5h1v1h-1zM10 10h1v1h-1zM2 13h1v1h-1z\"/><path fill=\"#D0D8E0\" d=\"M4 2h1v1h-1zM11 2h1v1h-1zM5 3h1v1h-1zM10 3h1v1h-1zM2 4h1v1h-1zM13 4h1v1h-1zM3 5h1v1h-1zM12 5h1v1h-1zM3 10h1v1h-1zM12 10h1v1h-1zM2 11h1v1h-1zM13 11h1v1h-1zM5 12h1v1h-1zM10 12h1v1h-1zM4 13h1v1h-1zM11 13h1v1h-1z\"/><path fill=\"#4979A9\" d=\"M13 2h1v1h-1zM5 10h1v1h-1z\"/><path fill=\"#527AA2\" d=\"M4 3h1v1h-1zM11 3h1v1h-1zM3 4h1v1h-1zM12 4h1v1h-1zM3 11h1v1h-1zM12 11h1v1h-1zM4 12h1v1h-1zM11 12h1v1h-1z\"/><path fill=\"#4B77A3\" d=\"M5 5h1v1h-1zM13 13h1v1h-1z\"/>");
+const ROS_PPP      = px("<path fill=\"#86A2BE\" d=\"M4 1h1v1h-1z\"/><path fill=\"#4E769E\" d=\"M4 2h1v1h-1zM1 3h5v2h-5zM4 5h1v1h-1z\"/><path fill=\"#7898B8\" d=\"M5 2h1v1h-1z\"/><path fill=\"#E3E7EB\" d=\"M6 2h1v1h-1zM5 6h1v1h-1z\"/><path fill=\"#6286AA\" d=\"M6 3h1v1h-1z\"/><path fill=\"#7A96B2\" d=\"M6 4h1v1h-1z\"/><path fill=\"#6387AB\" d=\"M5 5h1v1h-1z\"/><path fill=\"#6B8BAB\" d=\"M4 6h1v1h-1z\"/><path fill=\"#CFCFCF\" d=\"M7 6h8v2h-8zM7 8h2v1h-2zM1 9h8v1h-8zM1 10h1v4h-1zM8 10h7v1h-7zM8 11h2v1h-2zM14 11h1v1h-1zM8 12h7v1h-7zM8 13h2v1h-2zM14 13h1v1h-1zM1 14h14v1h-14z\"/><path fill=\"#ADADAD\" d=\"M9 8h6v2h-6z\"/><path fill=\"#307CB8\" d=\"M2 10h6v1h-6zM2 11h1v2h-1zM7 11h1v2h-1zM2 13h6v1h-6z\"/><path fill=\"#8F9397\" d=\"M10 11h4v1h-4z\"/><path fill=\"#5AA6E2\" d=\"M3 11h4v2h-4z\"/><path fill=\"#25A505\" d=\"M10 13h4v1h-4z\"/>");
+const ROS_MESH     = px("<path fill=\"#7676B6\" d=\"M1 1h1v1h-1zM4 1h1v1h-1zM11 1h1v1h-1zM14 1h1v1h-1zM1 4h1v1h-1zM4 4h1v1h-1zM11 4h1v1h-1zM14 4h1v1h-1zM11 11h1v1h-1zM14 11h1v1h-1zM11 14h1v1h-1zM14 14h1v1h-1z\"/><path fill=\"#010079\" d=\"M2 1h2v1h-2zM12 1h2v1h-2zM1 2h1v2h-1zM4 2h1v2h-1zM11 2h1v2h-1zM14 2h1v2h-1zM2 4h2v1h-2zM12 4h2v1h-2zM12 11h2v1h-2zM11 12h1v2h-1zM14 12h1v2h-1zM12 14h2v1h-2z\"/><path fill=\"#706CB8\" d=\"M2 2h2v1h-2zM12 2h2v1h-2zM12 12h2v1h-2z\"/><path fill=\"#E2DEEA\" d=\"M0 2h1v2h-1z\"/><path fill=\"#A9B9B9\" d=\"M5 2h5v2h-5zM7 4h2v8h-2zM7 12h3v2h-3z\"/><path fill=\"#9FABB7\" d=\"M10 2h1v2h-1zM10 12h1v2h-1z\"/><path fill=\"#1A1A8A\" d=\"M2 3h2v1h-2zM12 3h2v1h-2zM12 13h2v1h-2z\"/>");
+const ROS_IP       = px("<path fill=\"#A9B9B9\" d=\"M1 1h14v1h-14zM1 2h1v7h-1zM14 2h1v7h-1zM1 9h14v1h-14z\"/><path fill=\"#FFF\" d=\"M2 2h12v1h-12zM2 3h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM13 3h1v1h-1z\"/><path fill=\"#333\" d=\"M3 3h2v1h-2zM6 3h3v1h-3zM10 3h3v1h-3zM4 4h1v1h-1zM6 4h1v1h-1zM10 4h1v1h-1zM3 5h2v1h-2zM6 5h3v1h-3zM10 5h3v1h-3zM3 6h1v1h-1zM8 6h1v1h-1zM12 6h1v1h-1zM3 7h2v1h-2zM6 7h3v1h-3zM10 7h3v1h-3zM7 10h2v1h-2zM10 12h1v2h-1z\"/><path fill=\"#FEFEFE\" d=\"M2 4h2v1h-2zM5 4h1v1h-1zM7 4h3v1h-3zM11 4h3v1h-3z\"/><path fill=\"#F6FAFE\" d=\"M2 5h1v1h-1zM5 5h1v1h-1zM9 5h1v1h-1zM13 5h1v1h-1z\"/><path fill=\"#F1F5F9\" d=\"M2 6h1v1h-1zM4 6h4v1h-4zM9 6h3v1h-3zM13 6h1v1h-1z\"/><path fill=\"#E7EBEF\" d=\"M2 7h1v1h-1zM5 7h1v1h-1zM9 7h1v1h-1zM13 7h1v1h-1z\"/><path fill=\"#D7DBDF\" d=\"M2 8h12v1h-12z\"/><path fill=\"#8ACA7A\" d=\"M6 11h1v1h-1zM9 11h1v1h-1zM6 14h1v1h-1zM9 14h1v1h-1z\"/><path fill=\"#25A505\" d=\"M7 11h2v1h-2zM6 12h4v2h-4zM7 14h2v1h-2z\"/><path fill=\"#CACACA\" d=\"M2 12h1v2h-1zM14 12h1v2h-1z\"/><path fill=\"#A4A4A4\" d=\"M3 12h1v2h-1zM13 12h1v2h-1z\"/><path fill=\"#7E7E7E\" d=\"M4 12h1v2h-1zM12 12h1v2h-1z\"/><path fill=\"#545C54\" d=\"M5 12h1v2h-1z\"/><path fill=\"#585858\" d=\"M11 12h1v2h-1z\"/>");
+const ROS_IPV6     = px("<path fill=\"#A9B9B9\" d=\"M1 1h14v1h-14zM1 2h1v7h-1zM14 2h1v7h-1zM1 9h14v1h-14z\"/><path fill=\"#FFF\" d=\"M2 2h12v1h-12zM2 3h7v1h-7zM12 3h2v1h-2z\"/><path fill=\"#333\" d=\"M9 3h3v1h-3zM9 4h1v1h-1zM3 5h1v1h-1zM7 5h1v1h-1zM9 5h3v1h-3zM4 6h1v1h-1zM6 6h1v1h-1zM9 6h1v1h-1zM11 6h1v1h-1zM5 7h1v1h-1zM9 7h3v1h-3zM7 10h2v1h-2zM10 12h1v2h-1z\"/><path fill=\"#FEFEFE\" d=\"M2 4h7v1h-7zM10 4h4v1h-4z\"/><path fill=\"#F6FAFE\" d=\"M2 5h1v1h-1zM4 5h3v1h-3zM8 5h1v1h-1zM12 5h2v1h-2z\"/><path fill=\"#F1F5F9\" d=\"M2 6h2v1h-2zM5 6h1v1h-1zM7 6h2v1h-2zM10 6h1v1h-1zM12 6h2v1h-2z\"/><path fill=\"#E7EBEF\" d=\"M2 7h3v1h-3zM6 7h3v1h-3zM12 7h2v1h-2z\"/><path fill=\"#D7DBDF\" d=\"M2 8h12v1h-12z\"/><path fill=\"#8ACA7A\" d=\"M6 11h1v1h-1zM9 11h1v1h-1zM6 14h1v1h-1zM9 14h1v1h-1z\"/><path fill=\"#25A505\" d=\"M7 11h2v1h-2zM6 12h4v2h-4zM7 14h2v1h-2z\"/><path fill=\"#CACACA\" d=\"M2 12h1v2h-1zM14 12h1v2h-1z\"/><path fill=\"#A4A4A4\" d=\"M3 12h1v2h-1zM13 12h1v2h-1z\"/><path fill=\"#7E7E7E\" d=\"M4 12h1v2h-1zM12 12h1v2h-1z\"/><path fill=\"#545C54\" d=\"M5 12h1v2h-1z\"/><path fill=\"#585858\" d=\"M11 12h1v2h-1z\"/>");
+const ROS_MPLS     = px("<path fill=\"#E7EBEF\" d=\"M6 0h1v1h-1zM0 7h1v1h-1z\"/><path fill=\"#C7CBCF\" d=\"M5 1h1v1h-1zM4 2h1v1h-1zM3 3h1v1h-1zM2 4h1v1h-1zM11 13h1v1h-1z\"/><path fill=\"#A9B9B9\" d=\"M6 1h8v1h-8zM13 2h2v7h-2zM2 5h1v1h-1zM8 5h2v2h-2zM1 7h1v3h-1zM12 9h1v1h-1zM14 9h1v1h-1zM11 10h1v1h-1zM13 10h1v1h-1zM2 11h1v1h-1zM10 11h1v1h-1zM12 11h1v1h-1zM3 12h1v1h-1zM9 12h1v1h-1zM11 12h1v1h-1zM5 13h3v1h-3zM10 13h1v1h-1zM6 14h3v1h-3z\"/><path fill=\"#ACBCBC\" d=\"M5 2h1v1h-1zM4 3h1v1h-1zM3 4h1v1h-1zM4 13h1v1h-1z\"/><path fill=\"#E2E6EA\" d=\"M6 2h1v1h-1zM8 2h1v1h-1zM8 7h1v1h-1z\"/><path fill=\"#E4E8EC\" d=\"M7 2h1v1h-1zM10 3h1v7h-1zM7 5h1v2h-1zM7 15h1v1h-1z\"/><path fill=\"#DDE1E5\" d=\"M9 2h1v1h-1zM9 7h1v1h-1z\"/><path fill=\"#D7DBDF\" d=\"M10 2h1v1h-1z\"/><path fill=\"#CFD3D7\" d=\"M11 2h1v1h-1z\"/><path fill=\"#BCC4CC\" d=\"M12 2h1v1h-1zM12 8h1v1h-1z\"/><path fill=\"#ECF0F4\" d=\"M5 3h1v1h-1zM9 3h1v2h-1zM9 8h1v3h-1z\"/><path fill=\"#FAFAFA\" d=\"M7 3h1v2h-1zM7 8h1v4h-1z\"/><path fill=\"#F2F6FA\" d=\"M8 3h1v2h-1zM8 8h1v4h-1z\"/><path fill=\"#EDF1F5\" d=\"M4 4h1v1h-1zM2 8h1v1h-1z\"/><path fill=\"#D6DADE\" d=\"M1 5h1v1h-1zM9 11h1v1h-1z\"/><path fill=\"#E8ECF0\" d=\"M3 5h1v1h-1zM2 9h1v1h-1z\"/><path fill=\"#FFF\" d=\"M4 5h1v1h-1zM3 6h2v5h-2zM4 11h1v1h-1z\"/><path fill=\"#B1C1C1\" d=\"M1 6h1v1h-1z\"/><path fill=\"#B7C7C7\" d=\"M2 6h1v1h-1z\"/><path fill=\"#C5C9CD\" d=\"M12 3h1v5h-1zM3 13h1v1h-1z\"/><path fill=\"#DADEE2\" d=\"M11 3h1v6h-1zM2 7h1v1h-1z\"/><path fill=\"#F1F5F9\" d=\"M7 7h1v1h-1z\"/><path fill=\"#DCE0E4\" d=\"M0 8h1v1h-1z\"/><path fill=\"#CBCFD3\" d=\"M11 9h1v1h-1z\"/><path fill=\"#AFBFBF\" d=\"M13 9h1v1h-1z\"/><path fill=\"#B4C4C4\" d=\"M1 10h1v1h-1zM9 14h1v1h-1z\"/><path fill=\"#C8CCD0\" d=\"M2 10h1v1h-1zM4 12h1v1h-1z\"/><path fill=\"#D1D5D9\" d=\"M10 10h1v1h-1z\"/><path fill=\"#B3C3C3\" d=\"M12 10h1v1h-1z\"/><path fill=\"#C6CACE\" d=\"M14 10h1v1h-1zM13 11h1v1h-1zM2 12h1v1h-1zM12 12h1v1h-1z\"/><path fill=\"#F8FCFF\" d=\"M6 3h1v9h-1z\"/><path fill=\"#FEFEFE\" d=\"M5 4h1v8h-1z\"/><path fill=\"#D9DDE1\" d=\"M1 11h1v1h-1zM4 14h1v1h-1zM10 14h1v1h-1z\"/><path fill=\"#DFE3E7\" d=\"M3 11h1v1h-1z\"/><path fill=\"#B6C6C6\" d=\"M11 11h1v1h-1z\"/><path fill=\"#E3E7EB\" d=\"M5 12h1v1h-1z\"/><path fill=\"#E6EAEE\" d=\"M6 12h1v1h-1z\"/><path fill=\"#D8DCE0\" d=\"M7 12h1v1h-1z\"/><path fill=\"#B9C1C9\" d=\"M8 12h1v1h-1z\"/><path fill=\"#BBC3CB\" d=\"M10 12h1v1h-1z\"/><path fill=\"#B2C2C2\" d=\"M8 13h2v1h-2z\"/><path fill=\"#B8C0C8\" d=\"M5 14h1v1h-1z\"/>");
+const ROS_ROUTING  = px("<path fill=\"#E3E7EB\" d=\"M11 0h1v1h-1zM12 1h1v1h-1zM13 2h1v1h-1zM14 3h1v1h-1zM15 4h1v1h-1zM6 13h1v1h-1z\"/><path fill=\"#DAE2EA\" d=\"M1 1h3v1h-3zM8 9h3v1h-3z\"/><path fill=\"#E4E8EC\" d=\"M4 1h1v1h-1z\"/><path fill=\"#6B8BAB\" d=\"M11 1h1v1h-1z\"/><path fill=\"#9BBBDB\" d=\"M1 2h4v1h-4zM1 3h5v1h-5zM11 9h1v1h-1zM7 10h5v1h-5zM8 11h4v1h-4zM11 12h1v2h-1z\"/><path fill=\"#ADC5DD\" d=\"M5 2h1v1h-1zM6 3h1v1h-1z\"/><path fill=\"#E8ECF0\" d=\"M6 2h1v1h-1zM7 8h1v1h-1zM13 8h1v1h-1zM14 9h1v1h-1zM15 10h1v1h-1z\"/><path fill=\"#6589AD\" d=\"M12 2h1v1h-1zM13 3h1v1h-1z\"/><path fill=\"#4E769E\" d=\"M11 2h1v2h-1zM7 4h5v1h-5zM6 5h6v1h-6zM5 6h2v6h-2zM11 6h1v2h-1zM1 12h5v1h-5zM1 13h4v1h-4z\"/><path fill=\"#4D79A5\" d=\"M12 3h1v1h-1zM12 6h1v1h-1z\"/><path fill=\"#B8CCE0\" d=\"M4 4h1v1h-1zM14 11h1v1h-1zM13 12h1v1h-1zM12 13h1v1h-1z\"/><path fill=\"#97B7D7\" d=\"M5 4h1v1h-1z\"/><path fill=\"#5A86B2\" d=\"M6 4h1v1h-1z\"/><path fill=\"#6286AA\" d=\"M14 4h1v1h-1z\"/><path fill=\"#31B1F1\" d=\"M12 4h1v2h-1z\"/><path fill=\"#4B77A3\" d=\"M13 4h1v2h-1z\"/><path fill=\"#5F87AF\" d=\"M5 5h1v1h-1z\"/><path fill=\"#7A96B2\" d=\"M14 5h1v1h-1z\"/><path fill=\"#7A9ABA\" d=\"M7 6h1v1h-1z\"/><path fill=\"#7C9CBC\" d=\"M13 6h1v1h-1z\"/><path fill=\"#7D9DBD\" d=\"M12 7h1v1h-1zM4 11h1v1h-1z\"/><path fill=\"#6C90B4\" d=\"M11 8h1v1h-1zM6 12h1v1h-1zM5 13h1v1h-1z\"/><path fill=\"#ACC4DC\" d=\"M12 8h1v1h-1zM13 9h1v1h-1zM14 10h1v1h-1z\"/><path fill=\"#A6C2DE\" d=\"M7 9h1v1h-1z\"/><path fill=\"#9CBCDC\" d=\"M12 9h1v1h-1zM13 10h1v2h-1zM12 12h1v1h-1z\"/><path fill=\"#ADC9E5\" d=\"M12 10h1v2h-1z\"/><path fill=\"#93B3D3\" d=\"M7 11h1v1h-1z\"/><path fill=\"#BACEE2\" d=\"M11 14h1v1h-1z\"/>");
+const ROS_SYSTEM   = px("<path fill=\"#E7EBEF\" d=\"M1 1h1v1h-1zM11 1h1v1h-1zM4 4h1v1h-1zM15 6h1v1h-1zM11 14h1v1h-1z\"/><path fill=\"#B8C0C8\" d=\"M2 1h1v1h-1zM12 1h1v1h-1zM1 2h1v1h-1zM11 2h1v1h-1z\"/><path fill=\"#C7CBCF\" d=\"M3 1h1v1h-1zM13 1h1v1h-1zM4 2h1v1h-1zM14 2h1v2h-1zM1 3h1v1h-1zM2 4h1v1h-1zM13 4h1v1h-1z\"/><path fill=\"#DCE0E4\" d=\"M9 1h1v1h-1zM7 5h2v1h-2zM14 6h1v1h-1zM5 7h1v2h-1zM15 7h1v2h-1zM10 8h1v1h-1zM1 9h1v1h-1zM7 10h2v1h-2zM9 14h1v1h-1z\"/><path fill=\"#A9B9B9\" d=\"M7 1h2v2h-2zM13 3h1v1h-1zM7 4h2v1h-2zM12 4h1v1h-1zM5 5h1v1h-1zM10 5h1v1h-1zM1 7h2v2h-2zM4 7h1v2h-1zM11 7h1v2h-1zM13 7h2v2h-2zM5 10h1v1h-1zM10 10h1v1h-1zM3 11h10v1h-10zM2 12h12v1h-12zM2 13h2v1h-2zM7 13h2v2h-2zM12 13h2v1h-2z\"/><path fill=\"#ADBDBD\" d=\"M2 2h2v1h-2zM12 2h1v1h-1zM4 3h1v1h-1zM11 3h1v1h-1zM3 4h1v1h-1zM4 9h1v1h-1zM11 9h1v1h-1zM6 13h1v1h-1zM9 13h1v1h-1z\"/><path fill=\"#CACED2\" d=\"M5 2h1v1h-1zM10 2h1v1h-1zM13 5h1v1h-1z\"/><path fill=\"#B1C1C1\" d=\"M6 2h1v1h-1zM9 2h1v1h-1zM6 4h1v1h-1zM9 4h1v1h-1zM3 5h1v1h-1zM12 5h1v1h-1zM4 6h1v1h-1zM11 6h1v1h-1zM4 10h1v1h-1zM11 10h1v1h-1z\"/><path fill=\"#ACBCBC\" d=\"M13 2h1v1h-1zM2 3h1v1h-1z\"/><path fill=\"#DFE3E7\" d=\"M3 3h1v1h-1z\"/><path fill=\"#B2C2C2\" d=\"M5 3h1v1h-1zM10 3h1v1h-1zM11 13h1v1h-1zM12 14h1v1h-1z\"/><path fill=\"#D6DADE\" d=\"M6 3h1v1h-1zM9 3h1v1h-1z\"/><path fill=\"#EDF1F5\" d=\"M7 3h2v1h-2z\"/><path fill=\"#D1D5D9\" d=\"M12 3h1v1h-1z\"/><path fill=\"#E3E7EB\" d=\"M5 4h1v1h-1zM10 4h2v1h-2z\"/><path fill=\"#CED2D6\" d=\"M2 5h1v1h-1z\"/><path fill=\"#E1E5E9\" d=\"M4 5h1v1h-1zM11 5h1v1h-1zM10 7h1v1h-1z\"/><path fill=\"#BFC7CF\" d=\"M6 5h1v1h-1zM9 5h1v1h-1zM5 6h1v1h-1zM10 6h1v1h-1z\"/><path fill=\"#B0C0C0\" d=\"M2 6h1v1h-1zM13 6h1v1h-1z\"/><path fill=\"#D2D6DA\" d=\"M3 6h1v1h-1zM12 6h1v1h-1z\"/><path fill=\"#E2E6EA\" d=\"M3 7h1v1h-1z\"/><path fill=\"#DEE2E6\" d=\"M12 7h1v1h-1z\"/><path fill=\"#D9DDE1\" d=\"M3 8h1v1h-1z\"/><path fill=\"#D3D7DB\" d=\"M12 8h1v1h-1z\"/><path fill=\"#AFBFBF\" d=\"M2 9h1v1h-1zM13 9h1v1h-1z\"/><path fill=\"#BACACA\" d=\"M3 9h1v1h-1zM12 9h1v1h-1z\"/><path fill=\"#C3C7CB\" d=\"M5 9h1v1h-1zM10 9h1v1h-1z\"/><path fill=\"#CCD0D4\" d=\"M2 10h1v1h-1z\"/><path fill=\"#AABABA\" d=\"M3 10h1v1h-1zM12 10h1v1h-1z\"/><path fill=\"#C2C6CA\" d=\"M6 10h1v1h-1zM9 10h1v1h-1zM2 11h1v1h-1zM1 12h1v2h-1zM4 13h1v1h-1zM2 14h2v1h-2z\"/><path fill=\"#C9CDD1\" d=\"M13 10h1v1h-1zM5 13h1v1h-1zM10 13h1v1h-1z\"/><path fill=\"#C6CACE\" d=\"M13 11h1v1h-1zM14 12h1v2h-1zM13 14h1v1h-1z\"/>");
+const ROS_QUEUES   = px("<path fill=\"#C1C1C1\" d=\"M4 1h1v1h-1zM11 1h1v1h-1zM1 4h1v1h-1zM14 4h1v1h-1z\"/><path fill=\"#6F6F6F\" d=\"M5 1h1v1h-1zM10 1h1v1h-1zM1 5h1v1h-1zM14 5h1v1h-1z\"/><path fill=\"#373737\" d=\"M6 1h4v1h-4zM4 2h1v1h-1zM7 2h5v1h-5zM3 3h1v1h-1zM8 3h5v1h-5zM2 4h2v1h-2zM9 4h5v1h-5zM2 5h3v1h-3zM10 5h4v1h-4zM1 6h5v1h-5zM11 6h4v1h-4zM1 7h6v1h-6zM12 7h3v1h-3zM1 8h7v1h-7zM13 8h2v1h-2z\"/><path fill=\"#878787\" d=\"M3 2h1v1h-1zM12 2h1v1h-1zM2 3h1v1h-1zM13 3h1v1h-1z\"/><path fill=\"#952D35\" d=\"M5 2h2v1h-2zM4 3h1v2h-1zM7 3h1v1h-1zM8 4h1v1h-1zM5 5h1v1h-1zM9 5h1v1h-1zM6 6h1v1h-1zM10 6h1v1h-1zM7 7h1v1h-1zM11 7h1v1h-1zM8 8h1v1h-1zM12 8h1v1h-1z\"/><path fill=\"#CC2834\" d=\"M5 3h2v1h-2zM5 4h3v1h-3zM6 5h3v1h-3zM7 6h3v1h-3zM8 7h3v1h-3zM9 8h3v1h-3zM10 9h2v1h-2z\"/><path fill=\"#141414\" d=\"M1 9h6v1h-6zM13 9h2v1h-2z\"/><path fill=\"#8B232B\" d=\"M9 9h1v1h-1z\"/><path fill=\"#882028\" d=\"M12 9h1v1h-1z\"/><path fill=\"#333\" d=\"M7 9h2v2h-2z\"/><path fill=\"#C0C0C0\" d=\"M9 10h1v1h-1z\"/><path fill=\"#D97179\" d=\"M10 10h2v1h-2z\"/><path fill=\"#8ACA7A\" d=\"M6 11h1v1h-1zM6 14h1v1h-1z\"/><path fill=\"#25A505\" d=\"M7 11h2v1h-2zM6 12h4v2h-4zM7 14h2v1h-2z\"/><path fill=\"#5DAD4D\" d=\"M9 11h1v1h-1z\"/><path fill=\"#CBCBCB\" d=\"M2 12h1v2h-1z\"/><path fill=\"#A6A6A6\" d=\"M3 12h1v2h-1z\"/><path fill=\"#808080\" d=\"M4 12h1v2h-1z\"/><path fill=\"#5A5A5A\" d=\"M5 12h1v2h-1z\"/><path fill=\"#304030\" d=\"M10 12h1v2h-1z\"/><path fill=\"#575757\" d=\"M11 12h1v2h-1z\"/><path fill=\"#7D7D7D\" d=\"M12 12h1v2h-1z\"/><path fill=\"#A2A2A2\" d=\"M13 12h1v2h-1z\"/><path fill=\"#C8C8C8\" d=\"M14 12h1v2h-1z\"/><path fill=\"#EFEFEF\" d=\"M15 12h1v2h-1z\"/><path fill=\"#7CC46C\" d=\"M9 14h1v1h-1z\"/>");
+const ROS_FILES    = px("<path fill=\"#307CB8\" d=\"M1 1h5v1h-5zM1 2h6v1h-6zM1 3h2v10h-2zM6 3h2v1h-2zM7 4h8v1h-8zM8 5h1v1h-1zM14 5h1v1h-1zM9 6h6v1h-6zM10 7h5v1h-5zM13 8h2v5h-2zM1 13h14v2h-14z\"/><path fill=\"#74A8CC\" d=\"M6 1h1v1h-1zM7 2h1v1h-1zM8 3h1v1h-1z\"/><path fill=\"#56A2DE\" d=\"M3 3h2v1h-2z\"/><path fill=\"#3E8AC6\" d=\"M5 3h1v1h-1zM3 10h10v1h-10z\"/><path fill=\"#539FDB\" d=\"M3 4h3v1h-3z\"/><path fill=\"#3D89C5\" d=\"M6 4h1v1h-1z\"/><path fill=\"#4F9BD7\" d=\"M3 5h4v1h-4z\"/><path fill=\"#3C88C4\" d=\"M7 5h1v1h-1z\"/><path fill=\"#CED2D6\" d=\"M9 5h1v1h-1z\"/><path fill=\"#D7DBDF\" d=\"M10 5h1v1h-1z\"/><path fill=\"#E1E5E9\" d=\"M11 5h1v1h-1z\"/><path fill=\"#E9EDF1\" d=\"M12 5h1v1h-1z\"/><path fill=\"#F7F7F7\" d=\"M13 5h1v1h-1z\"/><path fill=\"#4C98D4\" d=\"M3 6h5v1h-5z\"/><path fill=\"#3B87C3\" d=\"M8 6h1v1h-1zM3 11h10v1h-10z\"/><path fill=\"#4995D1\" d=\"M3 7h6v1h-6z\"/><path fill=\"#3A86C2\" d=\"M9 7h1v1h-1z\"/><path fill=\"#4591CD\" d=\"M3 8h10v1h-10z\"/><path fill=\"#418DC9\" d=\"M3 9h10v1h-10z\"/><path fill=\"#3783BF\" d=\"M3 12h10v1h-10z\"/>");
+const ROS_LOG      = px("<path fill=\"#A9B9B9\" d=\"M3 1h1v1h-1zM6 1h1v1h-1zM9 1h1v1h-1zM12 1h1v1h-1zM3 2h10v1h-10zM3 3h1v10h-1zM12 3h1v10h-1zM5 5h6v1h-6zM5 7h6v1h-6zM5 9h6v1h-6zM3 13h10v1h-10zM3 14h1v1h-1zM6 14h1v1h-1zM9 14h1v1h-1zM12 14h1v1h-1z\"/><path fill=\"#FFF\" d=\"M4 3h8v2h-8zM4 5h1v1h-1zM11 5h1v1h-1z\"/><path fill=\"#FEFEFE\" d=\"M4 6h8v1h-8z\"/><path fill=\"#FCFCFC\" d=\"M4 7h1v1h-1zM11 7h1v1h-1z\"/><path fill=\"#F4F8FC\" d=\"M4 8h8v1h-8z\"/><path fill=\"#EEF2F6\" d=\"M4 9h1v1h-1zM11 9h1v1h-1z\"/><path fill=\"#E6EAEE\" d=\"M4 10h8v1h-8z\"/><path fill=\"#D9DDE1\" d=\"M4 11h8v1h-8z\"/><path fill=\"#C4CCD4\" d=\"M4 12h8v1h-8z\"/>");
+const ROS_RADIUS   = px("<path fill=\"#9FB3C7\" d=\"M3 3h1v1h-1zM6 3h1v1h-1zM3 6h1v1h-1zM6 6h1v1h-1z\"/><path fill=\"#4E769E\" d=\"M4 3h2v1h-2zM3 4h1v2h-1zM6 4h1v2h-1zM4 6h2v1h-2zM4 8h2v1h-2zM2 9h1v1h-1zM7 9h1v1h-1zM1 11h1v2h-1zM8 11h1v2h-1zM3 13h4v1h-4z\"/><path fill=\"#E4E4C4\" d=\"M9 3h1v1h-1z\"/><path fill=\"#C7C32F\" d=\"M10 3h1v1h-1zM9 7h1v1h-1zM10 8h1v1h-1z\"/><path fill=\"#BBB703\" d=\"M11 3h2v1h-2zM10 4h4v1h-4zM9 5h2v1h-2zM13 5h2v1h-2zM9 6h6v1h-6zM13 7h1v1h-1zM11 8h2v2h-2zM11 10h1v1h-1zM11 11h2v1h-2zM11 12h1v1h-1zM11 13h2v1h-2z\"/><path fill=\"#C7BF37\" d=\"M13 3h1v1h-1zM13 8h1v1h-1z\"/><path fill=\"#EDE9E5\" d=\"M14 3h1v1h-1zM9 8h1v1h-1zM14 8h1v1h-1z\"/><path fill=\"#4191C1\" d=\"M4 4h1v1h-1z\"/><path fill=\"#4884B0\" d=\"M5 4h1v1h-1zM4 5h2v1h-2z\"/><path fill=\"#C6BE26\" d=\"M9 4h1v1h-1z\"/><path fill=\"#C6BE36\" d=\"M14 4h1v1h-1zM14 7h1v1h-1z\"/><path fill=\"#E2DEBA\" d=\"M11 5h2v1h-2z\"/><path fill=\"#E6E6D6\" d=\"M8 5h1v2h-1z\"/><path fill=\"#BDB905\" d=\"M10 7h1v1h-1z\"/><path fill=\"#E6D606\" d=\"M11 7h1v1h-1z\"/><path fill=\"#D4CC04\" d=\"M12 7h1v1h-1z\"/><path fill=\"#BDC9D5\" d=\"M2 8h1v1h-1zM7 8h1v1h-1zM1 9h1v1h-1zM1 13h1v1h-1zM8 13h1v1h-1z\"/><path fill=\"#5981A9\" d=\"M3 8h1v1h-1z\"/><path fill=\"#5B83AB\" d=\"M6 8h1v1h-1z\"/><path fill=\"#418DB9\" d=\"M3 9h1v1h-1zM6 9h1v1h-1z\"/><path fill=\"#32AAE2\" d=\"M4 9h2v1h-2z\"/><path fill=\"#C5D1DD\" d=\"M8 9h1v1h-1z\"/><path fill=\"#5A82AA\" d=\"M1 10h1v1h-1z\"/><path fill=\"#4084B8\" d=\"M2 10h1v1h-1zM7 10h1v1h-1z\"/><path fill=\"#23A7EB\" d=\"M3 10h4v1h-4z\"/><path fill=\"#6488AC\" d=\"M8 10h1v1h-1z\"/><path fill=\"#E3E7EB\" d=\"M0 11h1v1h-1z\"/><path fill=\"#2B87C3\" d=\"M2 11h1v1h-1zM7 11h1v1h-1z\"/><path fill=\"#228AD2\" d=\"M3 11h4v1h-4z\"/><path fill=\"#D8E0E8\" d=\"M0 12h1v1h-1z\"/><path fill=\"#3D71A5\" d=\"M2 12h1v1h-1zM7 12h1v1h-1z\"/><path fill=\"#276BAF\" d=\"M3 12h2v1h-2zM6 12h1v1h-1z\"/><path fill=\"#266AAE\" d=\"M5 12h1v1h-1z\"/><path fill=\"#5E82A6\" d=\"M2 13h1v1h-1zM7 13h1v1h-1z\"/>");
+const ROS_TOOLS    = px("<path fill=\"#E7EBEF\" d=\"M2 1h1v1h-1zM0 2h2v1h-2zM3 2h1v1h-1zM2 3h1v1h-1zM4 3h1v1h-1zM14 14h1v1h-1z\"/><path fill=\"#B7BFC7\" d=\"M3 1h1v1h-1zM1 3h1v1h-1z\"/><path fill=\"#A9B9B9\" d=\"M4 1h1v1h-1zM13 1h2v2h-2zM5 2h1v1h-1zM5 3h2v1h-2zM12 3h1v1h-1zM1 4h1v1h-1zM5 4h1v1h-1zM11 4h1v1h-1zM2 5h5v1h-5zM10 5h1v1h-1zM3 6h1v1h-1zM9 6h1v1h-1zM10 9h1v1h-1zM11 10h1v1h-1zM10 11h3v1h-3zM11 12h3v1h-3zM12 13h2v1h-2z\"/><path fill=\"#B0C0C0\" d=\"M5 1h1v1h-1zM9 7h1v1h-1z\"/><path fill=\"#E1E5E9\" d=\"M6 1h1v1h-1z\"/><path fill=\"#B8C8C8\" d=\"M4 2h1v1h-1z\"/><path fill=\"#ACBCBC\" d=\"M6 2h1v1h-1z\"/><path fill=\"#E4E8EC\" d=\"M7 2h1v1h-1zM0 4h1v1h-1zM2 7h1v1h-1z\"/><path fill=\"#C6CACE\" d=\"M12 2h1v1h-1zM11 3h1v1h-1zM13 3h1v1h-1zM10 4h1v1h-1zM12 4h1v1h-1zM9 5h1v1h-1zM11 5h1v1h-1zM10 6h1v1h-1zM10 8h1v1h-1zM11 9h1v1h-1zM12 10h1v1h-1zM9 11h1v1h-1zM13 11h1v1h-1zM10 12h1v1h-1zM14 12h1v1h-1zM11 13h1v1h-1zM12 14h1v1h-1z\"/><path fill=\"#DCE0E4\" d=\"M0 3h1v1h-1zM4 4h1v1h-1z\"/><path fill=\"#D2D6DA\" d=\"M7 3h1v1h-1zM3 7h1v1h-1z\"/><path fill=\"#B8C0C8\" d=\"M2 4h1v1h-1z\"/><path fill=\"#ADBDBD\" d=\"M6 4h1v1h-1zM2 6h1v1h-1zM5 6h1v1h-1z\"/><path fill=\"#CED2D6\" d=\"M7 4h1v1h-1zM6 6h1v1h-1zM4 7h1v1h-1z\"/><path fill=\"#B1C1C1\" d=\"M1 5h1v1h-1zM8 6h1v1h-1z\"/><path fill=\"#C7CBCF\" d=\"M7 5h1v1h-1zM5 7h1v1h-1zM8 10h1v1h-1z\"/><path fill=\"#D9DDE1\" d=\"M1 6h1v1h-1z\"/><path fill=\"#B7C7C7\" d=\"M4 6h1v1h-1zM9 9h1v1h-1z\"/><path fill=\"#A28A92\" d=\"M7 6h1v1h-1zM9 8h1v1h-1z\"/><path fill=\"#9D4155\" d=\"M6 7h1v1h-1z\"/><path fill=\"#8E001E\" d=\"M7 7h1v1h-1zM8 8h1v1h-1zM7 9h1v1h-1zM6 10h1v1h-1zM5 11h1v1h-1zM4 12h1v1h-1zM3 13h1v1h-1z\"/><path fill=\"#A17181\" d=\"M8 7h1v1h-1z\"/><path fill=\"#AF5367\" d=\"M5 8h1v1h-1zM4 9h1v1h-1zM3 10h1v1h-1zM7 10h1v1h-1zM2 11h1v1h-1zM6 11h1v1h-1zM1 12h1v1h-1zM5 12h1v1h-1zM4 13h1v1h-1zM3 14h1v1h-1z\"/><path fill=\"#8E061E\" d=\"M6 8h1v1h-1z\"/><path fill=\"#9A0622\" d=\"M7 8h1v1h-1z\"/><path fill=\"#910121\" d=\"M5 9h1v1h-1zM4 10h1v1h-1z\"/><path fill=\"#A81028\" d=\"M6 9h1v1h-1zM5 10h1v1h-1zM4 11h1v1h-1zM3 12h1v1h-1z\"/><path fill=\"#9C4054\" d=\"M8 9h1v1h-1z\"/><path fill=\"#AABABA\" d=\"M9 10h1v1h-1z\"/><path fill=\"#AEBEBE\" d=\"M10 10h1v1h-1z\"/><path fill=\"#920222\" d=\"M3 11h1v1h-1zM2 12h1v1h-1z\"/><path fill=\"#E7DFE7\" d=\"M0 13h1v1h-1zM1 14h1v1h-1z\"/><path fill=\"#9D253D\" d=\"M1 13h1v1h-1zM2 14h1v1h-1z\"/><path fill=\"#900020\" d=\"M2 13h1v1h-1z\"/><path fill=\"#B2C2C2\" d=\"M14 13h1v1h-1zM13 14h1v1h-1z\"/>");
+const ROS_TERMINAL = px("<path fill=\"#CFCFCF\" d=\"M1 3h14v1h-14zM1 4h1v7h-1zM14 4h1v7h-1z\"/><path fill=\"#1C1C1C\" d=\"M2 4h12v1h-12zM2 5h1v5h-1zM13 5h1v5h-1zM2 10h12v1h-12z\"/><path fill=\"#FFF\" d=\"M3 5h1v1h-1zM4 6h1v1h-1zM5 7h1v1h-1zM4 8h1v1h-1zM3 9h1v1h-1zM6 9h2v1h-2z\"/><path fill=\"#4C4C4C\" d=\"M4 5h4v1h-4zM3 6h1v1h-1zM5 6h4v1h-4zM3 7h2v1h-2zM6 7h4v1h-4zM3 8h1v1h-1zM5 8h6v1h-6zM4 9h2v1h-2zM8 9h4v1h-4z\"/><path fill=\"#4D4D4D\" d=\"M8 5h1v1h-1zM9 6h1v1h-1zM10 7h1v1h-1zM11 8h1v1h-1zM12 9h1v1h-1z\"/><path fill=\"#646464\" d=\"M9 5h1v1h-1zM10 6h1v1h-1zM11 7h1v1h-1zM12 8h1v1h-1z\"/><path fill=\"#797979\" d=\"M10 5h1v1h-1zM11 6h1v1h-1zM12 7h1v1h-1z\"/><path fill=\"#8B8B8B\" d=\"M11 5h1v1h-1zM12 6h1v1h-1z\"/><path fill=\"#9B9B9B\" d=\"M12 5h1v1h-1z\"/><path fill=\"#C6C6C6\" d=\"M1 11h14v1h-14z\"/><path fill=\"#EBEBEB\" d=\"M15 11h1v1h-1z\"/><path fill=\"#ADADAD\" d=\"M1 12h14v1h-14z\"/><path fill=\"#DFDFDF\" d=\"M15 12h1v1h-1z\"/>");
+const ROS_DOT1X    = px("<path fill=\"#707478\" d=\"M8 1h1v1h-1zM8 14h1v1h-1z\"/><path fill=\"#808488\" d=\"M9 1h1v1h-1zM9 14h1v1h-1z\"/><path fill=\"#919599\" d=\"M10 1h1v1h-1zM10 14h1v1h-1z\"/><path fill=\"#9AAAAA\" d=\"M11 1h1v1h-1zM11 14h1v1h-1z\"/><path fill=\"#B7BBBF\" d=\"M12 1h1v1h-1zM12 14h1v1h-1z\"/><path fill=\"#CED2D6\" d=\"M13 1h1v1h-1zM13 14h1v1h-1z\"/><path fill=\"#E5E9ED\" d=\"M14 1h1v1h-1zM14 14h1v1h-1z\"/><path fill=\"#5F6367\" d=\"M7 1h1v2h-1zM7 13h1v2h-1z\"/><path fill=\"#AFB7BF\" d=\"M8 2h1v1h-1z\"/><path fill=\"#C5C9CD\" d=\"M10 2h1v1h-1zM9 12h1v2h-1z\"/><path fill=\"#CCD0D4\" d=\"M11 2h1v1h-1z\"/><path fill=\"#D5D9DD\" d=\"M12 2h1v1h-1z\"/><path fill=\"#DDE1E5\" d=\"M13 2h1v1h-1z\"/><path fill=\"#EBEBEB\" d=\"M14 2h1v1h-1z\"/><path fill=\"#BFC3C7\" d=\"M9 2h1v2h-1z\"/><path fill=\"#EAE2EA\" d=\"M4 3h1v1h-1z\"/><path fill=\"#B15569\" d=\"M5 3h1v1h-1z\"/><path fill=\"#940C24\" d=\"M6 3h1v1h-1z\"/><path fill=\"#8A122A\" d=\"M7 3h1v1h-1z\"/><path fill=\"#9F5B67\" d=\"M8 3h1v1h-1z\"/><path fill=\"#CACED2\" d=\"M10 3h1v1h-1zM10 12h1v2h-1z\"/><path fill=\"#D1D5D9\" d=\"M11 3h1v2h-1zM11 11h1v3h-1z\"/><path fill=\"#D8DCE0\" d=\"M12 3h1v2h-1zM12 12h1v2h-1z\"/><path fill=\"#E0E4E8\" d=\"M13 3h1v2h-1zM13 11h1v3h-1z\"/><path fill=\"#A73B4F\" d=\"M3 4h1v1h-1zM4 11h1v1h-1z\"/><path fill=\"#9D0925\" d=\"M4 4h1v1h-1zM8 4h1v1h-1z\"/><path fill=\"#B01428\" d=\"M5 4h1v1h-1zM4 10h1v1h-1z\"/><path fill=\"#900C28\" d=\"M9 4h1v1h-1z\"/><path fill=\"#9B3F53\" d=\"M10 4h1v1h-1z\"/><path fill=\"#E7EBEF\" d=\"M14 3h1v3h-1zM14 10h1v4h-1z\"/><path fill=\"#B5192D\" d=\"M6 4h1v2h-1zM6 10h1v1h-1z\"/><path fill=\"#AB132B\" d=\"M7 4h1v2h-1zM7 10h1v2h-1z\"/><path fill=\"#9B0F23\" d=\"M3 5h1v1h-1z\"/><path fill=\"#CA2632\" d=\"M4 5h1v1h-1zM4 7h1v2h-1z\"/><path fill=\"#C02030\" d=\"M5 5h1v1h-1zM5 10h1v1h-1z\"/><path fill=\"#A50D25\" d=\"M8 5h1v1h-1zM8 10h1v1h-1z\"/><path fill=\"#9A0622\" d=\"M9 5h1v1h-1zM9 7h1v2h-1z\"/><path fill=\"#8F0B27\" d=\"M10 5h1v1h-1z\"/><path fill=\"#C2CAD2\" d=\"M11 5h1v1h-1zM11 9h1v2h-1z\"/><path fill=\"#668AAE\" d=\"M12 5h1v1h-1z\"/><path fill=\"#DEE2E6\" d=\"M13 5h1v1h-1zM13 10h1v1h-1z\"/><path fill=\"#9D1125\" d=\"M3 6h1v1h-1z\"/><path fill=\"#C72737\" d=\"M4 6h1v1h-1zM4 9h1v1h-1z\"/><path fill=\"#EABEC2\" d=\"M5 6h1v1h-1z\"/><path fill=\"#D06C78\" d=\"M6 6h1v1h-1zM6 9h1v1h-1z\"/><path fill=\"#C76777\" d=\"M7 6h1v1h-1zM7 9h1v1h-1z\"/><path fill=\"#E1B9C1\" d=\"M8 6h1v1h-1zM8 9h1v1h-1z\"/><path fill=\"#980C20\" d=\"M9 6h1v1h-1zM9 9h1v1h-1z\"/><path fill=\"#910D29\" d=\"M10 6h1v1h-1z\"/><path fill=\"#B5C1CD\" d=\"M11 6h1v1h-1z\"/><path fill=\"#4783AF\" d=\"M12 6h1v1h-1z\"/><path fill=\"#598DB1\" d=\"M13 6h1v1h-1z\"/><path fill=\"#E6EAEE\" d=\"M14 6h1v1h-1zM14 9h1v1h-1z\"/><path fill=\"#4B8BBB\" d=\"M2 7h1v1h-1z\"/><path fill=\"#4393C3\" d=\"M11 7h1v1h-1z\"/><path fill=\"#34A4E4\" d=\"M12 7h1v1h-1z\"/><path fill=\"#35A1DD\" d=\"M13 7h1v1h-1z\"/><path fill=\"#6189B1\" d=\"M14 7h1v1h-1z\"/><path fill=\"#4F7BA7\" d=\"M1 7h1v2h-1z\"/><path fill=\"#8F1B37\" d=\"M3 7h1v2h-1z\"/><path fill=\"#D67E86\" d=\"M5 7h1v2h-1z\"/><path fill=\"#FFF8FF\" d=\"M6 7h2v2h-2z\"/><path fill=\"#C6727E\" d=\"M8 7h1v2h-1z\"/><path fill=\"#831333\" d=\"M10 7h1v2h-1z\"/><path fill=\"#468ABE\" d=\"M2 8h1v1h-1z\"/><path fill=\"#4488BC\" d=\"M11 8h1v1h-1z\"/><path fill=\"#339BD3\" d=\"M12 8h1v1h-1z\"/><path fill=\"#329AD2\" d=\"M13 8h1v1h-1z\"/><path fill=\"#6088B0\" d=\"M14 8h1v1h-1z\"/><path fill=\"#970F27\" d=\"M3 9h1v1h-1z\"/><path fill=\"#EDB9C5\" d=\"M5 9h1v1h-1z\"/><path fill=\"#930F2B\" d=\"M10 9h1v1h-1z\"/><path fill=\"#4874A0\" d=\"M12 9h1v1h-1z\"/><path fill=\"#5880A8\" d=\"M13 9h1v1h-1z\"/><path fill=\"#B04860\" d=\"M3 10h1v1h-1z\"/><path fill=\"#95091D\" d=\"M9 10h1v1h-1z\"/><path fill=\"#993D51\" d=\"M10 10h1v1h-1z\"/><path fill=\"#6787A7\" d=\"M12 10h1v1h-1z\"/><path fill=\"#A30B23\" d=\"M5 11h1v1h-1z\"/><path fill=\"#B4182C\" d=\"M6 11h1v1h-1z\"/><path fill=\"#990D21\" d=\"M8 11h1v1h-1z\"/><path fill=\"#96223E\" d=\"M9 11h1v1h-1z\"/><path fill=\"#C9CDD1\" d=\"M10 11h1v1h-1z\"/><path fill=\"#D7DBDF\" d=\"M12 11h1v1h-1z\"/><path fill=\"#CB97A3\" d=\"M5 12h1v1h-1z\"/><path fill=\"#950D25\" d=\"M6 12h1v1h-1z\"/><path fill=\"#8D1125\" d=\"M7 12h1v1h-1z\"/><path fill=\"#9F5367\" d=\"M8 12h1v1h-1z\"/><path fill=\"#B5BDC5\" d=\"M8 13h1v1h-1z\"/>");
+const ROS_WINDOWS  = px("<path fill=\"#CFCFCF\" d=\"M1 3h14v1h-14zM1 4h1v7h-1zM14 4h1v7h-1zM1 11h14v1h-14z\"/><path fill=\"#307CB8\" d=\"M2 4h12v1h-12zM2 5h1v5h-1zM13 5h1v5h-1zM2 10h12v1h-12z\"/><path fill=\"#5AA6E2\" d=\"M3 5h6v1h-6zM3 6h7v1h-7zM3 7h8v1h-8zM3 8h9v1h-9zM3 9h10v1h-10z\"/><path fill=\"#6EB2E6\" d=\"M9 5h1v1h-1zM10 6h1v1h-1zM11 7h1v1h-1zM12 8h1v1h-1z\"/><path fill=\"#85B9ED\" d=\"M10 5h1v1h-1zM11 6h1v1h-1zM12 7h1v1h-1z\"/><path fill=\"#96C2EE\" d=\"M11 5h1v1h-1zM12 6h1v1h-1z\"/><path fill=\"#A3CBF3\" d=\"M12 5h1v1h-1z\"/><path fill=\"#ADADAD\" d=\"M1 12h14v1h-14z\"/>");
+const ROS_FILE     = px("<path fill=\"#ABBAB7\" d=\"M8 2h2v1h-2zM7 3h3v1h-3zM6 4h2v1h-2zM9 4h1v3h-1zM5 5h2v1h-2zM4 6h2v1h-2zM15 6h1v7h-1zM4 7h6v1h-6zM4 8h1v5h-1zM6 10h8v1h-8zM4 13h12v1h-12z\"/><path fill=\"#829390\" d=\"M10 2h6v1h-6z\"/><path fill=\"#8C9D9A\" d=\"M15 3h1v1h-1z\"/><path fill=\"#FFF\" d=\"M10 3h5v5h-5zM8 4h1v1h-1zM7 5h2v1h-2zM6 6h3v1h-3z\"/><path fill=\"#96A6A3\" d=\"M15 4h1v1h-1z\"/><path fill=\"#A1B0AD\" d=\"M15 5h1v1h-1z\"/><path fill=\"#FEFEFE\" d=\"M5 8h10v1h-10z\"/><path fill=\"#FCFCFC\" d=\"M5 9h10v1h-10z\"/><path fill=\"#F6F8F7\" d=\"M5 10h1v1h-1zM14 10h1v1h-1z\"/><path fill=\"#EBEFEE\" d=\"M5 11h10v1h-10z\"/><path fill=\"#D9E0DE\" d=\"M5 12h10v1h-10z\"/><path fill=\"#E3E3E3\" d=\"M1 1h1v13h-1z\"/>");
+const ROS_FOLDER   = px("<path fill=\"#BCB702\" d=\"M4 2h5v1h-5zM4 3h6v1h-6zM4 4h2v8h-2zM9 4h2v1h-2zM10 5h2v1h-2zM11 6h5v1h-5zM12 7h4v1h-4zM14 8h2v4h-2zM4 12h12v2h-12z\"/><path fill=\"#D4D160\" d=\"M9 2h1v1h-1zM10 3h1v1h-1z\"/><path fill=\"#F9EC03\" d=\"M6 4h2v1h-2zM6 5h3v1h-3z\"/><path fill=\"#D3CB02\" d=\"M8 4h1v1h-1zM9 5h1v1h-1z\"/><path fill=\"#B0AA03\" d=\"M11 4h1v1h-1zM12 5h1v1h-1z\"/><path fill=\"#9B9305\" d=\"M12 4h4v1h-4zM13 5h3v1h-3z\"/><path fill=\"#F1E503\" d=\"M6 6h4v1h-4z\"/><path fill=\"#D0C802\" d=\"M10 6h1v1h-1z\"/><path fill=\"#E8DD03\" d=\"M6 7h5v1h-5z\"/><path fill=\"#CCC502\" d=\"M11 7h1v1h-1z\"/><path fill=\"#DFD603\" d=\"M6 8h8v1h-8z\"/><path fill=\"#D6CE02\" d=\"M6 9h8v1h-8z\"/><path fill=\"#CDC702\" d=\"M6 10h8v1h-8z\"/><path fill=\"#C4BF02\" d=\"M6 11h8v1h-8z\"/><path fill=\"#E3E3E3\" d=\"M1 1h1v14h-1z\"/>");
 
-const DOC = (extra) => px(
-	'<path d="M2 1h8l4 4v10H2z" fill="#000"/>' +
-	'<path d="M3 2h6v4h4v8H3z" fill="#FFF"/>' +
-	'<path d="M10 2h1v1h1v1h1v1h-3z" fill="#D8DCE8"/>' +
-	(extra || '')
-);
-
-const FOLDER = (extra) => px(
-	'<path d="M1 3h5l2 2h7v9H1z" fill="#5A4000"/>' +
-	'<path d="M2 4h4l1 1H2z" fill="#FFE870"/>' +
-	'<path d="M2 6h12v7H2z" fill="#FFD038"/>' +
-	'<path d="M2 6h12v1H2z" fill="#FFF4B0"/>' +
-	'<path d="M2 12h12v1H2z" fill="#C89818"/>' +
-	(extra || '')
-);
-
-const SHIELD = (c1, extra) => s(
-	'<path d="M8 1.5c2.2 1.1 4.4 1.5 6 1.5v4.8c0 3.4-2.3 5.7-6 7-3.7-1.3-6-3.6-6-7V3c1.6 0 3.8-.4 6-1.5z" fill="' + c1 + '" stroke="#000" stroke-width="1"/>' +
-	'<path d="M8 2.6c1.6.8 3.3 1.2 4.8 1.3v3.8c0 2.6-1.7 4.4-4.8 5.6V2.6z" fill="#FFF" fill-opacity="0.25"/>' +
-	(extra || '')
-);
-
-const GEAR = (c1, c2) => s(
-	'<path d="M6.7 1.3h2.6l.5 1.8c.5.2 1 .4 1.4.8l1.7-.7 1.8 1.8-.7 1.7c.3.4.6.9.8 1.4l1.8.5v2.6l-1.8.5c-.2.5-.4 1-.8 1.4l.7 1.7-1.8 1.8-1.7-.7c-.4.3-.9.6-1.4.8l-.5 1.8H6.7l-.5-1.8c-.5-.2-1-.4-1.4-.8l-1.7.7-1.8-1.8.7-1.7c-.3-.4-.6-.9-.8-1.4l-1.8-.5V6.7l1.8-.5c.2-.5.4-1 .8-1.4l-.7-1.7 1.8-1.8 1.7.7c.4-.3.9-.6 1.4-.8z" transform="scale(0.84) translate(1.5,1.5)" fill="' + c1 + '" stroke="#000" stroke-width="1.1"/>' +
-	'<circle cx="8" cy="8" r="2.6" fill="' + c2 + '" stroke="#000" stroke-width="1"/>'
-);
-
-const MON = (screen, extra) => px(
-	'<path d="M1 2h14v10H1z" fill="#000"/>' +
-	'<path d="M2 3h12v8H2z" fill="#C8D0DC"/>' +
-	'<path d="M3 4h10v6H3z" fill="' + screen + '"/>' +
-	'<path d="M6 12h4v2H6zM4 13h8v2H4z" fill="#000"/>' +
-	'<path d="M7 12h2v1H7zM5 14h6v1H5z" fill="#A0A8B8"/>' +
-	(extra || '')
-);
-
-const NIC = px(
-	'<path d="M1 3h14v9H1z" fill="#000"/>' +
-	'<path d="M2 4h12v7H2z" fill="#2A9848"/>' +
-	'<path d="M2 4h12v1H2z" fill="#58C870"/>' +
-	'<path d="M3 5h5v4H3z" fill="#000"/>' +
-	'<path d="M4 6h3v2H4z" fill="#384048"/>' +
-	'<path d="M10 5h3v2h-3z" fill="#E8E8F0"/>' +
-	'<path d="M3 12h2v2H3zM7 12h2v2H7zM11 12h2v2h-2z" fill="#504000"/>' +
-	'<path d="M3 12h1v1H3zM7 12h1v1H7zM11 12h1v1h-1z" fill="#F8D030"/>'
-);
-
-const WIFI = s(
-	'<path d="M1.8 6.4a9.2 9.2 0 0 1 12.4 0" fill="none" stroke="#1860C8" stroke-width="1.8" stroke-linecap="round"/>' +
-	'<path d="M4.2 9.2a5.8 5.8 0 0 1 7.6 0" fill="none" stroke="#2898E8" stroke-width="1.8" stroke-linecap="round"/>' +
-	'<path d="M6.4 11.8a2.6 2.6 0 0 1 3.2 0" fill="none" stroke="#004098" stroke-width="1.7" stroke-linecap="round"/>' +
-	'<circle cx="8" cy="13.8" r="1.4" fill="#003080" stroke="#000" stroke-width="0.7"/>'
-);
-
-const BRIDGE = px(
-	'<path d="M1 11h14v3H1z" fill="#185088"/>' +
-	'<path d="M2 12h12v1H2z" fill="#48B0F0"/>' +
-	'<path d="M1 5h14v3h-2v3h-3V9H6v2H3V8H1z" fill="#000"/>' +
-	'<path d="M2 6h12v1h-2v3h-1V8H5v2H4V7H2z" fill="#289898"/>' +
-	'<path d="M2 6h12v1H2z" fill="#88E0D8"/>'
-);
-
-const FIREWALL = px(
-	'<path d="M1 3h14v10H1z" fill="#000"/>' +
-	'<path d="M2 4h12v8H2z" fill="#C84828"/>' +
-	'<path d="M2 6h12v1H2zM2 9h12v1H2zM6 4h1v2H6zM10 4h1v2h-1zM4 7h1v2H4zM8 7h1v2H8zM12 7h1v2h-1zM6 10h1v2H6zM10 10h1v2h-1z" fill="#F0D8C8"/>' +
-	'<path d="M7 5h1v1h1v2h1v1h1v3h-1v1H6v-1H5V9h1V7h1z" fill="#801800"/>' +
-	'<path d="M7 6h1v2h1v1h1v3H6V9h1V7z" fill="#FF9800"/>' +
-	'<path d="M7 9h2v3H7z" fill="#FFFF40"/>'
-);
-
-const TERMINAL = px(
-	'<path d="M1 2h14v12H1z" fill="#000"/>' +
-	'<path d="M2 3h12v2H2z" fill="#4D50CC"/>' +
-	'<path d="M2 5h12v8H2z" fill="#101820"/>' +
-	'<path d="M4 7h1v1H4zM5 8h1v1H5zM6 9h1v1H6zM5 10h1v1H5zM4 11h1v1H4zM8 11h4v1H8z" fill="#30E840"/>'
-);
-
-const LOG_ICON = px(
-	'<path d="M2 2h12v13H2z" fill="#000"/>' +
-	'<path d="M3 3h10v2H3z" fill="#4D50CC"/>' +
-	'<path d="M3 5h10v9H3z" fill="#FFF"/>' +
-	'<path d="M5 1h1v2H5zM8 1h1v2H8zM11 1h1v2h-1z" fill="#404040"/>' +
-	'<path d="M4 7h8v1H4zM4 9h8v1H4zM4 11h5v1H4z" fill="#3060B0"/>'
-);
-
-const TOOLS = s(
-	'<path d="M11.2 2a3.6 3.6 0 0 0-4.2 4.5L2.3 11.2a1.6 1.6 0 0 0 0 2.3l.2.2a1.6 1.6 0 0 0 2.3 0l4.7-4.7A3.6 3.6 0 0 0 14 4.8l-2.1 2.1-2-.7-.7-2z" fill="#D0D8E4" stroke="#000" stroke-width="1"/>' +
-	'<path d="M2.6 11.8l1.6 1.6 3.2-3.2-1.6-1.6z" fill="#D82820" stroke="#000" stroke-width="0.7"/>'
-);
-
-const PARTITION = s(
-	'<path d="M7.5 8.5V2.2a6.3 6.3 0 1 0 6.3 6.3z" fill="#3880E0" stroke="#000" stroke-width="0.9"/>' +
-	'<path d="M7.5 8.5l4.4 4.4A6.3 6.3 0 0 1 2 11.5z" fill="#F0C828" stroke="#000" stroke-width="0.9"/>' +
-	'<path d="M9 7V1.3A5.7 5.7 0 0 1 14.7 7z" fill="#E03828" stroke="#000" stroke-width="0.9"/>'
-);
-
-const WG_ICON = SHIELD('#6898D8',
-	'<path d="M4.8 6.4l1.3 4.2 1.9-3.6 1.9 3.6 1.3-4.2" fill="none" stroke="#901018" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'
-);
-
-const VPN_ICON = SHIELD('#5890D8',
-	'<rect x="5.5" y="7.2" width="5" height="4.2" fill="#F0C830" stroke="#000" stroke-width="0.8"/>' +
-	'<path d="M6.6 7.2V5.8a1.4 1.4 0 0 1 2.8 0v1.4" fill="none" stroke="#000" stroke-width="1"/>'
-);
-
-const IP_ICON = GLOBE('#3888E8', '#A8DCFF',
-	'<rect x="6.5" y="8.2" width="8.5" height="6.5" fill="#FFE048" stroke="#000" stroke-width="0.9"/>' +
-	'<path d="M8.5 9.8v3.4M10.8 13.2V9.8h1.5a1.1 1.1 0 0 1 0 2.1h-1.5" fill="none" stroke="#000080" stroke-width="1.1"/>'
-);
-
-const IPV6_ICON = GLOBE('#2898A8', '#A8F0F0',
-	'<rect x="6.5" y="8.2" width="8.5" height="6.5" fill="#FFD838" stroke="#000" stroke-width="0.9"/>' +
-	'<path d="M8.5 9.8v3.4M12.8 9.8h-1.6v3.4h2v-1.7h-2" fill="none" stroke="#004060" stroke-width="1.1"/>'
-);
-
-const ROUTING = s(
-	'<path d="M8 1.2 14.8 8 8 14.8 1.2 8z" fill="#FFF088" stroke="#000" stroke-width="1"/>' +
-	'<path d="M4.6 5.2l6.2 6.2M8.2 11.4h2.6V8.8" fill="none" stroke="#0040B0" stroke-width="1.4"/>' +
-	'<path d="M4.6 10.8l6.2-6.2M8.2 4.6h2.6v2.6" fill="none" stroke="#008020" stroke-width="1.4"/>'
-);
-
-const SWITCH_ICON = px(
-	'<path d="M1 4h14v8H1z" fill="#000"/>' +
-	'<path d="M2 5h12v6H2z" fill="#5888C8"/>' +
-	'<path d="M3 6h7V5h1v1h1v1h-1v1h-1V7H3zM13 9H6V8H5v1H4v1h1v1h1v-1h7z" fill="#FFF"/>'
-);
-
-const PPP_ICON = px(
-	'<path d="M1 2h8v6H1zM7 7h8v6H7z" fill="#000"/>' +
-	'<path d="M2 3h6v4H2z" fill="#4898E8"/>' +
-	'<path d="M8 8h6v4H8z" fill="#40B060"/>' +
-	'<path d="M4 8h1v3h2v1H4zM11 4H9v1h2v2h1V4z" fill="#000"/>'
-);
-
-const FIBER_ICON = px(
-	'<path d="M1 4h8v8H1z" fill="#000"/>' +
-	'<path d="M2 5h6v6H2z" fill="#3880C8"/>' +
-	'<path d="M9 6h3v4H9z" fill="#000"/>' +
-	'<path d="M9 7h2v2H9z" fill="#E0C030"/>' +
-	'<path d="M12 7h3v2h-3zM13 5h2v1h-2zM13 10h2v1h-2z" fill="#00C8FF"/>'
-);
-
-const MESH_ICON = s(
-	'<path d="M8 3.5 3.5 8 8 12.5 12.5 8zM3.5 8h9" fill="none" stroke="#406080" stroke-width="1.2"/>' +
-	'<circle cx="8" cy="3.5" r="2" fill="#3088E8" stroke="#000" stroke-width="0.9"/>' +
-	'<circle cx="3.5" cy="8" r="2" fill="#38B058" stroke="#000" stroke-width="0.9"/>' +
-	'<circle cx="12.5" cy="8" r="2" fill="#F0B828" stroke="#000" stroke-width="0.9"/>' +
-	'<circle cx="8" cy="12.5" r="2" fill="#3088E8" stroke="#000" stroke-width="0.9"/>'
-);
-
-const ZT_ICON = s(
-	'<circle cx="8" cy="8" r="6.5" fill="#F0A820" stroke="#000" stroke-width="1"/>' +
-	'<path d="M4.2 4.5h7.6M8 4.5v7.5" fill="none" stroke="#000" stroke-width="1.5"/>' +
-	'<circle cx="8" cy="9" r="2.8" fill="none" stroke="#FFF" stroke-width="1.3"/>'
-);
-
-const IPTV_ICON = MON('#2878D8',
-	'<path d="M6 5h1v4H6zM7 6h2v2H7zM9 7h1v1H9z" fill="#FFE040"/>'
-);
-
-const STORE_ICON = px(
-	'<path d="M5 3h6v2h-1V4H6v1H5z" fill="#404040"/>' +
-	'<path d="M2 5h12v10H2z" fill="#000"/>' +
-	'<path d="M3 6h10v8H3z" fill="#3888E0"/>' +
-	'<path d="M5 7h2v2H5z" fill="#FFD838"/>' +
-	'<path d="M9 7h2v2H9z" fill="#70E070"/>' +
-	'<path d="M5 11h2v2H5z" fill="#FF8040"/>' +
-	'<path d="M9 11h2v2H9z" fill="#FFF"/>'
-);
-
-const QUICKSET = s(
-	'<path d="M2.2 13.8 10 6" fill="none" stroke="#503010" stroke-width="2" stroke-linecap="square"/>' +
-	'<path d="M9.5 6.5 11.8 4.2" fill="none" stroke="#FFF" stroke-width="2"/>' +
-	'<path d="M12.5 1.8v3.2M10.9 3.4h3.2M7 2v2.4M5.8 3.2h2.4M13 7.8v2.4M11.8 9h2.4" fill="none" stroke="#F0B000" stroke-width="1.3"/>'
-);
-
-const SUPOUT = DOC('<path d="M6 7h1v5H6zM7 8h1v3H7zM8 9h2v1H8z" fill="#209838"/>');
+/* Companion OpenWrt-specific 16x16 pixel icons crafted in matching RouterOS 16x16 palette */
+const FIBER_ICON = px('<path d="M1 4h8v8H1z" fill="#000"/><path d="M2 5h6v6H2z" fill="#3880C8"/><path d="M9 6h3v4H9z" fill="#000"/><path d="M9 7h2v2H9z" fill="#E0C030"/><path d="M12 7h3v2h-3zM13 5h2v1h-2zM13 10h2v1h-2z" fill="#00C8FF"/>');
+const SWITCH_ICON = px('<path d="M1 4h14v8H1z" fill="#000"/><path d="M2 5h12v6H2z" fill="#5888C8"/><path d="M3 6h7V5h1v1h1v1h-1v1h-1V7H3zM13 9H6V8H5v1H4v1h1v1h1v-1h7z" fill="#FFF"/>');
+const IPTV_ICON = px('<path d="M1 2h14v10H1z" fill="#000"/><path d="M2 3h12v8H2z" fill="#C8D0DC"/><path d="M3 4h10v6H3z" fill="#2878D8"/><path d="M6 12h4v2H6zM4 13h8v2H4z" fill="#000"/><path d="M7 12h2v1H7zM5 14h6v1H5z" fill="#A0A8B8"/><path d="M6 5h1v4H6zM7 6h2v2H7zM9 7h1v1H9z" fill="#FFE040"/>');
+const ZT_ICON = s('<circle cx="8" cy="8" r="6.5" fill="#F0A820" stroke="#000" stroke-width="1"/><path d="M4.2 4.5h7.6M8 4.5v7.5" fill="none" stroke="#000" stroke-width="1.5"/><circle cx="8" cy="9" r="2.8" fill="none" stroke="#FFF" stroke-width="1.3"/>');
+const VPN_ICON = s('<path d="M8 1.5c2.2 1.1 4.4 1.5 6 1.5v4.8c0 3.4-2.3 5.7-6 7-3.7-1.3-6-3.6-6-7V3c1.6 0 3.8-.4 6-1.5z" fill="#5890D8" stroke="#000" stroke-width="1"/><rect x="5.5" y="7.2" width="5" height="4.2" fill="#F0C830" stroke="#000" stroke-width="0.8"/><path d="M6.6 7.2V5.8a1.4 1.4 0 0 1 2.8 0v1.4" fill="none" stroke="#000" stroke-width="1"/>');
+const FIREWALL_ICON = px('<path d="M1 3h14v10H1z" fill="#000"/><path d="M2 4h12v8H2z" fill="#C84828"/><path d="M2 6h12v1H2zM2 9h12v1H2zM6 4h1v2H6zM10 4h1v2h-1zM4 7h1v2H4zM8 7h1v2H8zM12 7h1v2h-1zM6 10h1v2H6zM10 10h1v2h-1z" fill="#F0D8C8"/><path d="M7 5h1v1h1v2h1v1h1v3h-1v1H6v-1H5V9h1V7h1z" fill="#801800"/><path d="M7 6h1v2h1v1h1v3H6V9h1V7z" fill="#FF9800"/><path d="M7 9h2v3H7z" fill="#FFFF40"/>');
+const STORE_ICON = px('<path d="M5 3h6v2h-1V4H6v1H5z" fill="#404040"/><path d="M2 5h12v10H2z" fill="#000"/><path d="M3 6h10v8H3z" fill="#3888E0"/><path d="M5 7h2v2H5z" fill="#FFD838"/><path d="M9 7h2v2H9z" fill="#70E070"/><path d="M5 11h2v2H5z" fill="#FF8040"/><path d="M9 11h2v2H9z" fill="#FFF"/>');
+const PARTITION_ICON = s('<path d="M7.5 8.5V2.2a6.3 6.3 0 1 0 6.3 6.3z" fill="#3880E0" stroke="#000" stroke-width="0.9"/><path d="M7.5 8.5l4.4 4.4A6.3 6.3 0 0 1 2 11.5z" fill="#F0C828" stroke="#000" stroke-width="0.9"/><path d="M9 7V1.3A5.7 5.7 0 0 1 14.7 7z" fill="#E03828" stroke="#000" stroke-width="0.9"/>');
+const VM_ICON = px('<path d="M3 2h10v12H3z" fill="#000"/><path d="M4 3h8v10H4z" fill="#88B8E8"/><path d="M5 4h6v3H5z" fill="#FFF"/><path d="M5 9h2v2H5zM9 9h2v2H9z" fill="#204880"/>');
 
 const BIG = {
-	/* main menu - crisp classic WinBox 3.43 16x16 icons */
-	home: s(
-		'<path d="M2.5 8 8 3l5.5 5v6.2h-11z" fill="#FFF4C8" stroke="#000" stroke-width="1"/>' +
-		'<path d="M1.2 8.2 8 2l6.8 6.2H13L8 3.6 3 8.2z" fill="#D03020" stroke="#000" stroke-width="0.9"/>' +
-		'<rect x="6.5" y="9.8" width="3" height="4.4" fill="#3878D0" stroke="#000" stroke-width="0.8"/>'
-	),
-	quickset: QUICKSET,
-	iface: NIC,
-	wifi: WIFI,
+	home: s('<path d="M2.5 8 8 3l5.5 5v6.2h-11z" fill="#FFF4C8" stroke="#000" stroke-width="1"/><path d="M1.2 8.2 8 2l6.8 6.2H13L8 3.6 3 8.2z" fill="#D03020" stroke="#000" stroke-width="0.9"/><rect x="6.5" y="9.8" width="3" height="4.4" fill="#3878D0" stroke="#000" stroke-width="0.8"/>'),
+	quickset: ROS_QUICKSET,
+	iface: ROS_IFACE,
+	wifi: ROS_WIFI,
 	fiber: FIBER_ICON,
-	mesh: MESH_ICON,
-	bridge: BRIDGE,
-	ppp: PPP_ICON,
+	mesh: ROS_MESH,
+	bridge: ROS_BRIDGE,
+	ppp: ROS_PPP,
 	sw: SWITCH_ICON,
 	iptv: IPTV_ICON,
-	wg: WG_ICON,
+	wg: ROS_WG,
 	zerotier: ZT_ICON,
 	vpn: VPN_ICON,
-	firewall: FIREWALL,
-	ip: IP_ICON,
-	ipv6: IPV6_ICON,
-	ip6: IPV6_ICON,
-	routing: ROUTING,
-	addr: s(
-		'<path d="M8 14.5c3-3 4.6-5.2 4.6-7.5a4.6 4.6 0 1 0-9.2 0c0 2.3 1.6 4.5 4.6 7.5z" fill="#3080E8" stroke="#000" stroke-width="1"/>' +
-		'<circle cx="8" cy="6.8" r="1.8" fill="#FFE048" stroke="#000" stroke-width="0.7"/>'
-	),
-	dhcp: s(
-		'<rect x="1.5" y="2" width="9.5" height="11" fill="#FFF" stroke="#000" stroke-width="1"/>' +
-		'<path d="M3.5 4.8h5.5M3.5 7.4h4M3.5 10h3.5" fill="none" stroke="#3060B0" stroke-width="1.1"/>' +
-		'<circle cx="11" cy="11" r="3.8" fill="#FFE058" stroke="#000" stroke-width="0.9"/>' +
-		'<path d="M11 8.8V11l1.6 1" fill="none" stroke="#000" stroke-width="1.1"/>'
-	),
-	dns: GLOBE('#3898E8', '#98F0B8', ''),
-	hosts: px(
-		'<path d="M2 2h12v5H2zM2 9h12v5H2z" fill="#000"/>' +
-		'<path d="M3 3h10v3H3zM3 10h10v3H3z" fill="#B8C8DC"/>' +
-		'<path d="M4 4h2v1H4zM4 11h2v1H4z" fill="#00C030"/>' +
-		'<path d="M8 7h1v2H8zM8 4h4v1H8zM8 11h4v1H8z" fill="#305080"/>'
-	),
-	routes: s(
-		'<circle cx="3.2" cy="8" r="1.7" fill="#3080E0" stroke="#000" stroke-width="0.9"/>' +
-		'<path d="M5 8h1.5c2.2 0 1.8-4 4.5-4h2.5M11.6 2.2 13.8 4 11.6 5.8" fill="none" stroke="#007828" stroke-width="1.4"/>' +
-		'<path d="M6.5 8c2.2 0 1.8 4 4.5 4h2.5M11.6 10.2 13.8 12l-2.2 1.8" fill="none" stroke="#2058C8" stroke-width="1.4"/>'
-	),
-	neigh: MESH_ICON,
-	arp: MESH_ICON,
-	queues: s(
-		'<circle cx="8" cy="9" r="6" fill="#FFF" stroke="#000" stroke-width="1"/>' +
-		'<path d="M3.5 11.5a5 5 0 0 1 9 0" fill="none" stroke="#28A048" stroke-width="1.6"/>' +
-		'<path d="M10.8 5.8a5 5 0 0 1 1.7 5.7" fill="none" stroke="#E03020" stroke-width="1.6"/>' +
-		'<path d="M8 9.2 11.2 6" fill="none" stroke="#D01818" stroke-width="1.4"/>' +
-		'<circle cx="8" cy="9.2" r="1.4" fill="#303030"/>'
-	),
-	system: GEAR('#A8B8D0', '#4878C8'),
-	service: px(
-		'<path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2z" fill="#000"/>' +
-		'<path d="M3 3h3v3H3z" fill="#3888E0"/>' +
-		'<path d="M10 3h3v3h-3z" fill="#F0C030"/>' +
-		'<path d="M3 10h3v3H3z" fill="#38B058"/>' +
-		'<path d="M11 9h2v5h-2zM9 11h5v2H9z" fill="#0040A0"/>'
-	),
-	files: FOLDER(),
-	log: LOG_ICON,
-	graph: px(
-		'<path d="M1 2h14v12H1z" fill="#000"/>' +
-		'<path d="M2 3h12v10H2z" fill="#FFF"/>' +
-		'<path d="M2 5h12v1H2zM2 8h12v1H2zM2 11h12v1H2z" fill="#E3E3E3"/>' +
-		'<path d="M3 11h1v-1h1V8h1V7h1v1h1v1h2V7h1V5h1V4h1v2h-1v2h-1v2H8V9H7V8H6v2H5v2H3z" fill="#008000"/>'
-	),
-	stats: px(
-		'<path d="M1 2h14v12H1z" fill="#000"/>' +
-		'<path d="M2 3h12v10H2z" fill="#FFF"/>' +
-		'<path d="M3 8h3v5H3z" fill="#3080E8"/>' +
-		'<path d="M7 4h3v9H7z" fill="#38B048"/>' +
-		'<path d="M11 6h2v7h-2z" fill="#E87820"/>'
-	),
-	tools: TOOLS,
-	partition: PARTITION,
-	supout: SUPOUT,
+	firewall: FIREWALL_ICON,
+	ip: ROS_IP,
+	ipv6: ROS_IPV6,
+	ip6: ROS_IPV6,
+	mpls: ROS_MPLS,
+	routing: ROS_ROUTING,
+	addr: ROS_IP,
+	dhcp: s('<rect x="1.5" y="2" width="9.5" height="11" fill="#FFF" stroke="#000" stroke-width="1"/><path d="M3.5 4.8h5.5M3.5 7.4h4M3.5 10h3.5" fill="none" stroke="#3060B0" stroke-width="1.1"/><circle cx="11" cy="11" r="3.8" fill="#FFE058" stroke="#000" stroke-width="0.9"/><path d="M11 8.8V11l1.6 1" fill="none" stroke="#000" stroke-width="1.1"/>'),
+	dns: ROS_MPLS,
+	hosts: px('<path d="M2 2h12v5H2zM2 9h12v5H2z" fill="#000"/><path d="M3 3h10v3H3zM3 10h10v3H3z" fill="#B8C8DC"/><path d="M4 4h2v1H4zM4 11h2v1H4z" fill="#00C030"/><path d="M8 7h1v2H8zM8 4h4v1H8zM8 11h4v1H8z" fill="#305080"/>'),
+	routes: ROS_ROUTING,
+	neigh: ROS_MESH,
+	arp: ROS_MESH,
+	queues: ROS_QUEUES,
+	system: ROS_SYSTEM,
+	service: px('<path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2z" fill="#000"/><path d="M3 3h3v3H3z" fill="#3888E0"/><path d="M10 3h3v3h-3z" fill="#F0C030"/><path d="M3 10h3v3H3z" fill="#38B058"/><path d="M11 9h2v5h-2zM9 11h5v2H9z" fill="#0040A0"/>'),
+	files: ROS_FILES,
+	log: ROS_LOG,
+	graph: px('<path d="M1 2h14v12H1z" fill="#000"/><path d="M2 3h12v10H2z" fill="#FFF"/><path d="M2 5h12v1H2zM2 8h12v1H2zM2 11h12v1H2z" fill="#E3E3E3"/><path d="M3 11h1v-1h1V8h1V7h1v1h1v1h2V7h1V5h1V4h1v2h-1v2h-1v2H8V9H7V8H6v2H5v2H3z" fill="#008000"/>'),
+	stats: px('<path d="M1 2h14v12H1z" fill="#000"/><path d="M2 3h12v10H2z" fill="#FFF"/><path d="M3 8h3v5H3z" fill="#3080E8"/><path d="M7 4h3v9H7z" fill="#38B048"/><path d="M11 6h2v7h-2z" fill="#E87820"/>'),
+	tools: ROS_TOOLS,
+	partition: PARTITION_ICON,
+	supout: ROS_FILE,
 	store: STORE_ICON,
-	terminal: TERMINAL,
-	nas: px(
-		'<path d="M2 2h12v5H2zM2 9h12v5H2z" fill="#000"/>' +
-		'<path d="M3 3h10v3H3zM3 10h10v3H3z" fill="#A8B8C8"/>' +
-		'<path d="M4 4h2v1H4zM4 11h2v1H4z" fill="#00C838"/>' +
-		'<path d="M8 4h4v1H8zM8 11h4v1H8z" fill="#304868"/>'
-	),
-	docker: s(
-		'<path d="M1.5 8.8h13c0 3.2-2.6 5.2-6.5 5.2s-6.5-2-6.5-5.2z" fill="#2890E8" stroke="#000" stroke-width="1"/>' +
-		'<rect x="3.5" y="6" width="2.5" height="2.6" fill="#68C0FF" stroke="#000" stroke-width="0.8"/>' +
-		'<rect x="6.5" y="6" width="2.5" height="2.6" fill="#68C0FF" stroke="#000" stroke-width="0.8"/>' +
-		'<rect x="6.5" y="3.2" width="2.5" height="2.6" fill="#68C0FF" stroke="#000" stroke-width="0.8"/>' +
-		'<rect x="9.5" y="6" width="2.5" height="2.6" fill="#68C0FF" stroke="#000" stroke-width="0.8"/>'
-	),
-	modem: s(
-		'<circle cx="8" cy="6.5" r="1.5" fill="#D03020" stroke="#000" stroke-width="0.8"/>' +
-		'<path d="M8 8v6M5.5 14h5" fill="none" stroke="#404040" stroke-width="1.4"/>' +
-		'<path d="M5.2 9.2a3.8 3.8 0 0 1 0-5.4M10.8 9.2a3.8 3.8 0 0 0 0-5.4M3 11a6.6 6.6 0 0 1 0-9M13 11a6.6 6.6 0 0 0 0-9" fill="none" stroke="#1880D8" stroke-width="1.2"/>'
-	),
-
-	/* pages and tools */
-	diag: px(
-		'<path d="M1 2h14v12H1z" fill="#000"/>' +
-		'<path d="M2 3h12v10H2z" fill="#182838"/>' +
-		'<path d="M2 8h3V6h1V5h1v4h1v2h1V8h5v1h-4v3H8V9H7V6H6v3H2z" fill="#30F060"/>'
-	),
-	ping: s(
-		'<circle cx="8" cy="8" r="1.6" fill="#008020" stroke="#000" stroke-width="0.8"/>' +
-		'<path d="M4.6 11.4a4.8 4.8 0 0 1 0-6.8M11.4 4.6a4.8 4.8 0 0 1 0 6.8M2.5 13.5a7.8 7.8 0 0 1 0-11M13.5 2.5a7.8 7.8 0 0 1 0 11" fill="none" stroke="#2070D8" stroke-width="1.3"/>'
-	),
-	trace: s(
-		'<path d="M4 12.5h4.5a2.3 2.3 0 0 0 0-4.5H7.5a2.3 2.3 0 0 1 0-4.5H12" fill="none" stroke="#2068C8" stroke-width="1.5"/>' +
-		'<circle cx="3.2" cy="12.5" r="1.8" fill="#30B050" stroke="#000" stroke-width="0.8"/>' +
-		'<circle cx="12.8" cy="3.5" r="1.8" fill="#F09820" stroke="#000" stroke-width="0.8"/>'
-	),
-	lookup: s(
-		'<circle cx="7" cy="7" r="4.8" fill="#D8ECFF" stroke="#000" stroke-width="1"/>' +
-		'<path d="M10.6 10.6 14.5 14.5" fill="none" stroke="#604020" stroke-width="2" stroke-linecap="round"/>' +
-		'<path d="M5.8 5.6a1.3 1.3 0 1 1 1.3 1.8v.6M7 9.6v.2" fill="none" stroke="#0040A0" stroke-width="1.3"/>'
-	),
-	torch: s(
-		'<path d="M5.5 14h5M6.3 11.5h3.4l.7-3.5H5.6z" fill="#B0B8C4" stroke="#000" stroke-width="0.9"/>' +
-		'<path d="M8 7.6c-1.8 0-2.8-1.2-2.8-2.6 0-1.4 1.3-2.4 2.8-3.6 1.5 1.2 2.8 2.2 2.8 3.6 0 1.4-1 2.6-2.8 2.6z" fill="#FF9000" stroke="#902000" stroke-width="0.8"/>' +
-		'<path d="M8 6.8c-.8 0-1.3-.6-1.3-1.3 0-.7.6-1.2 1.3-1.8.7.6 1.3 1.1 1.3 1.8 0 .7-.5 1.3-1.3 1.3z" fill="#FFFF48"/>'
-	),
-	sniffer: s(
-		'<rect x="1.5" y="4" width="11.5" height="7.5" fill="#FFF4B8" stroke="#000" stroke-width="1"/>' +
-		'<path d="M1.5 4.8 7.2 8.5 13 4.8" fill="none" stroke="#605020" stroke-width="1"/>' +
-		'<circle cx="11.5" cy="11.2" r="2.6" fill="#C8E8FF" stroke="#000" stroke-width="0.9"/>' +
-		'<path d="M13.4 13.1 15 14.8" fill="none" stroke="#000" stroke-width="1.6"/>'
-	),
-	wol: s(
-		'<path d="M4.2 4.8a5.5 5.5 0 1 0 7.6 0" fill="none" stroke="#008828" stroke-width="1.7" stroke-linecap="round"/>' +
-		'<path d="M8 2v5.2" fill="none" stroke="#D82820" stroke-width="1.8" stroke-linecap="round"/>'
-	),
-	ipscan: s(
-		'<circle cx="8" cy="8" r="6.2" fill="#E8F8E8" stroke="#005000" stroke-width="1"/>' +
-		'<circle cx="8" cy="8" r="3.4" fill="none" stroke="#40A040" stroke-width="0.9"/>' +
-		'<path d="M8 8 12.6 3.4" fill="none" stroke="#008000" stroke-width="1.5"/>' +
-		'<circle cx="8" cy="8" r="1.2" fill="#006000"/>'
-	),
-	backup: s(
-		'<path d="M2 4.8h12v9.2H2z" fill="#D8A860" stroke="#000" stroke-width="1"/>' +
-		'<path d="M2 4.8 3.8 2h8.4L14 4.8z" fill="#F0C880" stroke="#000" stroke-width="0.9"/>' +
-		'<path d="M8 7v4.5M5.8 9.6 8 11.8l2.2-2.2" fill="none" stroke="#0040A0" stroke-width="1.5"/>'
-	),
-	health: s(
-		'<path d="M6.5 2.5a1.5 1.5 0 0 1 3 0v6.3a2.6 2.6 0 1 1-3 0z" fill="#FFF" stroke="#000" stroke-width="1"/>' +
-		'<path d="M8 7.5v3.5" fill="none" stroke="#E02020" stroke-width="1.8"/>' +
-		'<circle cx="8" cy="11.4" r="1.5" fill="#E02020"/>' +
-		'<path d="M11 4.5h2.5M11 7h2" fill="none" stroke="#404040" stroke-width="1"/>'
-	),
-	hdd: s(
-		'<path d="M2 8.5h12v5H2z" fill="#A0B0C0" stroke="#000" stroke-width="1"/>' +
-		'<path d="M2 8.5 4.2 3h7.6L14 8.5z" fill="#D8E0E8" stroke="#000" stroke-width="1"/>' +
-		'<rect x="4" y="10.3" width="4" height="1.4" fill="#405060"/>' +
-		'<circle cx="11.6" cy="11" r="1" fill="#00C838"/>'
-	),
-	temp: s(
-		'<path d="M6.5 2.5a1.5 1.5 0 0 1 3 0v6.3a2.6 2.6 0 1 1-3 0z" fill="#FFF" stroke="#000" stroke-width="1"/>' +
-		'<path d="M8 6.5v4.5" fill="none" stroke="#E02020" stroke-width="1.8"/>' +
-		'<circle cx="8" cy="11.4" r="1.5" fill="#E02020"/>'
-	),
-	sidebar: px(
-		'<path d="M1 2h14v12H1z" fill="#000"/>' +
-		'<path d="M2 3h4v10H2z" fill="#4D50CC"/>' +
-		'<path d="M6 3h8v10H6z" fill="#FFF"/>'
-	),
-	resources: MON('#E8F8FF',
-		'<path d="M3 8h2V6h1V5h1v3h1V7h1V6h4v1h-3v1H9v1H7V6H6v3H3z" fill="#008000"/>'
-	),
-	admin: px(
-		'<path d="M5 4h1V3h4v1h1v3h2v8H3V7h2z" fill="#000"/>' +
-		'<path d="M6 4h4v3H6z" fill="#F0F0F0"/>' +
-		'<path d="M4 8h8v6H4z" fill="#F0C830"/>' +
-		'<path d="M7 10h2v2H7z" fill="#000"/>'
-	),
-	ssh: s(
-		'<circle cx="5.2" cy="10.8" r="3.2" fill="#F0C830" stroke="#000" stroke-width="1"/>' +
-		'<circle cx="4.8" cy="11.2" r="1" fill="#FFF"/>' +
-		'<path d="M7.6 8.4 13.8 2.2M10.8 5.2l2.2 2.2M12.4 3.6l1.8 1.8" fill="none" stroke="#906800" stroke-width="1.6"/>'
-	),
-	user: s(
-		'<circle cx="8" cy="5" r="2.8" fill="#FFD0A0" stroke="#000" stroke-width="1"/>' +
-		'<path d="M2.5 14.2a5.5 4.2 0 0 1 11 0z" fill="#3878D0" stroke="#000" stroke-width="1"/>'
-	),
-	software: s(
-		'<path d="M8 1.8 13.8 5v6L8 14.2 2.2 11V5z" fill="#D8A050" stroke="#000" stroke-width="1"/>' +
-		'<path d="M2.2 5 8 8.2 13.8 5" fill="#F0C878" stroke="#000" stroke-width="0.9"/>' +
-		'<path d="M8 8.2v6" fill="none" stroke="#000" stroke-width="0.9"/>'
-	),
-	startup: s(
-		'<path d="M2 3.5h11M2 8h5M2 12.5h5" fill="none" stroke="#404040" stroke-width="1.4"/>' +
-		'<path d="M9.5 6.8v7l5-3.5z" fill="#20A038" stroke="#000" stroke-width="0.9"/>'
-	),
-	history: s(
-		'<circle cx="8.5" cy="8.5" r="5.6" fill="#FFF" stroke="#000" stroke-width="1"/>' +
-		'<path d="M2 2.5v3.5h3.5" fill="none" stroke="#0040B0" stroke-width="1.5"/>' +
-		'<path d="M8.5 5.2v3.3l2.4 1.4" fill="none" stroke="#0040B0" stroke-width="1.3"/>'
-	),
-	cron: px(
-		'<path d="M2 3h12v11H2z" fill="#000"/>' +
-		'<path d="M3 4h10v2H3z" fill="#D03020"/>' +
-		'<path d="M3 6h10v7H3z" fill="#FFF"/>' +
-		'<path d="M5 1h1v3H5zM10 1h1v3h-1z" fill="#303030"/>' +
-		'<path d="M5 9h1v1h1v1h1v-1h1V9h1V8h1v1h-1v1H9v1H8v1H7v-1H6v-1H5z" fill="#008028"/>'
-	),
-	mounts: s(
-		'<path d="M2 8.5h12v5H2z" fill="#A0B0C0" stroke="#000" stroke-width="1"/>' +
-		'<path d="M2 8.5 4.2 3h7.6L14 8.5z" fill="#D8E0E8" stroke="#000" stroke-width="1"/>' +
-		'<circle cx="11.6" cy="11" r="1" fill="#00C838"/>'
-	),
-	leds: s(
-		'<path d="M5.6 11.2c0-1.6-2.2-2.2-2.2-5a4.6 4.6 0 0 1 9.2 0c0 2.8-2.2 3.4-2.2 5z" fill="#FFE848" stroke="#000" stroke-width="1"/>' +
-		'<rect x="6" y="11.4" width="4" height="2.6" fill="#A0A8B0" stroke="#000" stroke-width="0.9"/>'
-	),
-	flash: s(
-		'<path d="M2 10v4h12v-4" fill="#D0D8E0" stroke="#000" stroke-width="1"/>' +
-		'<path d="M8 10.5V2.5M4.8 5.8 8 2.5l3.2 3.3" fill="none" stroke="#0060D0" stroke-width="1.8"/>'
-	),
-	upgrade: s(
-		'<circle cx="8" cy="8" r="6.2" fill="#30A848" stroke="#000" stroke-width="1"/>' +
-		'<path d="M8 11.5V4.5M5 7.5 8 4.5l3 3" fill="none" stroke="#FFF" stroke-width="1.8"/>'
-	),
-	reboot: s(
-		'<path d="M13 8.8a5.2 5.2 0 1 1-1.5-4.3L13.5 6" fill="none" stroke="#2068D0" stroke-width="1.8"/>' +
-		'<path d="M13.5 2.5V6.5H9.5z" fill="#2068D0" stroke="#000" stroke-width="0.7"/>'
-	),
-	power: s(
-		'<path d="M4.6 3.8a5.8 5.8 0 1 0 6.8 0" fill="none" stroke="#D82020" stroke-width="1.8" stroke-linecap="round"/>' +
-		'<path d="M8 1.8v6" fill="none" stroke="#D82020" stroke-width="1.8" stroke-linecap="round"/>'
-	),
-	cpu: px(
-		'<path d="M5 1h1v2H5zM10 1h1v2h-1zM5 13h1v2H5zM10 13h1v2h-1zM1 5h2v1H1zM1 10h2v1H1zM13 5h2v1h-2zM13 10h2v1h-2z" fill="#B89020"/>' +
-		'<path d="M3 3h10v10H3z" fill="#000"/>' +
-		'<path d="M4 4h8v8H4z" fill="#308848"/>' +
-		'<path d="M6 6h4v4H6z" fill="#303840"/>'
-	),
-	conns: s(
-		'<path d="M2 5.5h10.5M10 3l2.8 2.5L10 8" fill="none" stroke="#008020" stroke-width="1.6"/>' +
-		'<path d="M14 10.5H3.5M6 8l-2.8 2.5L6 13" fill="none" stroke="#2060D0" stroke-width="1.6"/>'
-	),
-	usb: s(
-		'<path d="M8 14V3M6 4.8 8 2.2l2 2.6" fill="none" stroke="#0040A0" stroke-width="1.5"/>' +
-		'<path d="M8 11.2 4.5 9.2V7M8 9.2 11.5 7.2V5.5" fill="none" stroke="#0040A0" stroke-width="1.2"/>' +
-		'<circle cx="4.5" cy="6.8" r="1.2" fill="#E04020"/>' +
-		'<rect x="10.4" y="4.5" width="2.2" height="2.2" fill="#20A040"/>'
-	),
-	ddns: s(
-		'<path d="M4.5 12.2a3.2 3.2 0 0 1-.4-6.4 4.2 4.2 0 0 1 8 .8 2.9 2.9 0 0 1-.5 5.6z" fill="#88C8FF" stroke="#000" stroke-width="1"/>' +
-		'<path d="M8 14V8.5M6 10.4 8 8.4l2 2" fill="none" stroke="#0040A0" stroke-width="1.5"/>'
-	),
-	upnp: s(
-		'<path d="M5.5 2v3.2M10.5 2v3.2" fill="none" stroke="#606060" stroke-width="1.6"/>' +
-		'<path d="M4 5.2h8v3a4 4 0 0 1-8 0z" fill="#3888E0" stroke="#000" stroke-width="1"/>' +
-		'<path d="M8 12.2V14.5" fill="none" stroke="#000" stroke-width="1.6"/>'
-	),
-	block: s(
-		'<circle cx="8" cy="8" r="6" fill="#FFE8E8" stroke="#D81818" stroke-width="1.8"/>' +
-		'<path d="M3.8 3.8l8.4 8.4" fill="none" stroke="#D81818" stroke-width="1.8"/>'
-	),
-	printer: px(
-		'<path d="M4 2h8v4h2v5h-2v3H4v-3H2V6h2z" fill="#000"/>' +
-		'<path d="M5 3h6v3H5zM5 10h6v3H5z" fill="#FFF"/>' +
-		'<path d="M3 7h10v3H3z" fill="#B0B8C4"/>'
-	),
-	share: s(
-		'<path d="M5 8l6-3.5M5 8l6 3.5" fill="none" stroke="#404040" stroke-width="1.3"/>' +
-		'<circle cx="11.5" cy="4.2" r="2" fill="#3088E8" stroke="#000" stroke-width="0.8"/>' +
-		'<circle cx="4.5" cy="8" r="2" fill="#38B058" stroke="#000" stroke-width="0.8"/>' +
-		'<circle cx="11.5" cy="11.8" r="2" fill="#F0B828" stroke="#000" stroke-width="0.8"/>'
-	),
-	lb: s(
-		'<path d="M2 8h3l3-4.2h5.5M11.6 2 13.8 3.8 11.6 5.6" fill="none" stroke="#008028" stroke-width="1.5"/>' +
-		'<path d="M5 8l3 4.2h5.5M11.6 10.4 13.8 12.2 11.6 14" fill="none" stroke="#2060D0" stroke-width="1.5"/>'
-	),
-	cert: s(
-		'<rect x="2" y="2.5" width="11.5" height="9" fill="#FFFBE0" stroke="#000" stroke-width="1"/>' +
-		'<path d="M4.2 5.5h7M4.2 8h4" fill="none" stroke="#606060" stroke-width="1"/>' +
-		'<circle cx="11.5" cy="10.2" r="2.2" fill="#D82820" stroke="#000" stroke-width="0.8"/>' +
-		'<path d="M10.4 12.2v2.8l1.1-.8 1.1.8v-2.8" fill="#D82820"/>'
-	),
-	cmd: TERMINAL,
-	page: px(
-		'<path d="M1 2h14v12H1z" fill="#000"/>' +
-		'<path d="M2 3h12v2H2z" fill="#4D50CC"/>' +
-		'<path d="M2 5h12v8H2z" fill="#FFF"/>' +
-		'<path d="M4 7h8v1H4zM4 10h5v1H4z" fill="#506080"/>'
-	),
-	lock: px(
-		'<path d="M5 4h1V3h4v1h1v3h2v8H3V7h2z" fill="#000"/>' +
-		'<path d="M6 4h4v3H6z" fill="#F0F0F0"/>' +
-		'<path d="M4 8h8v6H4z" fill="#F0C830"/>'
-	),
-
-	/* header & resource panel — exact WinBox 3.43 bitmaps for Undo/Redo */
-	logout: px(
-		'<path d="M8 2h6v12H8v-1h5V3H8z" fill="#000"/>' +
-		'<path d="M9 3h4v10H9z" fill="#F0D898"/>' +
-		'<path d="M2 7h6V5h1v1h1v1h1v2h-1v1H9v1H8V9H2z" fill="#D02020"/>'
-	),
+	terminal: ROS_TERMINAL,
+	nas: px('<path d="M2 2h12v5H2zM2 9h12v5H2z" fill="#000"/><path d="M3 3h10v3H3zM3 10h10v3H3z" fill="#A8B8C8"/><path d="M4 4h2v1H4zM4 11h2v1H4z" fill="#00C838"/><path d="M8 4h4v1H8zM8 11h4v1H8z" fill="#304868"/>'),
+	docker: VM_ICON,
+	vm: VM_ICON,
+	modem: ROS_WIFI,
+	diag: px('<path d="M1 2h14v12H1z" fill="#000"/><path d="M2 3h12v10H2z" fill="#182838"/><path d="M2 8h3V6h1V5h1v4h1v2h1V8h5v1h-4v3H8V9H7V6H6v3H2z" fill="#30F060"/>'),
+	ping: s('<circle cx="8" cy="8" r="1.6" fill="#008020" stroke="#000" stroke-width="0.8"/><path d="M4.6 11.4a4.8 4.8 0 0 1 0-6.8M11.4 4.6a4.8 4.8 0 0 1 0 6.8M2.5 13.5a7.8 7.8 0 0 1 0-11M13.5 2.5a7.8 7.8 0 0 1 0 11" fill="none" stroke="#2070D8" stroke-width="1.3"/>'),
+	trace: ROS_ROUTING,
+	lookup: s('<circle cx="7" cy="7" r="4.8" fill="#D8ECFF" stroke="#000" stroke-width="1"/><path d="M10.6 10.6 14.5 14.5" fill="none" stroke="#604020" stroke-width="2" stroke-linecap="round"/><path d="M5.8 5.6a1.3 1.3 0 1 1 1.3 1.8v.6M7 9.6v.2" fill="none" stroke="#0040A0" stroke-width="1.3"/>'),
+	torch: s('<path d="M5.5 14h5M6.3 11.5h3.4l.7-3.5H5.6z" fill="#B0B8C4" stroke="#000" stroke-width="0.9"/><path d="M8 7.6c-1.8 0-2.8-1.2-2.8-2.6 0-1.4 1.3-2.4 2.8-3.6 1.5 1.2 2.8 2.2 2.8 3.6 0 1.4-1 2.6-2.8 2.6z" fill="#FF9000" stroke="#902000" stroke-width="0.8"/><path d="M8 6.8c-.8 0-1.3-.6-1.3-1.3 0-.7.6-1.2 1.3-1.8.7.6 1.3 1.1 1.3 1.8 0 .7-.5 1.3-1.3 1.3z" fill="#FFFF48"/>'),
+	sniffer: s('<rect x="1.5" y="4" width="11.5" height="7.5" fill="#FFF4B8" stroke="#000" stroke-width="1"/><path d="M1.5 4.8 7.2 8.5 13 4.8" fill="none" stroke="#605020" stroke-width="1"/><circle cx="11.5" cy="11.2" r="2.6" fill="#C8E8FF" stroke="#000" stroke-width="0.9"/><path d="M13.4 13.1 15 14.8" fill="none" stroke="#000" stroke-width="1.6"/>'),
+	wol: s('<path d="M4.2 4.8a5.5 5.5 0 1 0 7.6 0" fill="none" stroke="#008828" stroke-width="1.7" stroke-linecap="round"/><path d="M8 2v5.2" fill="none" stroke="#D82820" stroke-width="1.8" stroke-linecap="round"/>'),
+	ipscan: s('<circle cx="8" cy="8" r="6.2" fill="#E8F8E8" stroke="#005000" stroke-width="1"/><circle cx="8" cy="8" r="3.4" fill="none" stroke="#40A040" stroke-width="0.9"/><path d="M8 8 12.6 3.4" fill="none" stroke="#008000" stroke-width="1.5"/><circle cx="8" cy="8" r="1.2" fill="#006000"/>'),
+	backup: s('<path d="M2 4.8h12v9.2H2z" fill="#D8A860" stroke="#000" stroke-width="1"/><path d="M2 4.8 3.8 2h8.4L14 4.8z" fill="#F0C880" stroke="#000" stroke-width="0.9"/><path d="M8 7v4.5M5.8 9.6 8 11.8l2.2-2.2" fill="none" stroke="#0040A0" stroke-width="1.5"/>'),
+	health: s('<path d="M6.5 2.5a1.5 1.5 0 0 1 3 0v6.3a2.6 2.6 0 1 1-3 0z" fill="#FFF" stroke="#000" stroke-width="1"/><path d="M8 7.5v3.5" fill="none" stroke="#E02020" stroke-width="1.8"/><circle cx="8" cy="11.4" r="1.5" fill="#E02020"/>'),
+	hdd: s('<path d="M2 8.5h12v5H2z" fill="#A0B0C0" stroke="#000" stroke-width="1"/><path d="M2 8.5 4.2 3h7.6L14 8.5z" fill="#D8E0E8" stroke="#000" stroke-width="1"/><rect x="4" y="10.3" width="4" height="1.4" fill="#405060"/><circle cx="11.6" cy="11" r="1" fill="#00C838"/>'),
+	temp: s('<path d="M6.5 2.5a1.5 1.5 0 0 1 3 0v6.3a2.6 2.6 0 1 1-3 0z" fill="#FFF" stroke="#000" stroke-width="1"/><path d="M8 6.5v4.5" fill="none" stroke="#E02020" stroke-width="1.8"/><circle cx="8" cy="11.4" r="1.5" fill="#E02020"/>'),
+	sidebar: px('<path d="M1 2h14v12H1z" fill="#000"/><path d="M2 3h4v10H2z" fill="#4D50CC"/><path d="M6 3h8v10H6z" fill="#FFF"/>'),
+	resources: ROS_SYSTEM,
+	admin: px('<path d="M5 4h1V3h4v1h1v3h2v8H3V7h2z" fill="#000"/><path d="M6 4h4v3H6z" fill="#F0F0F0"/><path d="M4 8h8v6H4z" fill="#F0C830"/><path d="M7 10h2v2H7z" fill="#000"/>'),
+	ssh: ROS_RADIUS,
+	radius: ROS_RADIUS,
+	dot1x: ROS_DOT1X,
+	user: ROS_RADIUS,
+	software: s('<path d="M8 1.8 13.8 5v6L8 14.2 2.2 11V5z" fill="#D8A050" stroke="#000" stroke-width="1"/><path d="M2.2 5 8 8.2 13.8 5" fill="#F0C878" stroke="#000" stroke-width="0.9"/><path d="M8 8.2v6" fill="none" stroke="#000" stroke-width="0.9"/>'),
+	startup: s('<path d="M2 3.5h11M2 8h5M2 12.5h5" fill="none" stroke="#404040" stroke-width="1.4"/><path d="M9.5 6.8v7l5-3.5z" fill="#20A038" stroke="#000" stroke-width="0.9"/>'),
+	history: BMP_0416,
+	cron: px('<path d="M2 3h12v11H2z" fill="#000"/><path d="M3 4h10v2H3z" fill="#D03020"/><path d="M3 6h10v7H3z" fill="#FFF"/><path d="M5 1h1v3H5zM10 1h1v3h-1z" fill="#303030"/><path d="M5 9h1v1h1v1h1v-1h1V9h1V8h1v1h-1v1H9v1H8v1H7v-1H6v-1H5z" fill="#008028"/>'),
+	mounts: PARTITION_ICON,
+	leds: s('<path d="M5.6 11.2c0-1.6-2.2-2.2-2.2-5a4.6 4.6 0 0 1 9.2 0c0 2.8-2.2 3.4-2.2 5z" fill="#FFE848" stroke="#000" stroke-width="1"/><rect x="6" y="11.4" width="4" height="2.6" fill="#A0A8B0" stroke="#000" stroke-width="0.9"/>'),
+	flash: s('<path d="M2 10v4h12v-4" fill="#D0D8E0" stroke="#000" stroke-width="1"/><path d="M8 10.5V2.5M4.8 5.8 8 2.5l3.2 3.3" fill="none" stroke="#0060D0" stroke-width="1.8"/>'),
+	upgrade: s('<circle cx="8" cy="8" r="6.2" fill="#30A848" stroke="#000" stroke-width="1"/><path d="M8 11.5V4.5M5 7.5 8 4.5l3 3" fill="none" stroke="#FFF" stroke-width="1.8"/>'),
+	reboot: s('<path d="M13 8.8a5.2 5.2 0 1 1-1.5-4.3L13.5 6" fill="none" stroke="#2068D0" stroke-width="1.8"/><path d="M13.5 2.5V6.5H9.5z" fill="#2068D0" stroke="#000" stroke-width="0.7"/>'),
+	power: s('<path d="M4.6 3.8a5.8 5.8 0 1 0 6.8 0" fill="none" stroke="#D82020" stroke-width="1.8" stroke-linecap="round"/><path d="M8 1.8v6" fill="none" stroke="#D82020" stroke-width="1.8" stroke-linecap="round"/>'),
+	cpu: px('<path d="M5 1h1v2H5zM10 1h1v2h-1zM5 13h1v2H5zM10 13h1v2h-1zM1 5h2v1H1zM1 10h2v1H1zM13 5h2v1h-2zM13 10h2v1h-2z" fill="#B89020"/><path d="M3 3h10v10H3z" fill="#000"/><path d="M4 4h8v8H4z" fill="#308848"/><path d="M6 6h4v4H6z" fill="#303840"/>'),
+	conns: ROS_PPP,
+	usb: s('<path d="M8 14V3M6 4.8 8 2.2l2 2.6" fill="none" stroke="#0040A0" stroke-width="1.5"/><path d="M8 11.2 4.5 9.2V7M8 9.2 11.5 7.2V5.5" fill="none" stroke="#0040A0" stroke-width="1.2"/><circle cx="4.5" cy="6.8" r="1.2" fill="#E04020"/><rect x="10.4" y="4.5" width="2.2" height="2.2" fill="#20A040"/>'),
+	ddns: s('<path d="M4.5 12.2a3.2 3.2 0 0 1-.4-6.4 4.2 4.2 0 0 1 8 .8 2.9 2.9 0 0 1-.5 5.6z" fill="#88C8FF" stroke="#000" stroke-width="1"/><path d="M8 14V8.5M6 10.4 8 8.4l2 2" fill="none" stroke="#0040A0" stroke-width="1.5"/>'),
+	upnp: ROS_BRIDGE,
+	block: BMP_0413,
+	printer: px('<path d="M4 2h8v4h2v5h-2v3H4v-3H2V6h2z" fill="#000"/><path d="M5 3h6v3H5zM5 10h6v3H5z" fill="#FFF"/><path d="M3 7h10v3H3z" fill="#B0B8C4"/>'),
+	share: ROS_MESH,
+	lb: ROS_ROUTING,
+	cert: ROS_FILE,
+	cmd: ROS_TERMINAL,
+	page: ROS_WINDOWS,
+	lock: px('<path d="M5 4h1V3h4v1h1v3h2v8H3V7h2z" fill="#000"/><path d="M6 4h4v3H6z" fill="#F0F0F0"/><path d="M4 8h8v6H4z" fill="#F0C830"/>'),
+	logout: px('<path d="M8 2h6v12H8v-1h5V3H8z" fill="#000"/><path d="M9 3h4v10H9z" fill="#F0D898"/><path d="M2 7h6V5h1v1h1v1h1v2h-1v1H9v1H8V9H2z" fill="#D02020"/>'),
+	exit: px('<path d="M8 2h6v12H8v-1h5V3H8z" fill="#000"/><path d="M9 3h4v10H9z" fill="#F0D898"/><path d="M2 7h6V5h1v1h1v1h1v2h-1v1H9v1H8V9H2z" fill="#D02020"/>'),
 	undo: BMP_0416,
 	redo: BMP_0417,
-	find: s(
-		'<circle cx="6.8" cy="6.8" r="4.6" fill="#D8ECFF" stroke="#000" stroke-width="1"/>' +
-		'<path d="M10.4 10.4 14.5 14.5" fill="none" stroke="#604020" stroke-width="2" stroke-linecap="round"/>'
-	),
-	windows: px(
-		'<path d="M5 2h10v9H5z" fill="#000"/>' +
-		'<path d="M6 3h8v2H6z" fill="#A0A0A0"/>' +
-		'<path d="M6 5h8v5H6z" fill="#FFF"/>' +
-		'<path d="M1 5h10v9H1z" fill="#000"/>' +
-		'<path d="M2 6h8v2H2z" fill="#4D50CC"/>' +
-		'<path d="M2 8h8v5H2z" fill="#FFF"/>'
-	),
-	newapp: px(
-		'<path d="M2 4h10v10H2z" fill="#000"/>' +
-		'<path d="M3 5h8v2H3z" fill="#4D50CC"/>' +
-		'<path d="M3 7h8v6H3z" fill="#FFF"/>' +
-		'<path d="M10 2h5v5h-1V4h-1v1h-1v1h-1v1H9V6h1V5h1V4h1V3h-2z" fill="#0060D0"/>'
-	),
-	memory: px(
-		'<path d="M1 4h14v7H1z" fill="#000"/>' +
-		'<path d="M2 5h12v5H2z" fill="#289048"/>' +
-		'<path d="M3 6h2v3H3zM7 6h2v3H7zM11 6h2v3h-2z" fill="#283038"/>' +
-		'<path d="M3 11h1v3H3zM6 11h1v3H6zM9 11h1v3H9zM12 11h1v3h-1z" fill="#D8A820"/>'
-	),
-	uptime: s(
-		'<circle cx="8" cy="9" r="5.5" fill="#FFF" stroke="#000" stroke-width="1"/>' +
-		'<path d="M6.2 2h3.6M8 2v1.6" fill="none" stroke="#404040" stroke-width="1.4"/>' +
-		'<path d="M8 5.8V9l2.4 1.4" fill="none" stroke="#0060C0" stroke-width="1.4"/>'
-	),
-	time: s(
-		'<circle cx="8" cy="8" r="6.2" fill="#FFF" stroke="#000" stroke-width="1"/>' +
-		'<path d="M8 4v4l2.8 1.8" fill="none" stroke="#000080" stroke-width="1.4"/>'
-	),
-	router: px(
-		'<path d="M11 2h2v7h-2z" fill="#303030"/>' +
-		'<path d="M1 8h14v6H1z" fill="#000"/>' +
-		'<path d="M2 9h12v4H2z" fill="#5888C8"/>' +
-		'<path d="M3 10h2v2H3z" fill="#42DF42"/>' +
-		'<path d="M6 10h2v2H6z" fill="#FFE040"/>'
-	),
-	about: s(
-		'<circle cx="8" cy="8" r="6.2" fill="#3078E0" stroke="#000" stroke-width="1"/>' +
-		'<path d="M8 7v4.5M8 4.2v.6" fill="none" stroke="#FFF" stroke-width="2" stroke-linecap="square"/>'
-	)
+	find: s('<circle cx="6.8" cy="6.8" r="4.6" fill="#D8ECFF" stroke="#000" stroke-width="1"/><path d="M10.4 10.4 14.5 14.5" fill="none" stroke="#604020" stroke-width="2" stroke-linecap="round"/>'),
+	windows: ROS_WINDOWS,
+	newapp: ROS_WINDOWS,
+	memory: px('<path d="M1 4h14v7H1z" fill="#000"/><path d="M2 5h12v5H2z" fill="#289048"/><path d="M3 6h2v3H3zM7 6h2v3H7zM11 6h2v3h-2z" fill="#283038"/><path d="M3 11h1v3H3zM6 11h1v3H6zM9 11h1v3H9zM12 11h1v3h-1z" fill="#D8A820"/>'),
+	uptime: s('<circle cx="8" cy="9" r="5.5" fill="#FFF" stroke="#000" stroke-width="1"/><path d="M6.2 2h3.6M8 2v1.6" fill="none" stroke="#404040" stroke-width="1.4"/><path d="M8 5.8V9l2.4 1.4" fill="none" stroke="#0060C0" stroke-width="1.4"/>'),
+	time: s('<circle cx="8" cy="8" r="6.2" fill="#FFF" stroke="#000" stroke-width="1"/><path d="M8 4v4l2.8 1.8" fill="none" stroke="#000080" stroke-width="1.4"/>'),
+	router: ROS_IFACE,
+	about: s('<circle cx="8" cy="8" r="6.2" fill="#3078E0" stroke="#000" stroke-width="1"/><path d="M8 7v4.5M8 4.2v.6" fill="none" stroke="#FFF" stroke-width="2" stroke-linecap="square"/>'),
+	menubars: px('<path d="M2 3h12v2H2zM2 7h12v2H2zM2 11h12v2H2z" fill="#000"/>'),
+	preloader: ROS_SYSTEM
 };
 
-/* Exact extracted WinBox 3.43 toolbar, control, arrow & row icons */
 const SMALL = {
-	/* 1:1 WinBox 3.43 Toolbar & Action Bitmaps (with exact hollow 3D embossed disabled states!) */
 	plus: BMP_0410,
 	add: BMP_0410,
 	minus: BMP_0411,
 	trash: BMP_0411,
 	check: BMP_0412,
+	fcheck: BMP_0412,
 	play: BMP_0412,
 	close: BMP_0413,
 	pause: BMP_0413,
@@ -607,6 +207,8 @@ const SMALL = {
 	stopf: BMP_0413,
 	comment: BMP_0414,
 	comments: BMP_0414,
+	wrap: BMP_0414,
+	nowrap: BMP_0414,
 	filter: BMP_0415,
 	flist: BMP_0415,
 	undo: BMP_0416,
@@ -618,16 +220,22 @@ const SMALL = {
 	fwd: BMP_0421,
 	excl: BMP_0440,
 	not: BMP_0440,
+	noton: BMP_0441,
+	adddrop: BMP_0304,
 
-	/* 1:1 WinBox 3.43 Control, Caption, Submenu, Sort & Arrow Bitmaps */
 	max: BMP_0338,
 	restore: BMP_0341,
 	capclose: BMP_0331,
 	chevs: BMP_0325,
 	chev: BMP_0325,
+	chevr: BMP_0400,
+	chevu: BMP_0326,
 	colmenu: BMP_0325,
+	menutbl: BMP_0325,
 	combodrop: BMP_0323,
 	subarrow: BMP_0400,
+	tridn: BMP_0325,
+	triup: BMP_0326,
 	sortdn: BMP_0300,
 	sortup: BMP_0301,
 	sortdn2: BMP_0302,
@@ -647,158 +255,97 @@ const SMALL = {
 	checker: BMP_0305,
 	playf: px('<path d="M4 2h1v1h2v1h2v1h2v1h1v1h1v2h-1v1h-1v1H9v1H7v1H5v1H4z" fill="#000"/><path d="M5 4h1v1h2v1h2v1h2v2h-2v1H8v1H6v1H5z" fill="#008000"/>'),
 
-	/* Remaining SMALL controls (complete 97-key parity with winbox.icons) */
-	newobj: px(
-		'<path d="M2 4h10v10H2z" fill="#000"/>' +
-		'<path d="M3 5h8v8H3z" fill="#FFF"/>' +
-		'<path d="M9 2h5v5h-1V4h-1v1h-1v1h-1v1H9v1H8V7h1V6h1V5h1V4h1V3H9z" fill="#0000FF"/>'
-	),
-	newwin: BIG.windows,
-	menu: px('<path d="M2 3h12v2H2zM2 7h12v2H2zM2 11h12v2H2z" fill="#000"/>'),
+	newobj: px('<path d="M2 4h10v10H2z" fill="#000"/><path d="M3 5h8v8H3z" fill="#FFF"/><path d="M9 2h5v5h-1V4h-1v1h-1v1h-1v1H9v1H8V7h1V6h1V5h1V4h1V3H9z" fill="#0000FF"/>'),
+	newwin: ROS_WINDOWS,
+	menu: BMP_0325,
 	dots: px('<path d="M3 7h2v2H3zM7 7h2v2H7zM11 7h2v2h-2z" fill="#000"/>'),
 	drag: px('<path d="M5 3h2v2H5zM9 3h2v2H9zM5 7h2v2H5zM9 7h2v2H9zM5 11h2v2H5zM9 11h2v2H9z" fill="#696969"/>'),
 	find: BIG.find,
-	cols: px(
-		'<path d="M1 2h14v12H1z" fill="#000"/>' +
-		'<path d="M2 3h12v3H2z" fill="#D8D8D8"/>' +
-		'<path d="M2 6h12v7H2z" fill="#FFF"/>' +
-		'<path d="M6 3h1v10H6zM10 3h1v10h-1z" fill="#696969"/>'
-	),
-	panel: px(
-		'<path d="M1 2h14v12H1z" fill="#000"/>' +
-		'<path d="M2 3h8v10H2z" fill="#FFF"/>' +
-		'<path d="M10 3h4v10h-4z" fill="#D0D8E8"/>' +
-		'<path d="M10 3h1v10h-1z" fill="#696969"/>'
-	),
+	cols: px('<path d="M1 2h14v12H1z" fill="#000"/><path d="M2 3h12v3H2z" fill="#D8D8D8"/><path d="M2 6h12v7H2z" fill="#FFF"/><path d="M6 3h1v10H6zM10 3h1v10h-1z" fill="#696969"/>'),
+	panel: px('<path d="M1 2h14v12H1z" fill="#000"/><path d="M2 3h8v10H2z" fill="#FFF"/><path d="M10 3h4v10h-4z" fill="#D0D8E8"/><path d="M10 3h1v10h-1z" fill="#696969"/>'),
 	sidebar: BIG.sidebar,
 	reload: BIG.reboot,
-	edit: s(
-		'<path d="M2 14l.8-3.4L10.6 2.8 13.2 5.4 5.4 13.2z" fill="#FFE048" stroke="#000" stroke-width="0.9"/>' +
-		'<path d="M10.6 2.8 12 1.4 14.6 4 13.2 5.4z" fill="#F08080" stroke="#000" stroke-width="0.8"/>'
-	),
-	acts: s(
-		'<path d="M9 1.5 3.2 8.8H7.5L6.5 14.5l6.3-7.5H8.5z" fill="#FFE030" stroke="#000" stroke-width="0.9"/>'
-	),
-	wrench: TOOLS,
-	flag: s(
-		'<path d="M3.5 14.5V2" fill="none" stroke="#303030" stroke-width="1.4"/>' +
-		'<path d="M4 2.5h9.2L10.8 5.8 13.2 9H4z" fill="#E02820" stroke="#000" stroke-width="0.9"/>'
-	),
+	edit: s('<path d="M2 14l.8-3.4L10.6 2.8 13.2 5.4 5.4 13.2z" fill="#FFE048" stroke="#000" stroke-width="0.9"/><path d="M10.6 2.8 12 1.4 14.6 4 13.2 5.4z" fill="#F08080" stroke="#000" stroke-width="0.8"/>'),
+	acts: s('<path d="M9 1.5 3.2 8.8H7.5L6.5 14.5l6.3-7.5H8.5z" fill="#FFE030" stroke="#000" stroke-width="0.9"/>'),
+	wrench: ROS_TOOLS,
+	flag: s('<path d="M3.5 14.5V2" fill="none" stroke="#303030" stroke-width="1.4"/><path d="M4 2.5h9.2L10.8 5.8 13.2 9H4z" fill="#E02820" stroke="#000" stroke-width="0.9"/>'),
 	info: BIG.about,
-	ext: s(
-		'<path d="M6 2.5h7.5V10M13.5 2.5 3.5 12.5" fill="none" stroke="#0050C0" stroke-width="1.8"/>'
-	),
-	down: s(
-		'<path d="M8 2v8M4.5 7 8 10.6 11.5 7M2.5 13.5h11" fill="none" stroke="#0060C0" stroke-width="1.8"/>'
-	),
-	up: s(
-		'<path d="M8 10.8V2.5M4.5 6 8 2.5 11.5 6M2.5 13.5h11" fill="none" stroke="#008028" stroke-width="1.8"/>'
-	),
-	folder: FOLDER(),
-	folderadd: FOLDER('<path d="M10 7h2v5h-2zM8 9h6v1H8z" fill="#0000FF"/>'),
-	file: DOC(),
-	fileadd: DOC('<path d="M7 7h2v5H7zM5 9h6v1H5z" fill="#0000FF"/>'),
-	rename: px(
-		'<path d="M1 4h14v8H1z" fill="#000"/>' +
-		'<path d="M2 5h12v6H2z" fill="#FFF"/>' +
-		'<path d="M7 2h4v1H9v10h2v1H7v-1h2V3H7z" fill="#000080"/>'
-	),
-	archive: BIG.backup,
-	qr: px(
-		'<path d="M1 1h14v14H1z" fill="#000"/>' +
-		'<path d="M2 2h12v12H2z" fill="#FFF"/>' +
-		'<path d="M3 3h4v4H3zM9 3h4v4H9zM3 9h4v4H3zM9 9h2v2H9zM11 11h2v2h-2z" fill="#000"/>'
-	),
-	export: s(
-		'<path d="M2.5 9.5v4h11v-4" fill="none" stroke="#404040" stroke-width="1.4"/>' +
-		'<path d="M8 10V2.5M5 5.5 8 2.5l3 3" fill="none" stroke="#007828" stroke-width="1.8"/>'
-	),
-	import: s(
-		'<path d="M2.5 9.5v4h11v-4" fill="none" stroke="#404040" stroke-width="1.4"/>' +
-		'<path d="M8 2.5V10M5 7 8 10l3-3" fill="none" stroke="#0058C8" stroke-width="1.8"/>'
-	),
-	full: px(
-		'<path d="M2 2h4v1H3v3H2zM10 2h4v4h-1V3h-3zM13 10h1v4h-4v-1h3zM2 10h1v3h3v1H2z" fill="#000"/>'
-	),
+	ext: s('<path d="M6 2.5h7.5V10M13.5 2.5 3.5 12.5" fill="none" stroke="#0050C0" stroke-width="1.8"/>'),
+	down: s('<path d="M8 2v8M4.5 7 8 10.6 11.5 7M2.5 13.5h11" fill="none" stroke="#0060C0" stroke-width="1.8"/>'),
+	up: s('<path d="M8 10.8V2.5M4.5 6 8 2.5 11.5 6M2.5 13.5h11" fill="none" stroke="#008028" stroke-width="1.8"/>'),
+	folder: ROS_FOLDER,
+	folderadd: ROS_FOLDER,
+	file: ROS_FILE,
+	fileadd: ROS_FILE,
+	rename: px('<path d="M1 4h14v8H1z" fill="#000"/><path d="M2 5h12v6H2z" fill="#FFF"/><path d="M7 2h4v1H9v10h2v1H7v-1h2V3H7z" fill="#000080"/>'),
+	archive: ROS_FILE,
+	qr: px('<path d="M1 1h14v14H1z" fill="#000"/><path d="M2 2h12v12H2z" fill="#FFF"/><path d="M3 3h4v4H3zM9 3h4v4H9zM3 9h4v4H3zM9 9h2v2H9zM11 11h2v2h-2z" fill="#000"/>'),
+	export: s('<path d="M2.5 9.5v4h11v-4" fill="none" stroke="#404040" stroke-width="1.4"/><path d="M8 10V2.5M5 5.5 8 2.5l3 3" fill="none" stroke="#007828" stroke-width="1.8"/>'),
+	import: s('<path d="M2.5 9.5v4h11v-4" fill="none" stroke="#404040" stroke-width="1.4"/><path d="M8 2.5V10M5 7 8 10l3-3" fill="none" stroke="#0058C8" stroke-width="1.8"/>'),
+	full: px('<path d="M2 2h4v1H3v3H2zM10 2h4v4h-1V3h-3zM13 10h1v4h-4v-1h3zM2 10h1v3h3v1H2z" fill="#000"/>'),
+	exitfull: px('<path d="M5 2h1v4H2V5h3zM10 2h1v3h3v1h-4zM10 10h4v1h-3v3h-1zM2 10h4v4H5v-3H2z" fill="#000"/>'),
+	target: BIG.ipscan,
 	tx: BMP_0326,
 	rx: BMP_0325,
-	eye: s(
-		'<path d="M1.5 8c3-4.5 10-4.5 13 0-3 4.5-10 4.5-13 0z" fill="#FFF" stroke="#000" stroke-width="1"/>' +
-		'<circle cx="8" cy="8" r="2.2" fill="#2060C0" stroke="#000" stroke-width="0.7"/>'
-	),
-	eyeoff: s(
-		'<path d="M1.5 8c3-4.5 10-4.5 13 0-3 4.5-10 4.5-13 0z" fill="#E4E4E4" stroke="#606060" stroke-width="1"/>' +
-		'<path d="M2.5 13.5 13.5 2.5" fill="none" stroke="#C02020" stroke-width="1.6"/>'
-	),
+	eye: s('<path d="M1.5 8c3-4.5 10-4.5 13 0-3 4.5-10 4.5-13 0z" fill="#FFF" stroke="#000" stroke-width="1"/><circle cx="8" cy="8" r="2.2" fill="#2060C0" stroke="#000" stroke-width="0.7"/>'),
+	eyeoff: s('<path d="M1.5 8c3-4.5 10-4.5 13 0-3 4.5-10 4.5-13 0z" fill="#E4E4E4" stroke="#606060" stroke-width="1"/><path d="M2.5 13.5 13.5 2.5" fill="none" stroke="#C02020" stroke-width="1.6"/>'),
 	clear: BMP_0413,
 
-	/* interface types & row icons */
-	link: s(
-		'<path d="M1.5 8h4M10.5 8h4" fill="none" stroke="#3060B0" stroke-width="1.8"/>' +
-		'<circle cx="8" cy="8" r="2.6" fill="#40C058" stroke="#000" stroke-width="0.9"/>'
-	),
-	eth: NIC,
-	wifi: WIFI,
-	brdg: BRIDGE,
-	vlan: s(
-		'<path d="M8 2 14.5 5.8 8 9.6 1.5 5.8z" fill="#4898E8" stroke="#000" stroke-width="0.9"/>' +
-		'<path d="M1.5 9.8 8 13.6 14.5 9.8" fill="none" stroke="#006828" stroke-width="1.6"/>'
-	),
-	tun: s(
-		'<rect x="1.5" y="4" width="13" height="8" fill="#D0E0F8" stroke="#000" stroke-width="1"/>' +
-		'<path d="M3.5 8h7.5M8.8 5.8 11.5 8 8.8 10.2" fill="none" stroke="#0050C0" stroke-width="1.6"/>'
-	),
-	wg: WG_ICON,
-	loop: s(
-		'<path d="M4.5 5.5h6.5a2.8 2.8 0 0 1 0 5.6H3M5.5 8.5 2.5 11.1 5.5 13.6" fill="none" stroke="#2070C8" stroke-width="1.6"/>'
-	),
-	ppp: PPP_ICON,
-	user: BIG.user,
-	host: MON('#68B0F8'),
+	link: s('<path d="M1.5 8h4M10.5 8h4" fill="none" stroke="#3060B0" stroke-width="1.8"/><circle cx="8" cy="8" r="2.6" fill="#40C058" stroke="#000" stroke-width="0.9"/>'),
+	eth: ROS_IFACE,
+	wifi: ROS_WIFI,
+	wifiap: ROS_WIFI,
+	wifibss: ROS_WIFI,
+	wificli: ROS_WIFI,
+	wififreq: ROS_WIFI,
+	brdg: ROS_BRIDGE,
+	vlan: ROS_BRIDGE,
+	tun: ROS_PPP,
+	wg: ROS_WG,
+	loop: ROS_IFACE,
+	ret: BMP_0420,
+	ppp: ROS_PPP,
+	user: ROS_RADIUS,
+	userfull: ROS_RADIUS,
+	usergrp: ROS_RADIUS,
+	host: ROS_IP,
+	neigh: ROS_MESH,
 	clock: BIG.time,
-	key: BIG.ssh,
-	globe: BIG.dns,
-	route: BIG.routes,
-	pin: BIG.addr,
-	ban: BIG.block,
-	zone: s(
-		'<rect x="2" y="2" width="12" height="12" fill="#D8F0D8" stroke="#007828" stroke-width="1.5" stroke-dasharray="3 1.5"/>'
-	),
-	natin: s(
-		'<path d="M13 2v12" fill="none" stroke="#404040" stroke-width="1.8"/>' +
-		'<path d="M2 8h7.5M7 5.2 10 8l-3 2.8" fill="none" stroke="#008028" stroke-width="1.8"/>'
-	),
-	natout: s(
-		'<path d="M3 2v12" fill="none" stroke="#404040" stroke-width="1.8"/>' +
-		'<path d="M6 8h7.5M11 5.2 14 8l-3 2.8" fill="none" stroke="#D06000" stroke-width="1.8"/>'
-	),
-	mark: s(
-		'<path d="M2 2h6l6 6-6 6-6-6z" fill="#FFE048" stroke="#000" stroke-width="1"/>' +
-		'<circle cx="5.2" cy="5.2" r="1.2" fill="#000"/>'
-	),
+	key: ROS_RADIUS,
+	globe: ROS_MPLS,
+	route: ROS_ROUTING,
+	pin: ROS_IP,
+	ban: BMP_0413,
+	tarpit: BMP_0413,
+	notrack: BMP_0412,
+	redirect: BMP_0421,
+	jump: BMP_0421,
+	addsrc: BMP_0410,
+	adddst: BMP_0410,
+	zone: s('<rect x="2" y="2" width="12" height="12" fill="#D8F0D8" stroke="#007828" stroke-width="1.5" stroke-dasharray="3 1.5"/>'),
+	natin: BMP_0421,
+	natout: BMP_0421,
+	mark: s('<path d="M2 2h6l6 6-6 6-6-6z" fill="#FFE048" stroke="#000" stroke-width="1"/><circle cx="5.2" cy="5.2" r="1.2" fill="#000"/>'),
 	disk: BIG.hdd,
 	led: BIG.leds,
 	cpu: BIG.cpu,
-	list: px(
-		'<path d="M5 3h9v2H5zM5 7h9v2H5zM5 11h9v2H5z" fill="#303030"/>' +
-		'<path d="M2 3h2v2H2zM2 7h2v2H2zM2 11h2v2H2z" fill="#2068D8"/>'
-	),
+	list: px('<path d="M5 3h9v2H5zM5 7h9v2H5zM5 11h9v2H5z" fill="#303030"/><path d="M2 3h2v2H2zM2 7h2v2H2zM2 11h2v2H2z" fill="#2068D8"/>'),
 	power: BIG.power,
-	svc: BIG.service,
-	radio: BIG.modem,
+	svc: ROS_SYSTEM,
+	radio: ROS_WIFI,
 	sched: BIG.cron,
 	temp: BIG.temp,
-	ip: IP_ICON,
-	ipv6: IPV6_ICON,
-	routing: ROUTING,
-	partition: PARTITION,
+	ip: ROS_IP,
+	ipv6: ROS_IPV6,
+	routing: ROS_ROUTING,
+	partition: PARTITION_ICON,
 	zerotier: ZT_ICON,
-	mesh: MESH_ICON,
+	mesh: ROS_MESH,
 	fiber: FIBER_ICON,
 	iptv: IPTV_ICON,
 	store: STORE_ICON,
-	quickset: QUICKSET,
-	supout: SUPOUT
+	quickset: ROS_QUICKSET,
+	supout: ROS_FILE
 };
 
 return baseclass.extend({

@@ -1016,43 +1016,79 @@ function ensureStyle() {
 		':where(.wb-is-msgbox){padding:6px 10px;border-radius:var(--rad);border:1px solid var(--border);background:var(--form);font-family:var(--mono);font-size:calc(var(--fs) - 1px);white-space:pre-wrap;word-break:break-word;user-select:text}',
 		':where(.wb-is-msgbox.ok){border-color:var(--greendark);color:var(--greenicon)}',
 		':where(.wb-is-msgbox.bad){border-color:var(--error);color:var(--error)}',
+		':where(.wbi-cats){display:flex;align-items:center;flex-wrap:wrap;gap:4px;padding:calc(5 * var(--s)) calc(8 * var(--s));background:var(--form);border-bottom:1px solid var(--border);flex:none;user-select:none}',
+		':where(.wbi-cat){border:1px solid var(--border);border-radius:99px;background:var(--frame);color:var(--label);padding:2px 9px;font-size:calc(var(--fs) - 1px);font-weight:var(--w5);line-height:calc(var(--lh) + 1px);cursor:pointer;white-space:nowrap}',
+		':where(.wbi-cat:hover){background:var(--inputhov)}',
+		':where(.wbi-cat.on){background:var(--primary);border-color:var(--primary);color:#fff}',
+		':where(.wbi-grid){flex:1 1 0;min-height:0;overflow:auto;padding:calc(8 * var(--s)) calc(10 * var(--s));display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(290 * var(--f)),1fr));gap:calc(8 * var(--s));align-content:start}',
+		':where(.wbi-card){display:flex;align-items:center;gap:10px;padding:calc(8 * var(--s)) calc(10 * var(--s));background:var(--frame);border:1px solid var(--border);border-radius:var(--rad);min-width:0}',
+		':where(.wbi-card > .wb-is-ico){width:calc(38 * var(--f));height:calc(38 * var(--f))}',
+		':where(.wbi-card-bd){flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;cursor:pointer}',
+		':where(.wbi-card-ti){display:flex;align-items:center;gap:6px;font-weight:var(--w6);color:var(--laccent);min-width:0}',
+		':where(.wbi-card-ti > b){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:inherit}',
+		':where(.wbi-card-ds){color:var(--fade);font-size:calc(var(--fs) - 1px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+		':where(.wbi-card-act){display:flex;align-items:center;gap:4px;flex:none}',
 		'@media (max-width:600px){:where(.wb-is-grid){grid-template-columns:1fr}:where(.wb-is-grid > label){text-align:left}}',
-		/* WinBox 3.43 Legacy (classic Win32 GDI chrome) */
-		'html[data-legacy="true"] .wb-is-banner{background:#FFFFE1;color:#000000;border-bottom:1px solid #A0A0A0;box-shadow:inset 0 -1px 0 #FFFFFF;padding:4px 8px}',
-		'html[data-legacy="true"] .wb-is-banner.warn{background:#FFF4D6;color:#000000;border-bottom:1px solid #C06000;box-shadow:none}',
-		'html[data-legacy="true"] .wb-is-banner.warn > .ic{color:#C06000}',
+		/* WinBox 3.43 Legacy (authentic Win32 Package Manager chrome) */
+		'html[data-legacy="true"] .wb-is-pane{background:#F0F0F0 !important;color:#000000 !important;font-family:Tahoma,"Microsoft Sans Serif",sans-serif}',
+		'html[data-legacy="true"] .wb-is-scroll{padding:8px 10px !important;gap:10px !important}',
+		'html[data-legacy="true"] .wb-is-banner{background:#F0F0F0 !important;color:#000000 !important;border-bottom:1px solid #A0A0A0 !important;box-shadow:inset 0 -1px 0 #FFFFFF !important;padding:4px 8px !important;font-size:11px !important}',
+		'html[data-legacy="true"] .wb-is-banner.warn{color:#804000 !important}',
+		'html[data-legacy="true"] .wb-is-banner > .ic{display:none !important}',
 		'html[data-legacy="true"] .wbb.accent .ic.white{color:#000000}',
-		'html[data-legacy="true"] .wb-is-card{background:#F0F0F0;border:1px solid #A0A0A0;box-shadow:inset 1px 1px 0 #FFFFFF,inset -1px -1px 0 #D8D8D8}',
-		'html[data-legacy="true"] .wb-is-card-h{background:#E4E4E4;color:#000000;padding:4px 8px;border-bottom:1px solid #A0A0A0;box-shadow:inset 1px 1px 0 #FFFFFF;font-weight:700}',
-		'html[data-legacy="true"] .wb-is-card-b{padding:8px;gap:6px}',
-		'html[data-legacy="true"] .wb-is-grid > label{font-weight:400;color:#000000}',
-		'html[data-legacy="true"] .wb-is-pref{border-bottom:1px solid #A0A0A0;box-shadow:0 1px 0 #FFFFFF}',
-		'html[data-legacy="true"] .wb-is-pref:last-child{border-bottom:0;box-shadow:none}',
-		'html[data-legacy="true"] .wb-is-secbar{background:#E4E4E4;color:#000000;padding:3px 8px;border-top:1px solid #A0A0A0;border-bottom:1px solid #A0A0A0;box-shadow:inset 0 1px 0 #FFFFFF;font-weight:700}',
-		'html[data-legacy="true"] .wb-is-drop{background:#FFFFFF;border:1px dashed #696969;box-shadow:var(--bevel-dn);padding:10px}',
-		'html[data-legacy="true"] .wb-is-drop.over{border-color:#4D4FCC;background:#EDF4FC}',
-		'html[data-legacy="true"] .wb-is-drop-file{background:#F0F0F0;color:#000000;border:1px solid;border-color:#696969 #FFFFFF #FFFFFF #696969;box-shadow:var(--bevel-dn)}',
-		'html[data-legacy="true"] .wb-is-prog{height:12px;padding:1px;background:#FFFFFF;border:1px solid;border-color:#696969 #FFFFFF #FFFFFF #696969;box-shadow:var(--bevel-dn)}',
-		'html[data-legacy="true"] .wb-is-prog > i{background:#3FBBEF}',
-		'html[data-legacy="true"] .wb-is-badge{padding:0 5px;line-height:14px;font-weight:700;border:1px solid #A0A0A0}',
-		'html[data-legacy="true"] .wb-is-badge.ok{background:#E8F8E8;color:#006600;border-color:#008000}',
-		'html[data-legacy="true"] .wb-is-badge.warn{background:#FFF4D6;color:#A04800;border-color:#C06000}',
-		'html[data-legacy="true"] .wb-is-badge.bad{background:#FFF0F0;color:#CC0000;border-color:#FF0000}',
-		'html[data-legacy="true"] .wb-is-badge.info{background:#E6F2FF;color:#000080;border-color:#4D4FCC}',
-		'html[data-legacy="true"] .wb-is-badge.muted{background:#E4E4E4;color:#404040;border-color:#A0A0A0}',
-		'html[data-legacy="true"] .wbdlg > .t .wb-is-badge{height:15px;line-height:13px;padding:0 4px;font-size:10px;border:1px solid #000000}',
-		'html[data-legacy="true"] .wbdlg > .t .wb-is-badge.info{background:#FFFFE1;color:#000000;border-color:#000000}',
-		'html[data-legacy="true"] .wbdlg > .t .wb-is-badge.ok{background:#E8F8E8;color:#006600;border-color:#006600}',
-		'html[data-legacy="true"] .wbdlg > .t .wb-is-badge.bad{background:#FFF0F0;color:#CC0000;border-color:#CC0000}',
-		'html[data-legacy="true"] .wb-is-ico{background:#FFFFFF;border:1px solid;border-color:#696969 #FFFFFF #FFFFFF #696969;box-shadow:var(--bevel-dn)}',
-		'html[data-legacy="true"] .wb-is-desc{background:#FFFFFF;color:#000000;border:1px solid;border-color:#696969 #FFFFFF #FFFFFF #696969;box-shadow:var(--bevel-dn);padding:6px 8px}',
-		'html[data-legacy="true"] .wb-is-links a{color:#0000CC}',
-		'html[data-legacy="true"] .wb-is-links a:hover{color:#0000FF}',
-		'html[data-legacy="true"] .wb-is-logpre{background:#FFFFFF;color:#000000;border:1px solid;border-color:#696969 #FFFFFF #FFFFFF #696969;box-shadow:var(--bevel-dn);padding:6px 8px}',
-		'html[data-legacy="true"] .wb-is-logpre .wb-is-fade{color:#696969}',
-		'html[data-legacy="true"] .wb-is-msgbox{background:#FFFFFF;color:#000000;border:1px solid;border-color:#696969 #FFFFFF #FFFFFF #696969;box-shadow:var(--bevel-dn);padding:4px 6px}',
-		'html[data-legacy="true"] .wb-is-msgbox.ok{background:#F0FFF0;border-color:#006600;color:#006600;box-shadow:none}',
-		'html[data-legacy="true"] .wb-is-msgbox.bad{background:#FFF0F0;border-color:#FF0000;color:#CC0000;box-shadow:none}'
+		'html[data-legacy="true"] .wb-is-card,html[data-legacy="true"] .wbi-mcard{background:#F0F0F0 !important;border:1px solid #A0A0A0 !important;box-shadow:inset 1px 1px 0 #FFFFFF,1px 1px 0 #FFFFFF !important;border-radius:0 !important;padding:10px 8px 8px !important;margin-top:6px !important;position:relative;overflow:visible !important}',
+		'html[data-legacy="true"] .wb-is-card-h,html[data-legacy="true"] .wbi-mcard-h{position:relative;top:-17px;margin-bottom:-10px;width:fit-content;background:#F0F0F0 !important;border:0 !important;box-shadow:none !important;padding:0 4px !important;font-weight:400 !important;font-size:11px !important;color:#000000 !important;font-family:Tahoma,"Microsoft Sans Serif",sans-serif !important}',
+		'html[data-legacy="true"] .wb-is-card-h .hl > .ic,html[data-legacy="true"] .wbi-mcard-h .hl > .ic,html[data-legacy="true"] .wb-is-card-h > .ic{display:none !important}',
+		'html[data-legacy="true"] .wb-is-card-h.has-rt,html[data-legacy="true"] .wbi-mcard-h.has-rt{position:static;margin-top:-17px;margin-bottom:0}',
+		'html[data-legacy="true"] .wb-is-card-h.has-rt > .wbb,html[data-legacy="true"] .wbi-mcard-h.has-rt > .wbb{position:absolute;top:-11px;right:8px}',
+		'html[data-legacy="true"] .wb-is-card-b{padding:2px 0 0 !important;gap:6px !important}',
+		'html[data-legacy="true"] .wb-is-grid > label,html[data-legacy="true"] .wbi-kv > label{font-weight:400 !important;font-size:11px !important;color:#000000 !important;font-family:Tahoma,"Microsoft Sans Serif",sans-serif !important}',
+		'html[data-legacy="true"] .wb-is-card .wbf[readonly],html[data-legacy="true"] .wbi-mcard .wbf[readonly]{background:#F0F0F0 !important;color:#000000 !important;border:1px solid !important;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0 !important;border-radius:0 !important;box-shadow:none !important;height:18px !important;line-height:16px !important;padding:0 5px !important;font-size:11px !important;font-family:Tahoma,"Microsoft Sans Serif",sans-serif !important}',
+		'html[data-legacy="true"] .wb-is-card .wbb:not(.ico),html[data-legacy="true"] .wbi-mcard .wbb:not(.ico),html[data-legacy="true"] .wb-is-drop .wbb:not(.ico),html[data-legacy="true"] .wb-is-logfoot .wbb:not(.ico){height:22px !important;min-height:22px !important;padding:0 8px !important;border-radius:0 !important;font-weight:400 !important;font-size:11px !important;font-family:Tahoma,"Microsoft Sans Serif",sans-serif !important;background:#F0F0F0 !important;color:#000000 !important;border:1px solid #A0A0A0 !important;box-shadow:inset 1px 1px 0 #FFFFFF,1px 1px 0 #FFFFFF !important}',
+		'html[data-legacy="true"] .wb-is-card .wbb:not(.ico):hover,html[data-legacy="true"] .wbi-mcard .wbb:not(.ico):hover,html[data-legacy="true"] .wb-is-drop .wbb:not(.ico):hover,html[data-legacy="true"] .wb-is-logfoot .wbb:not(.ico):hover{background:#E8E8E8 !important}',
+		'html[data-legacy="true"] .wb-is-card .wbb:not(.ico):active,html[data-legacy="true"] .wbi-mcard .wbb:not(.ico):active{background:#DCDCDC !important;box-shadow:inset 1px 1px 0 #808080 !important}',
+		'html[data-legacy="true"] .wb-is-card .wbb:not(.ico) > .ic,html[data-legacy="true"] .wbi-mcard .wbb:not(.ico) > .ic,html[data-legacy="true"] .wb-is-drop .wbb:not(.ico) > .ic,html[data-legacy="true"] .wb-is-logfoot .wbb:not(.ico) > .ic{display:none !important}',
+		'html[data-legacy="true"] .wb-is-pref,html[data-legacy="true"] .wbi-pref{border-bottom:1px solid #A0A0A0 !important;box-shadow:0 1px 0 #FFFFFF !important}',
+		'html[data-legacy="true"] .wb-is-pref:last-child,html[data-legacy="true"] .wbi-pref:last-child{border-bottom:0 !important;box-shadow:none !important}',
+		'html[data-legacy="true"] .wb-is-pref-t > b{font-weight:400 !important;font-size:11px !important;color:#000000 !important;font-family:Tahoma,"Microsoft Sans Serif",sans-serif !important}',
+		'html[data-legacy="true"] .wb-is-secbar{background:#F0F0F0 !important;color:#000000 !important;padding:3px 8px !important;border-top:1px solid #A0A0A0 !important;border-bottom:1px solid #A0A0A0 !important;box-shadow:inset 0 1px 0 #FFFFFF !important;font-weight:400 !important;font-size:11px !important}',
+		'html[data-legacy="true"] .wb-is-secbar .ic{display:none !important}',
+		'html[data-legacy="true"] .wb-is-drop{background:#FFFFFF !important;border:1px solid !important;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0 !important;border-radius:0 !important;box-shadow:none !important;padding:10px !important}',
+		'html[data-legacy="true"] .wb-is-drop > .ic{display:none !important}',
+		'html[data-legacy="true"] .wb-is-drop.over{background:#EDF4FC !important}',
+		'html[data-legacy="true"] .wb-is-drop-file{background:#F0F0F0 !important;color:#000000 !important;border:1px solid !important;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0 !important;border-radius:0 !important;box-shadow:none !important;height:18px !important;line-height:16px !important;padding:0 5px !important}',
+		'html[data-legacy="true"] .wb-is-prog,html[data-legacy="true"] .wbi-prog{max-width:none !important;height:12px !important;padding:1px !important;background:#FFFFFF !important;border:1px solid !important;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0 !important;border-radius:0 !important;box-shadow:none !important}',
+		'html[data-legacy="true"] .wb-is-prog > i,html[data-legacy="true"] .wbi-prog > i{border-radius:0 !important;transition:none !important;background:repeating-linear-gradient(90deg,#000080 0 6px,#FFFFFF 6px 8px) !important}',
+		'html[data-legacy="true"] .wb-is-prog > i.bad,html[data-legacy="true"] .wb-is-prog > i.err,html[data-legacy="true"] .wbi-prog > i.bad{background:repeating-linear-gradient(90deg,#A00000 0 6px,#FFFFFF 6px 8px) !important}',
+		'html[data-legacy="true"] .wb-is-badge,html[data-legacy="true"] .wbi-tag{background:#F0F0F0 !important;border:1px solid !important;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0 !important;box-shadow:none !important;border-radius:0 !important;padding:0 5px !important;height:18px !important;line-height:16px !important;font-weight:400 !important;font-size:11px !important;font-family:Tahoma,"Microsoft Sans Serif",sans-serif !important;color:#000000 !important}',
+		'html[data-legacy="true"] .wb-is-badge.ok,html[data-legacy="true"] .wbi-tag.ok{color:#006400 !important}',
+		'html[data-legacy="true"] .wb-is-badge.warn,html[data-legacy="true"] .wbi-tag.warn{color:#804000 !important}',
+		'html[data-legacy="true"] .wb-is-badge.bad,html[data-legacy="true"] .wb-is-badge.err,html[data-legacy="true"] .wbi-tag.bad,html[data-legacy="true"] .wbi-tag.err{color:#A00000 !important}',
+		'html[data-legacy="true"] .wb-is-badge.info,html[data-legacy="true"] .wbi-tag.info{color:#000080 !important}',
+		'html[data-legacy="true"] .wb-is-badge.muted,html[data-legacy="true"] .wbi-tag.muted{color:#000000 !important}',
+		'html[data-legacy="true"] .wbdlg > .t .wb-is-badge{height:16px !important;line-height:14px !important;padding:0 4px !important;font-size:10px !important}',
+		'html[data-legacy="true"] .wbi-cats{background:#F0F0F0 !important;border-bottom:1px solid #A0A0A0 !important;padding:4px 6px 0 !important;gap:1px !important}',
+		'html[data-legacy="true"] .wbi-cat{background:#D8D8D8 !important;color:#000000 !important;border:1px solid #A0A0A0 !important;border-bottom:0 !important;border-radius:0 !important;height:20px !important;line-height:18px !important;padding:0 8px !important;font-size:11px !important;font-weight:400 !important;font-family:Tahoma,"Microsoft Sans Serif",sans-serif !important;box-shadow:inset 1px 1px 0 #EAEAEA !important}',
+		'html[data-legacy="true"] .wbi-cat:hover{background:#E4E4E4 !important}',
+		'html[data-legacy="true"] .wbi-cat.on{background:#F0F0F0 !important;position:relative;top:1px;height:21px !important;margin-top:-1px;border-bottom:1px solid #F0F0F0 !important;box-shadow:inset 1px 1px 0 #FFFFFF !important}',
+		'html[data-legacy="true"] .wbi-grid{background:#F0F0F0 !important;padding:6px !important;gap:4px !important;grid-template-columns:repeat(auto-fill,minmax(270px,1fr)) !important}',
+		'html[data-legacy="true"] .wbi-card{background:#FFFFFF !important;color:#000000 !important;border:1px solid !important;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0 !important;border-radius:0 !important;box-shadow:none !important;padding:5px 8px !important;gap:8px !important}',
+		'html[data-legacy="true"] .wbi-card-ti{font-weight:400 !important;font-size:11px !important;color:#000000 !important;font-family:Tahoma,"Microsoft Sans Serif",sans-serif !important}',
+		'html[data-legacy="true"] .wbi-card-ds{font-size:11px !important;color:#696969 !important;font-family:Tahoma,"Microsoft Sans Serif",sans-serif !important}',
+		'html[data-legacy="true"] .wbi-card .wbb{height:21px !important;min-height:21px !important;padding:0 7px !important;border-radius:0 !important;font-weight:400 !important;font-size:11px !important;font-family:Tahoma,"Microsoft Sans Serif",sans-serif !important;background:#F0F0F0 !important;color:#000000 !important;border:1px solid #A0A0A0 !important;box-shadow:inset 1px 1px 0 #FFFFFF,1px 1px 0 #FFFFFF !important}',
+		'html[data-legacy="true"] .wbi-card .wbb:hover{background:#E8E8E8 !important}',
+		'html[data-legacy="true"] .wbi-card .wbb > .ic{display:none !important}',
+		'html[data-legacy="true"] .wb-is-ico,html[data-legacy="true"] .wbi-ico{width:32px !important;height:32px !important;border-radius:0 !important;background:#FFFFFF !important;border:1px solid #A0A0A0 !important;box-shadow:none !important}',
+		'html[data-legacy="true"] .wb-is-ico > img,html[data-legacy="true"] .wbi-ico > img{padding:2px !important}',
+		'html[data-legacy="true"] .wb-is-ico > .ic,html[data-legacy="true"] .wbi-ico > .ic{width:20px !important;height:20px !important}',
+		'html[data-legacy="true"] .wb-is-desc{background:#FFFFFF !important;color:#000000 !important;border:1px solid !important;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0 !important;border-radius:0 !important;box-shadow:none !important;padding:6px 8px !important;font-size:11px !important}',
+		'html[data-legacy="true"] .wb-is-links a{color:#000080 !important}',
+		'html[data-legacy="true"] .wb-is-links a:hover{color:#0000FF !important}',
+		'html[data-legacy="true"] .wb-is-logpre{background:#FFFFFF !important;color:#000000 !important;border:1px solid !important;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0 !important;border-radius:0 !important;box-shadow:none !important;padding:6px 8px !important;font-family:"Courier New",Courier,monospace !important;font-size:11px !important}',
+		'html[data-legacy="true"] .wb-is-logpre .wb-is-fade{color:#696969 !important}',
+		'html[data-legacy="true"] .wb-is-msgbox,html[data-legacy="true"] .wbi-json{background:#F0F0F0 !important;color:#000000 !important;border:1px solid !important;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0 !important;border-radius:0 !important;box-shadow:none !important;min-height:18px !important;padding:2px 5px !important;font-size:11px !important;font-family:Tahoma,"Microsoft Sans Serif",sans-serif !important}',
+		'html[data-legacy="true"] .wb-is-msgbox.ok,html[data-legacy="true"] .wbi-json.ok{color:#006400 !important}',
+		'html[data-legacy="true"] .wb-is-msgbox.bad,html[data-legacy="true"] .wbi-json.bad{color:#A00000 !important}'
 	].join('\n');
 
 	document.head.appendChild(E('style', { 'id': 'wb-istore-style' }, [ css ]));
@@ -1239,7 +1275,7 @@ function openAppEntry(app, ctx) {
 }
 
 function makeAppIcon(url) {
-	const box = E('div', { 'class': 'wb-is-ico' });
+	const box = E('div', { 'class': 'wb-is-ico wbi-ico' });
 	const fallback = () => box.replaceChildren(wb.icon('store', 'two'));
 
 	if (!url) {
@@ -1785,7 +1821,9 @@ function watchTask(taskId, title, opts) {
 		let ctrl = null, timer = null;
 		let decoder = new TextDecoder('utf-8');
 
-		const badge = E('span', { 'class': 'wb-is-badge info' }, [ t('Running...') ]);
+		const badge = E('span', { 'class': 'wb-is-badge wbi-tag info' }, [ t('Running...') ]);
+		const taskProgFill = E('i', { 'style': 'width:16%' });
+		const taskProg = E('div', { 'class': 'wb-is-prog wbi-prog', 'style': 'max-width:none;margin-bottom:6px' }, [ taskProgFill ]);
 		const pre = E('pre', { 'class': 'wb-is-logpre' }, [ E('span', { 'class': 'wb-is-fade' }, [ t('Waiting for task output...') ]) ]);
 		const ansi = createAnsiRenderer(pre);
 
@@ -1842,7 +1880,7 @@ function watchTask(taskId, title, opts) {
 
 		const dlg = E('div', { 'class': 'wbdlg wb-is-logdlg', 'role': 'dialog', 'aria-modal': 'true' }, [
 			titleBar,
-			E('div', { 'class': 'c', 'style': 'padding:10px' }, [ pre ]),
+			E('div', { 'class': 'c', 'style': 'padding:10px' }, [ taskProg, pre ]),
 			E('div', { 'class': 'b' }, [
 				E('div', { 'class': 'wb-is-logfoot' }, [
 					copyBtn,
@@ -1915,8 +1953,10 @@ function watchTask(taskId, title, opts) {
 
 			const ok = code === 0;
 
-			badge.className = 'wb-is-badge ' + (ok ? 'ok' : 'bad');
+			badge.className = 'wb-is-badge wbi-tag ' + (ok ? 'ok' : 'bad');
 			badge.textContent = msg || t('Exit code: %d').replace('%d', code ?? 0);
+			taskProgFill.style.width = '100%';
+			taskProgFill.className = ok ? 'ok' : 'bad';
 			stopBtn.disabled = true;
 			closeBtn.classList.add('accent');
 			closeBtn.focus();
@@ -1956,6 +1996,8 @@ function watchTask(taskId, title, opts) {
 					if (buf.byteLength > 0) {
 						offset += buf.byteLength;
 						sawRunning = true;
+						if (!finished)
+							taskProgFill.style.width = Math.min(92, 16 + Math.round(Math.log2(offset + 1) * 5)) + '%';
 
 						const txt = decoder.decode(buf, { stream: true });
 
@@ -2647,14 +2689,46 @@ async function showAppDetails(app, ctx) {
 	});
 }
 
+function makeCatalogCard(app, ctx) {
+	const acts = [];
+
+	if (app.installed && app.entry)
+		acts.push(wb.btn({ text: t('Open'), cls: 'green', click: () => openAppEntry(app, ctx) }));
+
+	if (app.upgradable)
+		acts.push(wb.btn({ text: t('Upgrade'), cls: 'accent', click: () => promptInstallApp(app, ctx, 'upgrade') }));
+	else if (!app.installed)
+		acts.push(wb.btn({ text: t('Install'), cls: 'accent', click: () => promptInstallApp(app, ctx, 'install') }));
+
+	if (app.installed)
+		acts.push(wb.btn({ text: t('Remove'), cls: 'red', click: () => confirmRemoveApps([ app ], ctx) }));
+
+	const verText = app.upgradable
+		? (app.installedVersion + ' -> ' + app.availVersion)
+		: (app.version || app.availVersion || '');
+
+	return E('div', { 'class': 'wbi-card' }, [
+		makeAppIcon(app.icon),
+		E('div', { 'class': 'wbi-card-bd', 'click': () => showAppDetails(app, ctx) }, [
+			E('div', { 'class': 'wbi-card-ti' }, [
+				E('b', { 'title': app.pkg }, [ app.title ]),
+				verText ? E('span', { 'class': 'wb-is-badge wbi-tag ' + (app.upgradable ? 'warn' : app.installed ? 'ok' : 'muted') }, [ verText ]) : ''
+			]),
+			E('div', { 'class': 'wbi-card-ds', 'title': app.desc || app.pkg }, [ app.desc || app.pkg ])
+		]),
+		E('div', { 'class': 'wbi-card-act' }, acts)
+	]);
+}
+
 /* ----------------------------------------------------- Tab 1: Installed */
 
 function renderInstalledTab(body, ctx) {
 	ensureStyle();
 
-	let disposed = false;
+	let disposed = false, cardMode = false;
 	const root = E('div', { 'class': 'wb-is-pane' });
 	const wrap = E('div', { 'class': 'wb-is-table-wrap' });
+	const gridEl = E('div', { 'class': 'wbi-grid', 'hidden': true });
 
 	root.appendChild(wrap);
 	body.replaceChildren(root);
@@ -2728,6 +2802,23 @@ function renderInstalledTab(body, ctx) {
 		}
 	});
 
+	const viewBtn = wb.btn({
+		icon: 'store',
+		cls: 'flat ico',
+		title: t('Installed'),
+		click: () => {
+			cardMode = !cardMode;
+			viewBtn.classList.toggle('chk', cardMode);
+			table.bd.hidden = cardMode;
+			table.th.hidden = cardMode || !!table.detailMode;
+			gridEl.hidden = !cardMode;
+			if (!cardMode)
+				table.refresh();
+		}
+	});
+
+	table.bar.appendChild(viewBtn);
+	table.mn.insertBefore(gridEl, table.ft);
 	wrap.appendChild(table.el);
 
 	const draw = () => {
@@ -2760,6 +2851,11 @@ function renderInstalledTab(body, ctx) {
 		});
 
 		table.setModel(cols, rows, store.loadingInstalled ? t('Loading...') : t('No installed apps'));
+		const shownApps = (table.view || []).filter((v) => v && v.app).map((v) => v.app);
+
+		gridEl.replaceChildren(...(shownApps.length ? shownApps.map((a) => makeCatalogCard(a, ctx)) : [
+			E('div', { 'class': 'wb-is-fade', 'style': 'padding:12px' }, [ store.loadingInstalled ? t('Loading...') : t('No installed apps') ])
+		]));
 	};
 
 	const unsub = store.subscribe(draw);
@@ -2784,7 +2880,7 @@ function renderInstalledTab(body, ctx) {
 function renderAllAppsTab(body, ctx) {
 	ensureStyle();
 
-	let disposed = false;
+	let disposed = false, cardMode = false;
 	const root = E('div', { 'class': 'wb-is-pane' });
 	const bannerText = E('span', { 'class': 'tx' });
 	const banner = E('div', { 'class': 'wb-is-banner warn', 'hidden': true }, [
@@ -2792,9 +2888,11 @@ function renderAllAppsTab(body, ctx) {
 		bannerText,
 		wb.btn({ icon: 'reload', text: t('Retry'), cls: 'flat edge', click: () => store.loadCatalog() })
 	]);
+	const catBar = E('div', { 'class': 'wbi-cats' });
 	const wrap = E('div', { 'class': 'wb-is-table-wrap' });
+	const gridEl = E('div', { 'class': 'wbi-grid', 'hidden': true });
 
-	root.append(banner, wrap);
+	root.append(banner, catBar, wrap);
 	body.replaceChildren(root);
 
 	const cols = [
@@ -2918,7 +3016,59 @@ function renderAllAppsTab(body, ctx) {
 	else
 		table.bar.appendChild(sortCombo);
 
+	const viewBtn = wb.btn({
+		icon: 'store',
+		cls: 'flat ico',
+		title: t('All Apps'),
+		click: () => {
+			cardMode = !cardMode;
+			viewBtn.classList.toggle('chk', cardMode);
+			table.bd.hidden = cardMode;
+			table.th.hidden = cardMode || !!table.detailMode;
+			gridEl.hidden = !cardMode;
+			if (!cardMode)
+				table.refresh();
+			else
+				renderCards();
+		}
+	});
+
+	table.bar.appendChild(viewBtn);
+	table.mn.insertBefore(gridEl, table.ft);
 	wrap.appendChild(table.el);
+
+	const renderCards = () => {
+		const shownApps = (table.view || []).filter((v) => v && v.app).map((v) => v.app);
+
+		gridEl.replaceChildren(...(shownApps.length ? shownApps.map((a) => makeCatalogCard(a, ctx)) : [
+			E('div', { 'class': 'wb-is-fade', 'style': 'padding:12px' }, [ store.loadingCatalog ? t('Loading...') : t('No apps available') ])
+		]));
+	};
+
+	const renderCats = () => {
+		const curTag = table.qvals?.tag || '';
+		const items = [ { id: '', label: t('All') } ].concat(store.tags || []);
+
+		catBar.replaceChildren(...items.map((tg) => E('button', {
+			'type': 'button',
+			'class': 'wbi-cat' + (curTag === tg.id ? ' on' : ''),
+			'click': () => {
+				table.setState({ qvals: Object.assign({}, table.qvals, { tag: tg.id }) });
+				renderCats();
+				if (cardMode)
+					renderCards();
+			}
+		}, [ tg.label ])));
+	};
+
+	const origRefresh = table.refresh.bind(table);
+
+	table.refresh = () => {
+		origRefresh();
+		renderCats();
+		if (cardMode)
+			renderCards();
+	};
 
 	const draw = () => {
 		if (disposed)
@@ -2957,6 +3107,8 @@ function renderAllAppsTab(body, ctx) {
 		});
 
 		table.setModel(cols, rows, store.loadingCatalog ? t('Loading...') : t('No apps available'));
+		renderCats();
+		renderCards();
 	};
 
 	const unsub = store.subscribe(draw);
@@ -2990,7 +3142,7 @@ function renderManualTab(body, ctx) {
 
 	const fileChip = E('div', { 'class': 'wb-is-drop-file', 'hidden': true });
 	const progBar = E('i');
-	const progWrap = E('div', { 'class': 'wb-is-prog', 'hidden': true }, [ progBar ]);
+	const progWrap = E('div', { 'class': 'wb-is-prog wbi-prog', 'hidden': true }, [ progBar ]);
 	const statusMsg = E('div', { 'class': 'wb-is-fade', 'hidden': true });
 
 	const selectBtn = wb.btn({
@@ -3321,7 +3473,7 @@ function renderMaintTab(body, ctx) {
 	const verOut = E('input', { 'type': 'text', 'class': 'wbf wb-is-mono', 'readonly': true });
 	const archOut = E('input', { 'type': 'text', 'class': 'wbf wb-is-mono', 'readonly': true });
 	const uidOut = E('input', { 'type': 'text', 'class': 'wbf wb-is-mono', 'readonly': true });
-	const upgState = E('span', { 'class': 'wb-is-badge muted' }, [ t('Not checked') ]);
+	const upgState = E('span', { 'class': 'wb-is-badge wbi-tag muted' }, [ t('Not checked') ]);
 	const upgDetail = E('span', { 'class': 'wb-is-fade' });
 
 	const checkSelfBtn = wb.btn({
@@ -3329,7 +3481,7 @@ function renderMaintTab(body, ctx) {
 		text: t('Check Update'),
 		click: async () => {
 			checkSelfBtn.disabled = true;
-			upgState.className = 'wb-is-badge info';
+			upgState.className = 'wb-is-badge wbi-tag info';
 			upgState.textContent = t('Loading...');
 			upgDetail.textContent = '';
 
@@ -3341,12 +3493,12 @@ function renderMaintTab(body, ctx) {
 					(typeof(r?.msg) == 'string' && /upgrad|new|update|available/i.test(r.msg) && !/no update|latest|up to date/i.test(r.msg)));
 				const infoText = String(r?.latest || r?.version || r?.msg || r?.result || '').trim();
 
-				upgState.className = 'wb-is-badge ' + (hasUp ? 'warn' : 'ok');
+				upgState.className = 'wb-is-badge wbi-tag ' + (hasUp ? 'warn' : 'ok');
 				upgState.textContent = hasUp ? t('Update available') : t('Up to date');
 				upgDetail.textContent = infoText;
 			}
 			catch (e) {
-				upgState.className = 'wb-is-badge bad';
+				upgState.className = 'wb-is-badge wbi-tag bad';
 				upgState.textContent = t('Failed');
 				upgDetail.textContent = nat.clean(e);
 			}
@@ -3378,12 +3530,12 @@ function renderMaintTab(body, ctx) {
 		click: () => runStoreTask('update', { package: 'all' }, t('Update Index'), ctx)
 	});
 
-	const statusCard = E('div', { 'class': 'wb-is-card' }, [
-		E('div', { 'class': 'wb-is-card-h' }, [
+	const statusCard = E('div', { 'class': 'wb-is-card wbi-mcard' }, [
+		E('div', { 'class': 'wb-is-card-h wbi-mcard-h' }, [
 			E('span', { 'class': 'hl' }, [ wb.icon('store', 's12'), t('iStore Status & Self-Upgrade') ])
 		]),
 		E('div', { 'class': 'wb-is-card-b' }, [
-			E('div', { 'class': 'wb-is-grid' }, [
+			E('div', { 'class': 'wb-is-grid wbi-kv' }, [
 				E('label', {}, [ t('iStore Version') ]), verOut,
 				E('label', {}, [ t('Architecture') ]), archOut,
 				E('label', {}, [ t('Device ID') ]),
@@ -3425,7 +3577,7 @@ function renderMaintTab(body, ctx) {
 			}
 		});
 
-		const row = E('div', { 'class': 'wb-is-pref' }, [
+		const row = E('div', { 'class': 'wb-is-pref wbi-pref' }, [
 			E('div', { 'class': 'wb-is-pref-t' }, [
 				E('b', {}, [ t(titleKey) ]),
 				E('span', { 'class': 'wb-is-fade' }, [ t(descKey) ])
@@ -3440,8 +3592,8 @@ function renderMaintTab(body, ctx) {
 	const prefArch = makePrefToggle('ignoreArch', 'toggle_arch', 'ignore', 'Ignore Architecture Check', 'Ignore Architecture Check desc');
 	const prefIpv4 = makePrefToggle('ipv4', 'toggle_ipv4', 'ipv4', 'Prefer IPv4', 'Prefer IPv4 desc');
 
-	const prefsCard = E('div', { 'class': 'wb-is-card' }, [
-		E('div', { 'class': 'wb-is-card-h' }, [
+	const prefsCard = E('div', { 'class': 'wb-is-card wbi-mcard' }, [
+		E('div', { 'class': 'wb-is-card-h wbi-mcard-h' }, [
 			E('span', { 'class': 'hl' }, [ wb.icon('wrench', 's12'), t('Preferences') ])
 		]),
 		E('div', { 'class': 'wb-is-card-b' }, [ prefDocker.row, prefArch.row, prefIpv4.row ])
@@ -3671,22 +3823,22 @@ function renderMaintTab(body, ctx) {
 	};
 
 	const lightRow = E('div', { 'class': 'wb-is-row' }, [ lightBackupBtn, lightDlBtn, lightRestoreBtn ]);
-	const localGrid = E('div', { 'class': 'wb-is-grid' }, [
+	const localGrid = E('div', { 'class': 'wb-is-grid wbi-kv' }, [
 		E('label', {}, [ t('Local Backup Directory') ]),
 		E('div', { 'class': 'wb-is-row' }, [ localDirInput, localDevCombo, saveDirBtn ]),
 		E('label', {}, [ t('Available Backups') ]),
 		E('div', { 'class': 'wb-is-row' }, [ backupFilesCombo, refreshBackupsBtn, localBackupBtn, restoreLocalBtn ])
 	]);
 
-	const backupCard = E('div', { 'class': 'wb-is-card' }, [
-		E('div', { 'class': 'wb-is-card-h' }, [
+	const backupCard = E('div', { 'class': 'wb-is-card wbi-mcard' }, [
+		E('div', { 'class': 'wb-is-card-h wbi-mcard-h' }, [
 			E('span', { 'class': 'hl' }, [ wb.icon('backup', 's12'), t('Backup & Restore') ])
 		]),
 		E('div', { 'class': 'wb-is-card-b' }, [ backupNote, lightRow, E('hr', { 'style': 'margin:2px 0' }), localGrid ])
 	]);
 
 	/* ---- Card 4: Docker Data Directory Migration ---- */
-	const dockerStatusBox = E('div', { 'class': 'wb-is-msgbox', 'hidden': true });
+	const dockerStatusBox = E('div', { 'class': 'wb-is-msgbox wbi-json', 'hidden': true });
 	const dockerTargetInput = E('input', { 'type': 'text', 'class': 'wbf wb-is-mono', 'placeholder': '/mnt/.../docker' });
 	const dockerDevCombo = wb.combo({
 		width: 170,
@@ -3695,7 +3847,7 @@ function renderMaintTab(body, ctx) {
 		items: [],
 		onchange: (v) => { if (v) dockerTargetInput.value = v.replace(/\/+$/, '') + '/docker'; }
 	});
-	const dockerCheckBox = E('div', { 'class': 'wb-is-msgbox', 'hidden': true });
+	const dockerCheckBox = E('div', { 'class': 'wb-is-msgbox wbi-json', 'hidden': true });
 
 	const checkDockerDir = async (silent) => {
 		try {
@@ -3709,7 +3861,7 @@ function renderMaintTab(body, ctx) {
 
 			if (msg) {
 				dockerStatusBox.hidden = false;
-				dockerStatusBox.className = 'wb-is-msgbox' + (r?.success === 0 || r?.ok ? ' ok' : '');
+				dockerStatusBox.className = 'wb-is-msgbox wbi-json' + (r?.success === 0 || r?.ok ? ' ok' : '');
 				dockerStatusBox.textContent = msg;
 			}
 
@@ -3718,7 +3870,7 @@ function renderMaintTab(body, ctx) {
 		catch (e) {
 			if (!silent && !disposed) {
 				dockerStatusBox.hidden = false;
-				dockerStatusBox.className = 'wb-is-msgbox bad';
+				dockerStatusBox.className = 'wb-is-msgbox wbi-json bad';
 				dockerStatusBox.textContent = nat.clean(e);
 			}
 
@@ -3752,12 +3904,12 @@ function renderMaintTab(body, ctx) {
 				const msg = String(r?.msg || r?.message || r?.result || (ok ? t('Path valid for migration') : JSON.stringify(r))).trim();
 
 				dockerCheckBox.hidden = false;
-				dockerCheckBox.className = 'wb-is-msgbox ' + (ok ? 'ok' : 'bad');
+				dockerCheckBox.className = 'wb-is-msgbox wbi-json ' + (ok ? 'ok' : 'bad');
 				dockerCheckBox.textContent = msg;
 			}
 			catch (e) {
 				dockerCheckBox.hidden = false;
-				dockerCheckBox.className = 'wb-is-msgbox bad';
+				dockerCheckBox.className = 'wb-is-msgbox wbi-json bad';
 				dockerCheckBox.textContent = nat.clean(e);
 			}
 			finally {
@@ -3790,14 +3942,14 @@ function renderMaintTab(body, ctx) {
 		}
 	});
 
-	const dockerCard = E('div', { 'class': 'wb-is-card', 'hidden': true }, [
-		E('div', { 'class': 'wb-is-card-h' }, [
+	const dockerCard = E('div', { 'class': 'wb-is-card wbi-mcard', 'hidden': true }, [
+		E('div', { 'class': 'wb-is-card-h wbi-mcard-h has-rt' }, [
 			E('span', { 'class': 'hl' }, [ wb.icon('docker', 's12'), t('Docker Data Directory Migration') ]),
 			dockerCheckStatusBtn
 		]),
 		E('div', { 'class': 'wb-is-card-b' }, [
 			dockerStatusBox,
-			E('div', { 'class': 'wb-is-grid' }, [
+			E('div', { 'class': 'wb-is-grid wbi-kv' }, [
 				E('label', {}, [ t('Target Directory') ]),
 				E('div', { 'class': 'wb-is-row' }, [ dockerTargetInput, dockerDevCombo ])
 			]),

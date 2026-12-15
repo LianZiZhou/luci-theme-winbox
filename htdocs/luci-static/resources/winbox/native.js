@@ -50,8 +50,21 @@ class Pane {
 
 	/* centre, then step by 20px while another window sits on the same corner */
 	cascade() {
-		if (this.geo.x != null || this.win.expanded)
+		if (this.win.expanded)
 			return;
+
+		if (this.geo.x != null) {
+			const l = this.win.limits(), r = this.win.rect();
+
+			if (l.w > 0 && l.h > 0) {
+				this.win.centered = false;
+				this.win.m.x = Math.max(0, Math.min(this.win.m.x, Math.max(0, l.w - r.w)));
+				this.win.m.y = Math.max(0, Math.min(this.win.m.y, Math.max(0, l.h - r.h)));
+				this.win.layout();
+			}
+
+			return;
+		}
 
 		this.win.centered = true;
 
@@ -86,6 +99,11 @@ class Pane {
 
 	/* size from the content unless the user resized this kind of window before */
 	fit(w, h) {
+		if (this.key == '@terminal' && w == 760 && h == 440) {
+			w = 600;
+			h = 380;
+		}
+
 		if (!this.known) {
 			const l = this.win.limits(), th = wb.legacy && !this.win.tabsEl.hidden ? this.win.tabsEl.offsetHeight : 0;
 
@@ -116,7 +134,9 @@ class Pane {
 
 class TableWin extends Pane {
 	constructor(def, tab, geo) {
-		super({ key: '@' + def.id, path: '@' + def.id, geokey: '@' + def.id, geo, title: tr(def.title), icon: def.icon, minW: 400, onnew: () => open('@' + def.id + '/' + this.tab.id, { fresh: true }) });
+		const wTitle = typeof(def.winTitle) == 'function' ? def.winTitle() : (def.winTitle || def.title);
+
+		super({ key: '@' + def.id, path: '@' + def.id, geokey: '@' + def.id, geo, title: tr(wTitle), icon: def.icon, minW: def.minW ?? 400, minH: def.minH ?? 150, onnew: () => open('@' + def.id + '/' + this.tab.id, { fresh: true }) });
 
 		/* a provisional size, so that the table does not take itself for a narrow one */
 		this.win.layout();
@@ -151,15 +171,31 @@ class TableWin extends Pane {
 			onComment: t.comment && ((rows, text) => run(() => t.comment(rows, text))),
 			comment: t.comment && ((r) => r.comment || ''),
 			commentCol: t.commentCol,
+			categoryCol: t.categoryCol,
+			showCategories: t.showCategories,
+			legacyIcons: t.legacyIcons,
+			noSelectCol: t.noSelectCol,
 			quickFilter: t.quickFilter,
 			oncopy: () => sh.event(tr('Copied to clipboard'), 'ok', null, 1800),
 			onLive: t.live === false ? null : (on) => w.pause(!on),
 			status: t.status, stick: t.stick
 		};
 		const table = new tbl.Table(o);
+		const topBar = t.top ? t.top({ table, win: this.win, pane: this }) : null;
+		let host = table.el;
+
+		if (topBar) {
+			table.el.style.position = 'relative';
+			table.el.style.flex = '1 1 0';
+			host = E('div', { 'class': 'wbt-host', 'style': 'position:absolute;inset:0;display:flex;flex-direction:column;min-width:0;min-height:0' }, [ topBar, table.el ]);
+		}
+
 		const cols = t.cols.map((c) => Object.assign({}, c, { text: tr(c.text) }));
 		const draw = () => {
 			const e = (t.wait || t.src).map((n) => data.error(n)).find((x) => x);
+
+			if (t.onDraw)
+				t.onDraw({ table, topBar, win: this.win, pane: this });
 
 			table.setModel(cols, t.rows().map(norm), e && !t.quiet ? clean(e) : t.empty ? tr(t.empty) : null);
 
@@ -186,7 +222,7 @@ class TableWin extends Pane {
 		table.el.addEventListener('dragleave', (ev) => { if (!table.el.contains(ev.relatedTarget)) table.el.classList.remove('drop'); });
 		table.el.addEventListener('drop', (ev) => { table.el.classList.remove('drop'); if (t.drop && ev.dataTransfer?.files.length) { ev.preventDefault(); t.drop(ev.dataTransfer.files); } });
 
-		return (this.views[t.id] = { table, w, draw });
+		return (this.views[t.id] = { table, host, w, draw });
 	}
 
 	show(i, first) {
@@ -211,7 +247,7 @@ class TableWin extends Pane {
 			v.w.pause(false);
 
 		this.win.setTabs(this.r.tabs, i, (n) => this.show(n), (n) => open(this.r.tabs[n].path, { fresh: true }));
-		this.win.body.replaceChildren(v.table.el);
+		this.win.body.replaceChildren(v.host);
 
 		if (first && this.known)
 			this.fit();
@@ -258,7 +294,7 @@ const clean = (e) => String(e?.message || e).replace(/^RPC call to \S+ failed wi
 
 class ObjWin extends Pane {
 	constructor(d, geo) {
-		super({ key: d.path || 'new' + seq, path: d.path, geokey: 'o.' + d.kind, geo, title: tr(d.title), icon: d.icon, obj: d.isNew ? tr('new') : d.name, minW: 240, small: true });
+		super({ key: d.path || 'new' + seq, path: d.path, geokey: 'o.' + d.kind, geo, title: tr(d.title), icon: d.icon, obj: d.isNew ? tr('new') : d.name, minW: d.minW ?? 240, minH: d.minH ?? 150, small: true });
 
 		this.d = d;
 		this.err = E('div', { 'class': 'err', 'hidden': true });
@@ -300,15 +336,27 @@ class ObjWin extends Pane {
 		});
 
 		const m = this.form.measure(), sw = this.side.hidden ? 0 : this.side.offsetWidth;
-		const wantW = wb.legacy ? Math.max(460, Math.max(m.w, m.t + 8) + sw + 2) : Math.max(m.w + sw + 2, m.t + 8);
-		const wantH = Math.max(this.want(), (this.side.hidden ? 0 : this.side.scrollHeight + (wb.legacy ? 28 : 70)), 200 * wb.settings.uiSize / 12);
+		const minAutoW = d.width ? Math.round(d.width * wb.settings.uiSize / (wb.legacy ? 11 : 12)) : (wb.legacy ? 460 : 0);
+		const wantW = Math.max(minAutoW, Math.max(m.w, m.t + 8) + sw + (wb.legacy ? 14 : 2));
+		const wantH = Math.max(d.height || 0, this.want(), (this.side.hidden ? 0 : this.side.scrollHeight + (wb.legacy ? 32 : 70)), 200 * wb.settings.uiSize / 12);
 
 		this.fit(wantW, wantH);
 	}
 
 	/* height that shows the open tab completely */
 	want() {
-		const btH = wb.legacy ? 22 : (this.cancel.offsetHeight + 11 + (this.err.hidden ? 0 : this.err.offsetHeight));
+		let btH;
+
+		if (wb.legacy) {
+			const ltCS = this.left ? getComputedStyle(this.left) : null;
+			const ltPad = ltCS ? (parseFloat(ltCS.paddingTop) || 0) + (parseFloat(ltCS.paddingBottom) || 0) : 6;
+			const btEl = this.flags?.parentElement;
+
+			btH = (btEl?.offsetHeight || 20) + ltPad + 6;
+		}
+		else {
+			btH = this.cancel.offsetHeight + 11 + (this.err.hidden ? 0 : this.err.offsetHeight);
+		}
 
 		return this.form.content() + this.form.top.offsetHeight + (this.cmbar.hidden ? 0 : this.cmbar.offsetHeight) + btH;
 	}
@@ -387,7 +435,7 @@ class ObjWin extends Pane {
 			}
 		}
 
-		if (this.commentFieldId() && !d.ro)
+		if (wb.legacy && this.commentFieldId() && !d.ro)
 			std.push(flat('Comment', 'comment', () => this.editComment()));
 
 		if (d.copy && !d.isNew)
@@ -400,7 +448,14 @@ class ObjWin extends Pane {
 			}));
 
 		if (!d.ro && d.save) {
-			this.resetBtn = flat('Reset', 'reset', () => {
+			this.resetBtn = flat('Reset', 'reset', async () => {
+				if (!wb.legacy) {
+					const objName = d.name || tr(d.title);
+
+					if (!await wb.dialog({ body: E('span', {}, [ tr('Reset "%s" to its default values?').replace('%s', objName) ]) }))
+						return;
+				}
+
 				this.form.reset();
 				if (this.sw) this.sw.set(this.form.values['.on']);
 				this.fail('');
@@ -559,13 +614,47 @@ class ToolWin extends Pane {
 		this.rows = [];
 		this.err = E('div', { 'class': 'err', 'hidden': true });
 		this.form = new fm.Form({ tabs: [ { fields: d.fields } ], values: Object.assign({}, d.values) });
-		this.table = new tbl.Table({ key: 'n.' + def.id, cls: 'sub', actions: d.actions, status: () => this.text || '', stick: d.stick, onOpen: d.open && ((r) => d.open(r)), oncopy: () => sh.event(tr('Copied to clipboard'), 'ok', null, 1800) });
+		this.table = new tbl.Table({
+			key: 'n.' + def.id, cls: 'sub',
+			actions: wb.legacy ? null : d.actions,
+			onSelect: wb.legacy ? () => this.syncSideActions() : null,
+			status: () => this.text || '', stick: d.stick,
+			onOpen: d.open && ((r) => d.open(r)),
+			oncopy: () => sh.event(tr('Copied to clipboard'), 'ok', null, 1800)
+		});
 		this.cols = d.cols.map((c) => Object.assign({}, c, { text: tr(c.text) }));
-		this.go1 = wb.btn({ text: '', icon: 'playf', icls: 'white', cls: 'w64 green', click: () => this.toggle() });
-		this.win.body.replaceChildren(E('div', { 'class': 'wbobj tool' }, [
-			E('div', { 'class': 'md' }, [ this.form.box ]), this.err, this.table.el,
-			E('div', { 'class': 'bt' }, [ E('div', { 'class': 'flg' }), wb.btn({ text: tr('Close'), cls: 'w64', click: () => this.close() }), this.go1 ])
-		]));
+
+		if (wb.legacy) {
+			this.startBtn = wb.btn({ text: tr('Start'), cls: 'w64 def', click: () => !this.job && this.toggle() });
+			this.stopBtn = wb.btn({ text: tr('Stop'), cls: 'w64', click: () => this.job && this.toggle() });
+			this.closeBtn = wb.btn({ text: tr('Close'), cls: 'w64', click: () => this.close() });
+			this.extraBox = E('div', { 'class': 'wbrm', 'hidden': true });
+			this.side = E('div', { 'class': 'rt' }, [
+				E('div', { 'class': 'st pri' }, [ this.startBtn, this.stopBtn, this.closeBtn ]),
+				this.extraBox
+			]);
+			this.table.el.style.flex = '1 1 0';
+			this.left = E('div', { 'class': 'lt', 'style': 'flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column' }, [
+				E('div', { 'class': 'tform', 'style': 'flex:none' }, [ this.form.box ]),
+				this.err,
+				this.table.el
+			]);
+			this.win.body.replaceChildren(E('div', { 'class': 'wbobj tool legacy' }, [
+				E('div', { 'class': 'md', 'style': 'flex:1 1 0;min-height:0;display:flex' }, [ this.left, this.side ])
+			]));
+		}
+		else {
+			this.go1 = wb.btn({ text: tr('Start'), icon: 'play', icls: 's12 white', cls: 'w64 green', click: () => this.toggle() });
+			this.win.body.replaceChildren(E('div', { 'class': 'wbobj tool' }, [
+				E('div', { 'class': 'md' }, [ this.form.box ]), this.err, this.table.el,
+				E('div', { 'class': 'bt' }, [
+					wb.btn({ text: tr('Cancel'), cls: 'w64', click: () => this.close() }),
+					E('div', { 'class': 'flg' }),
+					this.go1
+				])
+			]));
+		}
+
 		this.win.setTabs([], 0);
 		this.draw();
 		this.state();
@@ -576,9 +665,9 @@ class ToolWin extends Pane {
 			}
 		});
 
-		const m = this.form.measure(), t = this.table.implicit();
+		const m = this.form.measure(), t = this.table.implicit(), sw = wb.legacy ? 90 : 0;
 
-		this.fit(Math.max(m.w, t.w, 420), m.h + t.h + 40);
+		this.fit(Math.max(m.w + sw, t.w + sw, wb.legacy ? 480 : 420), m.h + t.h + (wb.legacy ? 12 : 40));
 
 		if (arg)
 			this.toggle();
@@ -586,13 +675,43 @@ class ToolWin extends Pane {
 			setTimeout(() => this.form.focus(), 0);
 	}
 
-	draw() { this.table.setModel(this.cols, this.rows.map(norm)); }
+	syncSideActions() {
+		if (!wb.legacy || !this.extraBox)
+			return;
+
+		const list = (this.def.actions ? this.def.actions(this.table.selected()) : []).filter(Boolean);
+
+		this.extraBox.hidden = !list.length;
+		this.extraBox.replaceChildren(...list.map((a) => {
+			const b = wb.btn({ text: tr(a.text), cls: 'w64', click: () => a.click() });
+
+			b.disabled = a.enabled === false;
+
+			return b;
+		}));
+	}
+
+	draw() {
+		this.table.setModel(this.cols, this.rows.map(norm));
+		if (wb.legacy)
+			this.syncSideActions();
+	}
 
 	state() {
 		const on = !!this.job;
 
+		if (wb.legacy) {
+			this.startBtn.disabled = on;
+			this.stopBtn.disabled = !on;
+			this.startBtn.classList.toggle('def', !on);
+			this.stopBtn.classList.toggle('def', on);
+			this.syncSideActions();
+
+			return;
+		}
+
 		this.go1.querySelector('.tx').textContent = tr(on ? 'Stop' : 'Start');
-		this.go1.querySelector('.ic').replaceWith(wb.icon(on ? 'stopf' : 'playf', 'white'));
+		this.go1.querySelector('.ic').replaceWith(wb.icon(on ? 'pause' : 'play', 's12 white'));
 		this.go1.classList.toggle('green', !on);
 		this.go1.classList.toggle('red', on);
 	}
@@ -860,7 +979,7 @@ const opt = (f) => f.o === undefined ? f.id : f.o;
 function uciObject(o) {
 	const cur = () => typeof(o.sid) == 'function' ? o.sid() : o.sid;
 	const sec = () => cur() != null ? data.section(o.cfg, cur()) : null;
-	const fields = [].concat(...o.tabs.map((t) => t.fields)).filter((f) => f && f.id && !f.live);
+	const fields = fm.flatFields(o.tabs).filter((f) => f && f.id && !f.live);
 	const isNew = o.sid == null && !o.virtual;
 
 	const read = () => {
@@ -1044,6 +1163,12 @@ const api = {
 	hasPage: (p) => sh.has(p),
 	redraw: (key) => sh.apps.forEach((a) => { if (a.key == key && a.views) a.views[a.tab.id].draw(); }),
 	define: (...list) => list.forEach((d) => { defs[d.id] = d; }),
+	register: (id, def) => {
+		if (id && typeof(id) == 'object')
+			defs[id.id] = id;
+		else if (id && def)
+			defs[id] = Object.assign({ id }, def);
+	},
 	defs,
 	/* native window that replaces a LuCI page */
 	replaces(path) {

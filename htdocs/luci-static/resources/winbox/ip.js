@@ -48,7 +48,7 @@ function addressObject(row, six) {
 	const isNew = !row, cur = () => ({ address: row?.a || '', iface: row?.i || (data.section('network', 'lan') ? 'lan' : statics()[0]?.['.name'] || '') });
 
 	return {
-		kind: 'addr', title: six ? 'IPv6 Address' : 'Address', icon: 'addr', name: row?.a, isNew, src: [ 'uci:network', 'ifdump' ], read: cur,
+		kind: 'addr', title: six ? 'IPv6 Address' : 'Address', icon: 'ip', name: row?.a, isNew, src: [ 'uci:network', 'ifdump' ], read: cur,
 		tabs: [ { title: 'General', fields: [
 			{ id: 'address', label: 'Address', req: true, valid: six ? 'cidr6' : 'cidr4', placeholder: six ? 'fd00::1/64' : '192.168.1.1/24' },
 			{ label: 'Network', live: (v) => v.address && /^[\d.]+\/\d+$/.test(v.address) ? network(v.address) : '', show: () => !six },
@@ -87,13 +87,13 @@ function append(tx, name, a, six) {
 const addrTab = (six) => ({
 	id: six ? 'ipv6' : 'ipv4', title: six ? 'IPv6' : 'IPv4', src: [ 'uci:network', 'ifdump', 'netdev' ],
 	cols: [ { id: 'f', text: '' }, { id: 'a', text: 'Address' } ].concat(six ? [] : [ { id: 'n', text: 'Network' } ], [ { id: 'i', text: 'Interface' }, { id: 'd', text: 'Device' } ]),
-	rows: () => addresses(six).map((r) => ({ id: r.i + (r.d || '') + '|' + r.a, name: r.a, fixed: !r.stat, disabled: r.off, r, v: { f: flag((r.off ? 'X' : '') + (r.stat ? '' : 'D') + (r.ll ? 'L' : '')), a: { t: r.a, icon: 'pin', icls: r.off ? 'fade' : 'cyan' }, n: network(r.a), i: r.i, d: dev(r.d || net.devOf(r.i)) } })),
+	rows: () => addresses(six).map((r) => ({ id: r.i + (r.d || '') + '|' + r.a, name: r.a, fixed: !r.stat, disabled: r.off, cls: !r.stat ? 'dyn' : '', r, v: { f: flag((r.off ? 'X' : '') + (r.stat ? '' : 'D') + (r.ll ? 'L' : '')), a: { t: r.a, icon: 'ip', icls: r.off ? 'fade' : 'cyan' }, n: network(r.a), i: r.i, d: dev(r.d || net.devOf(r.i)) } })),
 	open: (r) => r.r.stat ? addressObject(r.r, six) : r.r.i ? net.ifaceObject(r.r.i) : null, add: () => addressObject(null, six),
 	/* bottom up, so that the remaining entries keep their place */
 	remove: (rows) => data.commit(tr('remove') + ': ' + rows.map((r) => r.name).join(', '), (tx) => uniq(rows.map((r) => r.r.i + '|' + r.r.key)).forEach((k) => { const [ i, key ] = k.split('|'), s = data.section('network', i), gone = rows.filter((r) => r.r.i == i && r.r.key == key).map((r) => r.r.a), l = (key == 'ipaddr' ? net.addrs(s) : list(s[key])).filter((a) => !gone.includes(a)); tx.set('network', i, key == 'ipaddr' ? { ipaddr: l, netmask: null } : { [key]: l }); }))
 });
 
-const addrs = { id: 'addresses', title: 'Addresses', icon: 'addr', tabs: [ addrTab(false), addrTab(true) ] };
+const addrs = { id: 'addresses', title: 'Addresses', icon: 'ip', tabs: [ addrTab(false), addrTab(true) ] };
 
 /* ---------------------------------------------------------------------- arp */
 
@@ -102,7 +102,7 @@ const NSTATE = { REACHABLE: 'reachable', STALE: 'stale', DELAY: 'delay', PROBE: 
 const neighTab = (six) => ({
 	id: six ? 'ipv6' : 'arp', title: six ? 'IPv6 Neighbors' : 'ARP', src: [ six ? 'neigh6' : 'neigh4', 'hints', 'netdev', 'uci:dhcp' ],
 	cols: [ { id: 'f', text: '' }, { id: 'ip', text: 'Address' }, { id: 'mac', text: 'MAC Address' }, { id: 'host', text: 'Host' }, { id: 'd', text: 'Interface' }, { id: 's', text: 'Status' } ],
-	rows: () => (get(six ? 'neigh6' : 'neigh4') || []).filter((n) => !list(n.state).includes('NOARP')).map((n) => { const st = list(n.state)[0] || '', ok = /REACHABLE|PERMANENT|DELAY|PROBE|STALE/.test(st); return { id: n.dst + n.dev, name: n.dst, ip: n.dst, mac: n.lladdr, v: { f: flag((st == 'PERMANENT' ? '' : 'D') + (ok ? 'C' : 'I')), ip: { t: n.dst, icon: 'host', icls: st == 'REACHABLE' ? 'green' : ok ? 'cyan' : 'fade' }, mac: (n.lladdr || '').toUpperCase(), host: data.hostName((n.lladdr || '').toUpperCase()) || data.hostName(n.dst), d: dev(n.dev), s: tr(NSTATE[st] || st) } }; }),
+	rows: () => (get(six ? 'neigh6' : 'neigh4') || []).filter((n) => !list(n.state).includes('NOARP')).map((n) => { const st = list(n.state)[0] || '', ok = /REACHABLE|PERMANENT|DELAY|PROBE|STALE/.test(st); return { id: n.dst + n.dev, name: n.dst, ip: n.dst, mac: n.lladdr, cls: [ st != 'PERMANENT' ? 'dyn' : '', !ok ? 'inv' : '' ].filter(Boolean).join(' '), v: { f: flag((st == 'PERMANENT' ? '' : 'D') + (ok ? 'C' : 'I')), ip: { t: n.dst, icon: 'neigh', icls: st == 'REACHABLE' ? 'green' : ok ? 'cyan' : 'fade' }, mac: (n.lladdr || '').toUpperCase(), host: data.hostName((n.lladdr || '').toUpperCase()) || data.hostName(n.dst), d: dev(n.dev), s: tr(NSTATE[st] || st) } }; }),
 	actions: (rows) => [
 		six ? null : { text: 'Make Static', enabled: rows.length == 1 && !!rows[0].mac && !hostOf(rows[0].mac), click: () => nat.openObject(hostObject(null, { mac: [ rows[0].mac.toUpperCase() ], ip: rows[0].ip, name: data.hostName(rows[0].mac.toUpperCase()) })) },
 		{ text: 'Ping', enabled: rows.length == 1, click: () => nat.open('@ping', { fresh: true, arg: { host: rows[0].ip } }) }
@@ -152,7 +152,7 @@ const routeTab = (six) => ({
 
 			const dead = list(r.flags).some((f) => /dead|linkdown/.test(f)), tbl = tableName(r.table);
 
-			return { id: [ r.dst, r.gateway, r.dev, r.metric, r.table ].join('|'), name: r.dst, sid: c?.s['.name'], fixed: !c, dst: r.dst, rtable: tbl, v: {
+			return { id: [ r.dst, r.gateway, r.dev, r.metric, r.table ].join('|'), name: r.dst, sid: c?.s['.name'], fixed: !c, dst: r.dst, rtable: tbl, cls: [ !c ? 'dyn' : '', dead ? 'inv' : '' ].filter(Boolean).join(' '), v: {
 				f: flag((c ? '' : 'D') + (dead ? 'I' : 'A') + (r.protocol == 'kernel' ? 'C' : r.protocol == 'ra' ? 'R' : c ? 'S' : r.protocol == 'static' ? 'S' : '')),
 				dst: { t: r.dst == 'default' ? (six ? '::/0' : '0.0.0.0/0') : r.dst, icon: 'route', icls: dead ? 'fade' : r.dst == 'default' ? 'orange' : 'green' }, gw: r.gateway || '', d: dev(r.dev), i: ifOf(r.dev), m: r.metric ?? 0, t: tbl, src: r.prefsrc, p: r.protocol } };
 		});
@@ -193,7 +193,7 @@ const routes = {
 			const cfg = data.sections('network').filter((s) => /^rule6?$/.test(s['.type']));
 			const out = cfg.map((s) => { const off = nat.isOn(s.disabled); return { id: s['.name'], sid: s['.name'], name: s.priority || s.lookup, disabled: off, six: s['.type'] == 'rule6', v: { f: flag(off ? 'X' : 'S'), p: s.priority, fam: s['.type'] == 'rule6' ? 'IPv6' : 'IPv4', s: s.src, d: s.dest, in: s['in'], out: s.out, mk: s.mark, t: s.lookup || s.action } }; });
 
-			[ [ 'rule4', 'IPv4' ], [ 'rule6', 'IPv6' ] ].forEach(([ n, fam ]) => (get(n) || []).forEach((r) => { if (!cfg.some((s) => +s.priority === r.priority && (s['.type'] == 'rule6') == (fam == 'IPv6'))) out.push({ id: fam + r.priority + (r.table ?? r.action ?? '') + (r.src || '') + (r.iif || ''), fixed: true, v: { f: flag('D'), p: r.priority, fam, s: r.src == 'all' ? '' : r.src + (r.srclen ? '/' + r.srclen : ''), d: r.dst, in: r.iif, out: r.oif, mk: r.fwmark, t: r.table != null ? tableName(r.table) : (r.action || '') } }); }));
+			[ [ 'rule4', 'IPv4' ], [ 'rule6', 'IPv6' ] ].forEach(([ n, fam ]) => (get(n) || []).forEach((r) => { if (!cfg.some((s) => +s.priority === r.priority && (s['.type'] == 'rule6') == (fam == 'IPv6'))) out.push({ id: fam + r.priority + (r.table ?? r.action ?? '') + (r.src || '') + (r.iif || ''), fixed: true, cls: 'dyn', v: { f: flag('D'), p: r.priority, fam, s: r.src == 'all' ? '' : r.src + (r.srclen ? '/' + r.srclen : ''), d: r.dst, in: r.iif, out: r.oif, mk: r.fwmark, t: r.table != null ? tableName(r.table) : (r.action || '') } }); }));
 
 			return out;
 		},
@@ -304,7 +304,7 @@ const dhcp = {
 			id: 'leases', title: 'Leases', src: [ 'leases', 'uci:dhcp', 'hints' ],
 			cols: [ { id: 'f', text: '' }, { id: 'ip', text: 'Address' }, { id: 'mac', text: 'MAC Address' }, { id: 'host', text: 'Hostname' }, { id: 'exp', text: 'Expires After', align: 'right' }, { id: 's', text: 'Status' } ],
 			rows: () => {
-				const l = get('leases')?.dhcp_leases || [], used = new Set(), out = l.map((x) => { const h = hostOf(x.macaddr); if (h) used.add(h['.name']); return { id: 'l' + x.macaddr, sid: h?.['.name'], fixed: !h, name: x.hostname || x.ipaddr, ip: x.ipaddr, mac: String(x.macaddr).toUpperCase(), host: x.hostname, st: 'bound', v: { f: flag(h ? 'S' : 'D'), ip: { t: x.ipaddr, icon: 'host', icls: 'green' }, mac: String(x.macaddr).toUpperCase(), host: x.hostname || h?.name || '', exp: expires(x), s: tr('bound') } }; });
+				const l = get('leases')?.dhcp_leases || [], used = new Set(), out = l.map((x) => { const h = hostOf(x.macaddr); if (h) used.add(h['.name']); return { id: 'l' + x.macaddr, sid: h?.['.name'], fixed: !h, cls: !h ? 'dyn' : '', name: x.hostname || x.ipaddr, ip: x.ipaddr, mac: String(x.macaddr).toUpperCase(), host: x.hostname, st: 'bound', v: { f: flag(h ? 'S' : 'D'), ip: { t: x.ipaddr, icon: 'host', icls: 'green' }, mac: String(x.macaddr).toUpperCase(), host: x.hostname || h?.name || '', exp: expires(x), s: tr('bound') } }; });
 
 				hostsCfg().filter((h) => !used.has(h['.name'])).forEach((h) => out.push({ id: 's' + h['.name'], sid: h['.name'], name: h.name || h.ip, ip: h.ip, mac: macs(h)[0], st: 'waiting', v: { f: flag('S'), ip: { t: h.ip || '', icon: 'host', icls: 'fade' }, mac: macs(h).join(', '), host: h.name, s: tr('waiting') } }));
 
@@ -320,7 +320,7 @@ const dhcp = {
 		{
 			id: 'leases6', title: 'IPv6 Leases', src: [ 'leases', 'hints' ],
 			cols: [ { id: 'ip', text: 'Address' }, { id: 'host', text: 'Hostname' }, { id: 'duid', text: 'DUID' }, { id: 'exp', text: 'Expires After', align: 'right' } ],
-			rows: () => (get('leases')?.dhcp6_leases || []).map((l) => ({ id: l.duid + (l.ip6addr || l.ip6addrs?.[0] || ''), v: { ip: { t: list(l.ip6addrs || l.ip6addr).join(', '), icon: 'host', icls: 'green' }, host: l.hostname || data.hostName(l.macaddr), duid: l.duid, exp: expires(l) } }))
+			rows: () => (get('leases')?.dhcp6_leases || []).map((l) => ({ id: l.duid + (l.ip6addr || l.ip6addrs?.[0] || ''), cls: 'dyn', v: { ip: { t: list(l.ip6addrs || l.ip6addr).join(', '), icon: 'host', icls: 'green' }, host: l.hostname || data.hostName(l.macaddr), duid: l.duid, exp: expires(l) } }))
 		}
 	]
 };
@@ -382,7 +382,22 @@ const dns = {
 
 /* ---------------------------------------------------------------- firewall */
 
-const ACT = { ACCEPT: [ 'accept', 'check', 'green' ], DROP: [ 'drop', 'close', 'red' ], REJECT: [ 'reject', 'ban', 'red' ], NOTRACK: [ 'notrack', 'minus', 'fade' ], MARK: [ 'mark', 'mark', 'orange' ], DSCP: [ 'change dscp', 'mark', 'orange' ], HELPER: [ 'helper', 'list', 'cyan' ], DNAT: [ 'dst-nat', 'natin', 'cyan' ], SNAT: [ 'src-nat', 'natout', 'cyan' ], MASQUERADE: [ 'masquerade', 'natout', 'cyan' ] };
+const ACT = {
+	ACCEPT: [ 'accept', 'fcheck', 'green' ],
+	DROP: [ 'drop', 'clear', 'red' ],
+	REJECT: [ 'reject', 'clear', 'red' ],
+	TARPIT: [ 'tarpit', 'tarpit', 'red' ],
+	NOTRACK: [ 'notrack', 'notrack', 'green' ],
+	REDIRECT: [ 'redirect', 'redirect', 'cyan' ],
+	DNAT: [ 'dst-nat', 'natout', 'cyan' ],
+	SNAT: [ 'src-nat', 'natout', 'cyan' ],
+	MASQUERADE: [ 'masquerade', 'natout', 'cyan' ],
+	JUMP: [ 'jump', 'jump', '' ],
+	RETURN: [ 'return', 'ret', '' ],
+	MARK: [ 'mark', 'mark', 'cyan' ],
+	DSCP: [ 'change dscp', 'mark', 'cyan' ],
+	HELPER: [ 'helper', 'list', 'cyan' ]
+};
 const act = (t) => { const a = ACT[t] || [ String(t || '').toLowerCase(), 'flag', 'fade' ]; return { t: a[0], icon: a[1], icls: a[2] }; };
 const actItems = (...l) => l.map((t) => ({ value: t, text: ACT[t][0], icon: ACT[t][1], icls: ACT[t][2] }));
 const chain = (s) => s.target == 'NOTRACK' ? 'prerouting' : s.src && s.dest ? 'forward' : s.dest ? 'output' : 'input';
@@ -683,11 +698,11 @@ const firewall = {
 		Object.assign({}, common, {
 			id: 'nat', title: 'NAT', src: [ 'uci:firewall', 'nft' ], quiet: true, commentCol: 'name',
 			cols: ruleCols.concat([ { id: 'iz', text: 'In. Zone' }, { id: 'oz', text: 'Out. Zone' }, { id: 'sa', text: 'Src. Address' }, { id: 'da', text: 'Dst. Address' }, { id: 'pr', text: 'Protocol' }, { id: 'dp', text: 'Dst. Port' }, { id: 'ta', text: 'To Addresses' }, { id: 'tp', text: 'To Ports' } ], statCols),
-			rows: () => data.sections('firewall', 'redirect').filter((s) => !isSnatRedirect(s)).map((s) => Object.assign(fwRow(s, { act: act(s.target || 'DNAT'), ch: 'dstnat', iz: zoneCell(s.src), sa: hosts(s, 'src_ip'), da: s.src_dip, pr: proto(s, [ 'tcp', 'udp' ]).join(', '), dp: ports(s, 'src_dport'), ta: s.dest_ip || tr('this router'), tp: ports(s, 'dest_port') }), { type: 'dnat', chain: 'dstnat' }))
+			rows: () => data.sections('firewall', 'redirect').filter((s) => !isSnatRedirect(s)).map((s) => Object.assign(fwRow(s, { act: act(s.dest_ip ? (s.target || 'DNAT') : 'REDIRECT'), ch: 'dstnat', iz: zoneCell(s.src), sa: hosts(s, 'src_ip'), da: s.src_dip, pr: proto(s, [ 'tcp', 'udp' ]).join(', '), dp: ports(s, 'src_dport'), ta: s.dest_ip || tr('this router'), tp: ports(s, 'dest_port') }), { type: 'dnat', chain: 'dstnat' }))
 				.concat(data.sections('firewall', 'nat').map((s) => Object.assign(fwRow(s, { act: act(s.target || 'MASQUERADE'), ch: 'srcnat', oz: zoneCell(s.src), sa: hosts(s, 'src_ip'), da: hosts(s, 'dest_ip'), pr: proto(s, []).join(', '), dp: ports(s, 'dest_port'), ta: s.snat_ip, tp: s.snat_port }), { type: 'snat', chain: 'srcnat' })))
 				.concat(data.sections('firewall', 'redirect').filter(isSnatRedirect).map((s) => Object.assign(fwRow(s, { act: act('SNAT'), ch: 'srcnat', iz: zoneCell(s.src), oz: zoneCell(s.dest), sa: hosts(s, 'src_ip'), da: hosts(s, 'dest_ip'), pr: proto(s, []).join(', '), dp: ports(s, 'dest_port'), ta: s.src_dip || s.snat_ip, tp: s.src_dport || s.snat_port }), { type: 'snat', chain: 'srcnat' })))
 				/* masquerading of zones, edited there */
-				.concat(net.zones().filter((z) => nat.isOn(z.masq)).map((z) => ({ id: 'z' + z['.name'], zone: z['.name'], fixed: true, chain: 'srcnat', v: { act: act('MASQUERADE'), ch: 'srcnat', oz: zoneCell(z.name), name: tr('zone setting') } }))),
+				.concat(net.zones().filter((z) => nat.isOn(z.masq)).map((z) => ({ id: 'z' + z['.name'], zone: z['.name'], fixed: true, cls: 'dyn', chain: 'srcnat', v: { act: act('MASQUERADE'), ch: 'srcnat', oz: zoneCell(z.name), name: tr('zone setting') } }))),
 			quickFilter: { id: 'chain', width: 110, title: 'Chain', items: [ { value: '', text: tr('All chains') }, { value: 'dstnat', text: 'dstnat' }, { value: 'srcnat', text: 'srcnat' } ], match: (r, v) => r.chain == v },
 			open: (r) => r.zone ? zoneObject(r.zone) : r.type == 'dnat' ? dnatObject(r.sid) : snatObject(r.sid), add: [ { text: 'Port Forward', make: () => dnatObject(null, { src: 'wan', dest: 'lan', proto: [ 'tcp' ] }) }, { text: 'Source NAT', make: () => snatObject(null, isFw3() ? { dest: 'wan', target: 'SNAT' } : { src: 'wan' }) } ],
 			actions: () => [ { text: 'Reset Counters', icon: 'reset', click: resetCounters } ],

@@ -157,13 +157,107 @@ function kvRow(id, label, value, icon, icls, cls) {
 	return {
 		id, name: tr(label), cls: cls || '',
 		v: {
-			k: { t: tr(label), icon: icon || 'info', icls: icls || 'cyan' },
+			k: wb.legacy ? tr(label) : { t: tr(label), icon: icon || 'info', icls: icls || 'cyan' },
 			v: value == null ? '' : typeof(value) == 'object' ? value : String(value)
 		}
 	};
 }
 
 const KV_COLS = [ { id: 'k', text: 'Parameter' }, { id: 'v', text: 'Value', max: 520 } ];
+
+let ledeKvStyleDone = false;
+
+function ensureLedeKvStyle() {
+	if (ledeKvStyleDone || document.getElementById('wb-lede-kv-style'))
+		return;
+
+	ledeKvStyleDone = true;
+	const css = [
+		'html[data-legacy="true"] .wbl-kv-pane{flex:1 1 0;min-height:0;min-width:0;display:flex;background:#F0F0F0;color:#000000;font-family:Tahoma,"Microsoft Sans Serif",sans-serif;font-size:11px;overflow:hidden}',
+		'html[data-legacy="true"] .wbl-kv-body{flex:1 1 0;min-width:0;overflow:auto;padding:10px 12px}',
+		'html[data-legacy="true"] .wbl-kv-grid{display:grid;grid-template-columns:max-content minmax(140px,1fr);gap:4px 8px;align-items:center}',
+		'html[data-legacy="true"] .wbl-kv-lbl{text-align:right;color:#000000;font-weight:400;font-size:11px;white-space:nowrap;user-select:none}',
+		'html[data-legacy="true"] .wbl-kv-val{height:18px;line-height:16px;padding:0 5px;background:#F0F0F0;color:#000000;border:1px solid;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0;font-size:11px;font-weight:400;font-family:Tahoma,"Microsoft Sans Serif",sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;user-select:text}',
+		'html[data-legacy="true"] .wbl-kv-val.ok{color:#006400}',
+		'html[data-legacy="true"] .wbl-kv-side{flex:none;display:flex;flex-direction:column;gap:4px;padding:8px;border-left:1px solid #A0A0A0;box-shadow:inset 1px 0 0 #FFFFFF;overflow-y:auto}',
+		'html[data-legacy="true"] .wbl-kv-side > .wbb{height:22px !important;min-height:22px !important;min-width:88px;padding:0 8px !important;border-radius:0 !important;font-weight:400 !important;font-size:11px !important;font-family:Tahoma,"Microsoft Sans Serif",sans-serif !important;background:#F0F0F0 !important;color:#000000 !important;border:1px solid #A0A0A0 !important;box-shadow:inset 1px 1px 0 #FFFFFF,1px 1px 0 #FFFFFF !important;justify-content:center}',
+		'html[data-legacy="true"] .wbl-kv-side > .wbb:hover{background:#E8E8E8 !important}',
+		'html[data-legacy="true"] .wbl-kv-side > .wbb:active{background:#DCDCDC !important;box-shadow:inset 1px 1px 0 #808080 !important}',
+		'html[data-legacy="true"] .wbl-kv-side > .wbb > .ic{display:none !important}'
+	].join('\n');
+
+	document.head.appendChild(E('style', { 'id': 'wb-lede-kv-style' }, [ css ]));
+}
+
+/* In Legacy Mode, render KV_COLS Overview/Settings tabs as genuine Win32 FieldPane status dialogs */
+function kvTab(def) {
+	if (!wb.legacy)
+		return def;
+
+	return Object.assign({}, def, {
+		noSelectCol: true,
+		noToolbar: true,
+		legacyIcons: false,
+		top({ table }) {
+			ensureLedeKvStyle();
+			table.el.hidden = true;
+
+			const grid = E('div', { 'class': 'wbl-kv-grid' });
+			const side = E('div', { 'class': 'wbl-kv-side', 'hidden': true });
+			const pane = E('div', { 'class': 'wbl-kv-pane' }, [
+				E('div', { 'class': 'wbl-kv-body' }, [ grid ]),
+				side
+			]);
+
+			pane._grid = grid;
+			pane._side = side;
+
+			return pane;
+		},
+		onDraw({ topBar }) {
+			if (!topBar?._grid)
+				return;
+
+			const rows = (def.rows ? def.rows() : []) || [];
+			const okWords = new Set([ tr('running'), tr('Online'), tr('Enabled') ]);
+
+			topBar._grid.replaceChildren(...[].concat(...rows.map((r) => {
+				const rawK = r.v?.k;
+				const rawV = r.v?.v;
+				const kText = typeof(rawK) == 'object' ? (rawK?.t ?? '') : String(rawK ?? r.name ?? '');
+				const vText = typeof(rawV) == 'object' ? (rawV?.t ?? '') : String(rawV ?? '');
+				const isOk = okWords.has(vText);
+				const openRow = def.open ? () => { const d = def.open(r); if (d) nat.openObject(d); } : null;
+				const lbl = E('label', { 'class': 'wbl-kv-lbl' }, [ kText ? kText + ':' : '' ]);
+				const val = E('div', { 'class': 'wbl-kv-val' + (isOk ? ' ok' : ''), 'title': vText }, [ vText ]);
+
+				if (openRow) {
+					lbl.addEventListener('dblclick', openRow);
+					val.addEventListener('dblclick', openRow);
+				}
+
+				return [ lbl, val ];
+			})));
+
+			const acts = []
+				.concat(def.actions ? def.actions([]) : [])
+				.concat(def.config ? def.config() : [])
+				.filter(Boolean);
+
+			topBar._side.hidden = !acts.length;
+			if (acts.length) {
+				topBar._side.replaceChildren(...acts.map((a) => {
+					const b = wb.btn({ text: tr(a.text), click: () => a.click?.() });
+
+					if (a.enabled === false)
+						b.disabled = true;
+
+					return b;
+				}));
+			}
+		}
+	});
+}
 
 async function tailFile(paths, maxLines) {
 	const listPaths = Array.isArray(paths) ? paths : [ paths ];
@@ -238,7 +332,7 @@ function openWebUI(port, path, ssl) {
 
 const yn = (v) => tr(v ? 'yes' : 'no');
 const onOff = (v) => tr(v ? 'Enabled' : 'Disabled');
-const runText = (on) => ({ t: tr(on ? 'running' : 'stopped'), icon: on ? 'play' : 'stop', icls: on ? 'green' : 'fade' });
+const runText = (on) => wb.legacy ? tr(on ? 'running' : 'stopped') : { t: tr(on ? 'running' : 'stopped'), icon: on ? 'play' : 'stop', icls: on ? 'green' : 'fade' };
 
 /* ---------------------------------------------------------------------- i18n */
 
@@ -707,7 +801,7 @@ const zerotier = {
 				};
 			})
 		},
-		{
+		kvTab({
 			id: 'settings', title: 'Settings', src: [ 'uci:zerotier', 'lede_zt_info', 'rc' ], wait: [ 'uci:zerotier' ],
 			cols: KV_COLS,
 			rows: () => {
@@ -732,7 +826,7 @@ const zerotier = {
 				{ text: 'Stop', click: () => nat.run(() => svcAction('zerotier', 'stop', [ 'lede_zt_info', 'lede_zt_nets' ])) },
 				{ text: 'Restart', click: () => nat.run(() => svcAction('zerotier', 'restart', [ 'lede_zt_info', 'lede_zt_nets' ])) }
 			]
-		}
+		})
 	]
 };
 
@@ -868,7 +962,7 @@ const upnp = {
 			remove: (rows) => nat.uci.remove('upnpd', rows).then(() => svcAction('miniupnpd', 'restart', [ 'lede_upnp_status' ]).catch(() => {})),
 			move: (rows, target, after) => nat.uci.move('upnpd', rows, target, after).then(() => svcAction('miniupnpd', 'restart', [ 'lede_upnp_status' ]).catch(() => {}))
 		},
-		{
+		kvTab({
 			id: 'settings', title: 'Settings', src: [ 'uci:upnpd', 'rc', 'procs' ], wait: [ 'uci:upnpd' ],
 			cols: KV_COLS,
 			rows: () => {
@@ -892,7 +986,7 @@ const upnp = {
 				{ text: 'Edit Settings', click: () => nat.openObject(upnpSettingsObj()) },
 				{ text: 'Restart Service', click: () => nat.run(() => svcAction('miniupnpd', 'restart', [ 'lede_upnp_status' ])) }
 			]
-		}
+		})
 	]
 };
 
@@ -1051,7 +1145,7 @@ const ddns = {
 				{ text: 'Open Full LuCI', config: true, click: () => openLuci('admin/services/ddns') }
 			]
 		},
-		{
+		kvTab({
 			id: 'settings', title: 'Settings', src: [ 'uci:ddns' ],
 			cols: KV_COLS,
 			rows: () => {
@@ -1071,7 +1165,7 @@ const ddns = {
 				{ text: 'Edit Settings', click: () => nat.openObject(ddnsGlobalObj()) },
 				{ text: 'Reload Service', click: () => nat.run(() => svcAction('ddns', 'reload', [ 'lede_ddns_status' ])) }
 			]
-		}
+		})
 	]
 };
 
@@ -1341,7 +1435,7 @@ const shares = {
 			config: () => shareEngines().map((e) => ({ text: e.label + ' ' + tr('Settings'), config: true, click: () => nat.openObject(shareSettingsObj(e)) }))
 				.concat([ { text: 'Open Full LuCI', config: true, click: () => openLuci([ 'admin/nas/samba4', 'admin/nas/ksmbd', 'admin/services/samba4', 'admin/services/ksmbd', 'admin/nas/samba' ]) } ])
 		},
-		{
+		kvTab({
 			id: 'settings', title: 'Settings', src: [ 'uci:samba4', 'uci:ksmbd', 'uci:samba', 'rc', 'procs' ], wait: [ 'uci:samba4', 'uci:ksmbd' ],
 			cols: KV_COLS,
 			rows: () => {
@@ -1373,7 +1467,7 @@ const shares = {
 				return engs.map((e) => ({ text: e.label + ' ' + tr('Settings'), click: () => nat.openObject(shareSettingsObj(e)) }))
 					.concat([ { text: 'Restart Service', click: () => nat.run(async () => { for (const e of engs) await svcAction(e.init, 'restart'); }) } ]);
 			}
-		}
+		})
 	]
 };
 
@@ -2115,7 +2209,7 @@ const openclash = {
 			toggle: (rows, on) => nat.uci.toggle('openclash', rows, on, { o: 'enabled', def: true }),
 			remove: (rows) => nat.uci.remove('openclash', rows)
 		},
-		{
+		kvTab({
 			id: 'status', title: 'Status & Settings', src: [ 'uci:openclash', 'lede_oc_api', 'rc', 'procs' ], wait: [ 'uci:openclash' ],
 			cols: KV_COLS,
 			rows: () => {
@@ -2138,7 +2232,7 @@ const openclash = {
 				{ text: 'View Log', click: () => showLogDialog('OpenClash', () => tailFile('/tmp/openclash.log', 300)) },
 				{ text: 'Restart', click: () => nat.run(() => svcAction('openclash', 'restart', [ 'lede_oc_api' ])) }
 			]
-		}
+		})
 	]
 };
 
@@ -2242,7 +2336,7 @@ async function nkSetMode(mode) {
 const nikki = {
 	id: 'nikki', title: 'Nikki', icon: 'vpn', pages: { 'admin/services/nikki': 'status', 'admin/services/mihomo': 'status' },
 	tabs: [
-		{
+		kvTab({
 			id: 'status', title: 'Overview', src: [ 'uci:nikki', 'uci:mihomo', 'lede_nikki_info', 'rc', 'procs' ], wait: [ 'uci:nikki', 'uci:mihomo' ],
 			cols: KV_COLS,
 			rows: () => {
@@ -2283,7 +2377,7 @@ const nikki = {
 				{ text: 'Proxy Settings', config: true, click: () => nat.openObject(nkProxySettingsObj()) },
 				{ text: 'Open Full LuCI', config: true, click: () => openLuci([ 'admin/services/nikki', 'admin/services/mihomo' ]) }
 			]
-		},
+		}),
 		{
 			id: 'subs', title: 'Subscriptions', src: [ 'uci:nikki', 'uci:mihomo' ],
 			cols: [ { id: 'n', text: 'Name' }, { id: 'u', text: 'URL', max: 420 }, { id: 'ua', text: 'User-Agent' }, { id: 'p', text: 'Prefer' } ],
@@ -2457,7 +2551,7 @@ const passwall = {
 				}) }
 			]
 		},
-		{
+		kvTab({
 			id: 'status', title: 'Status & Settings', src: [ 'uci:passwall', 'uci:passwall2', 'rc', 'procs' ], wait: [ 'uci:passwall', 'uci:passwall2' ],
 			cols: KV_COLS,
 			rows: () => {
@@ -2477,7 +2571,7 @@ const passwall = {
 				{ text: 'Edit Settings', click: () => nat.openObject(pwSettingsObj()) },
 				{ text: 'Restart', click: () => nat.run(() => svcAction(pwPkg(), 'restart')) }
 			]
-		}
+		})
 	]
 };
 
@@ -2601,7 +2695,7 @@ const homeproxy = {
 				{ text: 'Open Full LuCI', config: true, click: () => openLuci('admin/services/homeproxy') }
 			]
 		},
-		{
+		kvTab({
 			id: 'status', title: 'Status & Settings', src: [ 'uci:homeproxy', 'rc', 'procs' ], wait: [ 'uci:homeproxy' ],
 			cols: KV_COLS,
 			rows: () => {
@@ -2627,7 +2721,7 @@ const homeproxy = {
 				{ text: 'Test Connectivity', click: () => nat.run(hpConnTest) },
 				{ text: 'Restart', click: () => nat.run(() => svcAction('homeproxy', 'restart')) }
 			]
-		}
+		})
 	]
 };
 
@@ -2719,7 +2813,7 @@ const ssrplus = {
 				{ text: 'Open Full LuCI', config: true, click: () => openLuci([ 'admin/services/shadowsocksr', 'admin/services/ssr-plus' ]) }
 			]
 		},
-		{
+		kvTab({
 			id: 'status', title: 'Status & Settings', src: [ 'uci:shadowsocksr', 'rc', 'procs' ], wait: [ 'uci:shadowsocksr' ],
 			cols: KV_COLS,
 			rows: () => {
@@ -2738,7 +2832,7 @@ const ssrplus = {
 				{ text: 'Edit Settings', click: () => nat.openObject(ssrSettingsObj()) },
 				{ text: 'Restart', click: () => nat.run(() => svcAction('shadowsocksr', 'restart')) }
 			]
-		}
+		})
 	]
 };
 
@@ -2895,7 +2989,7 @@ const smartdns = {
 				];
 			}
 		},
-		{
+		kvTab({
 			id: 'settings', title: 'Settings', src: [ 'uci:smartdns', 'rc', 'procs' ], wait: [ 'uci:smartdns' ],
 			cols: KV_COLS,
 			rows: () => {
@@ -2919,7 +3013,7 @@ const smartdns = {
 				{ text: 'View Log', click: () => showLogDialog('SmartDNS', sdReadLog) },
 				{ text: 'Restart', click: () => nat.run(() => svcAction('smartdns', 'restart')) }
 			]
-		}
+		})
 	]
 };
 
@@ -2967,7 +3061,7 @@ function mosSettingsObj() {
 const mosdns = {
 	id: 'mosdns', title: 'MosDNS', icon: 'dns', pages: { 'admin/services/mosdns': 'status' },
 	tabs: [
-		{
+		kvTab({
 			id: 'status', title: 'Overview & Stats', src: [ 'uci:mosdns', 'lede_mosdns', 'rc', 'procs' ], wait: [ 'uci:mosdns' ],
 			cols: KV_COLS,
 			rows: () => {
@@ -3022,7 +3116,7 @@ const mosdns = {
 				{ text: 'Settings', config: true, click: () => nat.openObject(mosSettingsObj()) },
 				{ text: 'Open Full LuCI', config: true, click: () => openLuci('admin/services/mosdns') }
 			]
-		},
+		}),
 		{
 			id: 'top', title: 'Top Domains', src: [ 'lede_mosdns' ],
 			cols: [ { id: 'd', text: 'Domain', max: 420 }, { id: 'c', text: 'Count', align: 'right' } ],
@@ -3224,7 +3318,7 @@ const frp = {
 				];
 			}
 		},
-		{
+		kvTab({
 			id: 'settings', title: 'Settings', src: [ 'uci:frpc', 'uci:frps', 'uci:frp', 'rc', 'procs' ], wait: [ 'uci:frpc', 'uci:frps', 'uci:frp' ],
 			cols: KV_COLS,
 			rows: () => {
@@ -3272,7 +3366,7 @@ const frp = {
 					info.hasS ? { text: 'Server Settings', click: () => nat.openObject(frpServerSettingsObj()) } : null
 				];
 			}
-		}
+		})
 	]
 };
 
@@ -3634,7 +3728,7 @@ const docker = {
 				await data.refresh('lede_dk_volumes');
 			}
 		},
-		{
+		kvTab({
 			id: 'info', title: 'Info', src: [ 'lede_dk_info' ],
 			cols: KV_COLS,
 			rows: () => {
@@ -3652,7 +3746,7 @@ const docker = {
 					kvRow('os', 'Kernel', [ d.OperatingSystem, d.KernelVersion ].filter(Boolean).join(' · '), 'info', 'cyan')
 				];
 			}
-		}
+		})
 	]
 };
 

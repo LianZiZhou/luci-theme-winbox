@@ -1091,6 +1091,7 @@ function ensureStyle() {
 		'.wbz-card-hd{display:flex;align-items:center;gap:6px;padding:calc(5 * var(--s)) calc(10 * var(--s));background:var(--tbact);border-bottom:1px solid var(--border);font-weight:var(--w6);color:var(--laccent);flex:none}',
 		'.wbz-card-hd > .ic{width:var(--i12);height:var(--i12);flex:none}',
 		'.wbz-card-hd > .sp{flex:1}',
+		'.wbz-card-hd > .wbz-card-rt{display:inline-flex;align-items:center;gap:6px}',
 		'.wbz-card-bd{padding:calc(8 * var(--s)) calc(10 * var(--s));display:flex;flex-direction:column;gap:calc(6 * var(--s));min-width:0}',
 		'.wbz-badge{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border-radius:4px;font-size:calc(var(--fs) - 1px);font-weight:var(--w7);line-height:calc(var(--lh) + 1px);white-space:nowrap;background:var(--tbact);color:var(--label);border:1px solid var(--border)}',
 		'.wbz-badge.big{font-size:var(--fs);padding:2px 9px}',
@@ -1151,46 +1152,74 @@ function ensureStyle() {
 		'.wbz-strip-it > .v{font-family:var(--mono);font-weight:var(--w6);color:var(--laccent)}',
 		'@media (max-width:720px){.wbz-form-cols.cols2{grid-template-columns:1fr}}',
 		'@media (max-width:600px){.wbz-form{grid-template-columns:1fr}.wbz-form > .fl{text-align:left}}',
-		/* WinBox 3.43 Legacy (classic Win32 GDI chrome) */
-		'html[data-legacy="true"] .wbz-pane{background:#F0F0F0;color:#000000}',
-		'html[data-legacy="true"] .wbz-bar{background:#F0F0F0;border-bottom:1px solid #A0A0A0;box-shadow:inset 0 -1px 0 #FFFFFF;padding:2px 4px;min-height:26px;gap:2px}',
-		'html[data-legacy="true"] .wbz-bar > .wbb{height:22px;min-height:22px;padding:0 6px}',
-		'html[data-legacy="true"] .wbz-bar > .wbb.ico{width:22px;min-width:22px;padding:0}',
-		'html[data-legacy="true"] .wbz-bar > .vl{width:2px;height:18px;align-self:center;margin:0 2px;background:transparent;border-left:1px solid #A0A0A0;border-right:1px solid #FFFFFF}',
+		/* WinBox 3.43 Legacy (authentic Win32 GDI groupboxes, sunken StaticBox readouts, segmented meters) */
+		'html[data-legacy="true"] .wbz-pane{background:#F0F0F0 !important;color:#000000 !important;font-family:Tahoma,"Microsoft Sans Serif",sans-serif}',
+		'html[data-legacy="true"] .wbz-bar{background:#F0F0F0 !important;border-bottom:1px solid #A0A0A0 !important;box-shadow:inset 0 -1px 0 #FFFFFF !important;padding:2px 4px !important;min-height:26px !important;gap:2px !important}',
+		'html[data-legacy="true"] .wbz-bar > .wbb{height:22px !important;min-height:22px !important;padding:0 7px !important;border-radius:0 !important;font-weight:400 !important;font-size:11px !important;font-family:Tahoma,"Microsoft Sans Serif",sans-serif !important;color:#000000 !important;background:#F0F0F0 !important;border:1px solid #A0A0A0 !important;box-shadow:inset 1px 1px 0 #FFFFFF,1px 1px 0 #FFFFFF !important}',
+		'html[data-legacy="true"] .wbz-bar > .wbb:hover{background:#E8E8E8 !important}',
+		'html[data-legacy="true"] .wbz-bar > .wbb:active,html[data-legacy="true"] .wbz-bar > .wbb.on{background:#DCDCDC !important;box-shadow:inset 1px 1px 0 #808080 !important}',
+		'html[data-legacy="true"] .wbz-bar > .wbb.ico{width:22px !important;min-width:22px !important;padding:0 !important}',
+		'html[data-legacy="true"] .wbz-pane .wbb:not(.ico):not(.edge) > .ic:not(.ind){display:none !important}',
+		'html[data-legacy="true"] .wbz-bar > .vl{width:2px !important;height:18px !important;align-self:center !important;margin:0 2px !important;background:transparent !important;border-left:1px solid #A0A0A0 !important;border-right:1px solid #FFFFFF !important;box-shadow:none !important}',
 		'html[data-legacy="true"] .wbz-pane .wbb.accent .ic.white{color:#000000}',
-		'html[data-legacy="true"] .wbz-scroll{padding:8px 10px;gap:8px}',
-		'html[data-legacy="true"] .wbz-split-pane + .wbz-split-pane{border-top:1px solid #A0A0A0;box-shadow:inset 0 1px 0 #FFFFFF}',
-		'html[data-legacy="true"] .wbz-subhd{background:#E4E4E4;color:#000000;padding:3px 8px;border-bottom:1px solid #A0A0A0;box-shadow:inset 0 1px 0 #FFFFFF;font-weight:700}',
-		'html[data-legacy="true"] .wbz-strip{background:#F0F0F0;border-bottom:1px solid #A0A0A0;box-shadow:inset 0 -1px 0 #FFFFFF;padding:4px 8px}',
-		'html[data-legacy="true"] .wbz-card{background:#F0F0F0;border:1px solid #A0A0A0;box-shadow:inset 1px 1px 0 #FFFFFF,inset -1px -1px 0 #D8D8D8}',
-		'html[data-legacy="true"] .wbz-card-hd{background:#E4E4E4;color:#000000;padding:4px 8px;border-bottom:1px solid #A0A0A0;box-shadow:inset 1px 1px 0 #FFFFFF;font-weight:700}',
-		'html[data-legacy="true"] .wbz-card-bd{padding:6px 8px;gap:5px}',
-		'html[data-legacy="true"] .wbz-kpi{background:#FFFFFF;border:1px solid;border-color:#696969 #FFFFFF #FFFFFF #696969;box-shadow:var(--bevel-dn);padding:5px 8px}',
-		'html[data-legacy="true"] .wbz-pre{background:#FFFFFF;color:#000000;border:1px solid;border-color:#696969 #FFFFFF #FFFFFF #696969;box-shadow:var(--bevel-dn);padding:6px 8px}',
-		'html[data-legacy="true"] .wbz-meter-trk{height:10px;padding:1px;background:#FFFFFF;border:1px solid;border-color:#696969 #FFFFFF #FFFFFF #696969;box-shadow:var(--bevel-dn)}',
-		'html[data-legacy="true"] .wbz-meter-safe{background:rgba(0,128,0,.14)}',
-		'html[data-legacy="true"] .wbz-meter-fill{background:#3FBBEF}',
-		'html[data-legacy="true"] .wbz-meter-fill.ok{background:#3FBBEF}',
-		'html[data-legacy="true"] .wbz-meter-fill.warn{background:#C06000}',
-		'html[data-legacy="true"] .wbz-meter-fill.err{background:#FF0000}',
-		'html[data-legacy="true"] .wbz-prog{height:12px;padding:1px;background:#FFFFFF;border:1px solid;border-color:#696969 #FFFFFF #FFFFFF #696969;box-shadow:var(--bevel-dn)}',
-		'html[data-legacy="true"] .wbz-prog > i{background:#3FBBEF}',
-		'html[data-legacy="true"] .wbz-prog > i.ok{background:#008000}',
-		'html[data-legacy="true"] .wbz-prog > i.err{background:#FF0000}',
-		'html[data-legacy="true"] .wbz-badge{padding:0 5px;line-height:14px;background:#E4E4E4;color:#000000;border:1px solid #A0A0A0;font-weight:700}',
-		'html[data-legacy="true"] .wbz-badge.big{padding:1px 7px;line-height:15px}',
-		'html[data-legacy="true"] .wbz-badge.ok{background:#E8F8E8;color:#006600;border-color:#008000}',
-		'html[data-legacy="true"] .wbz-badge.warn{background:#FFF4D6;color:#A04800;border-color:#C06000}',
-		'html[data-legacy="true"] .wbz-badge.err{background:#FFF0F0;color:#CC0000;border-color:#FF0000}',
-		'html[data-legacy="true"] .wbz-badge.info{background:#E6F2FF;color:#000080;border-color:#4D4FCC}',
-		'html[data-legacy="true"] .wbz-badge.muted{background:#E4E4E4;color:#404040;border-color:#A0A0A0}',
-		'html[data-legacy="true"] .wbz-dot{width:6px;height:6px;border-radius:50% !important}',
-		'html[data-legacy="true"] .wbz-form > .sec{color:#000000;font-weight:700;padding:4px 0 3px;border-bottom:1px solid #A0A0A0;box-shadow:0 1px 0 #FFFFFF}',
-		'html[data-legacy="true"] .wbz-form > .fl{font-weight:400;color:#000000}',
-		'html[data-legacy="true"] .wbz-form > .fl.chg{color:#0000FF}',
+		'html[data-legacy="true"] .wbz-pane .wbrg{gap:0 !important}',
+		'html[data-legacy="true"] .wbz-pane .wbrg > button{height:22px !important;padding:0 8px !important;border-radius:0 !important;background:#D8D8D8 !important;color:#000000 !important;border:1px solid #A0A0A0 !important;font-size:11px !important;font-weight:400 !important;font-family:Tahoma,"Microsoft Sans Serif",sans-serif !important}',
+		'html[data-legacy="true"] .wbz-pane .wbrg > button.on{background:#F0F0F0 !important;box-shadow:inset 1px 1px 0 #FFFFFF !important}',
+		'html[data-legacy="true"] .wbz-scroll{padding:8px 10px !important;gap:10px !important}',
+		'html[data-legacy="true"] .wbz-split-pane + .wbz-split-pane{border-top:1px solid #A0A0A0 !important;box-shadow:inset 0 1px 0 #FFFFFF !important}',
+		'html[data-legacy="true"] .wbz-subhd{background:#F0F0F0 !important;color:#000000 !important;padding:3px 8px !important;border-bottom:1px solid #A0A0A0 !important;box-shadow:inset 0 -1px 0 #FFFFFF !important;font-weight:400 !important;font-size:11px !important}',
+		'html[data-legacy="true"] .wbz-subhd > .ic{display:none !important}',
+		'html[data-legacy="true"] .wbz-strip{background:#F0F0F0 !important;border-bottom:1px solid #A0A0A0 !important;box-shadow:inset 0 -1px 0 #FFFFFF !important;border-radius:0 !important;padding:4px 8px !important}',
+		'html[data-legacy="true"] .wbz-strip-it > .k{color:#000000 !important;font-size:11px !important;font-family:Tahoma,"Microsoft Sans Serif",sans-serif !important}',
+		'html[data-legacy="true"] .wbz-strip-it > .v:not(:has(.wbz-badge)){background:#F0F0F0 !important;border:1px solid !important;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0 !important;padding:0 5px !important;height:18px !important;line-height:16px !important;display:inline-flex;align-items:center;font-family:Tahoma,"Microsoft Sans Serif",sans-serif !important;font-size:11px !important;font-weight:400 !important;color:#000000 !important}',
+		'html[data-legacy="true"] .wbz-card{background:#F0F0F0 !important;border:1px solid #A0A0A0 !important;box-shadow:inset 1px 1px 0 #FFFFFF,1px 1px 0 #FFFFFF !important;border-radius:0 !important;padding:10px 8px 8px !important;margin-top:6px !important;position:relative;overflow:visible !important}',
+		'html[data-legacy="true"] .wbz-card-hd{position:relative;top:-17px;margin-bottom:-10px;width:fit-content;background:#F0F0F0 !important;border:0 !important;box-shadow:none !important;padding:0 4px !important;font-weight:400 !important;font-size:11px !important;color:#000000 !important;font-family:Tahoma,"Microsoft Sans Serif",sans-serif !important}',
+		'html[data-legacy="true"] .wbz-card-hd > .ic{display:none !important}',
+		'html[data-legacy="true"] .wbz-card-hd > .sp{display:none !important}',
+		'html[data-legacy="true"] .wbz-card-hd.has-rt{position:static;margin-top:-17px;margin-bottom:0}',
+		'html[data-legacy="true"] .wbz-card-hd.has-rt > .wbz-card-rt{position:absolute;top:-10px;right:8px;background:#F0F0F0;padding:0 4px;display:inline-flex;align-items:center;gap:4px}',
+		'html[data-legacy="true"] .wbz-card-bd{padding:2px 0 0 !important;gap:6px !important}',
+		'html[data-legacy="true"] .wbz-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:4px 12px !important}',
+		'html[data-legacy="true"] .wbz-kpis.cols3,html[data-legacy="true"] .wbz-kpis:has(> .wbz-card){grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px 10px !important}',
+		'html[data-legacy="true"] .wbz-kpi{display:flex !important;flex-direction:row !important;align-items:center !important;gap:6px !important;background:transparent !important;border:0 !important;box-shadow:none !important;border-radius:0 !important;padding:0 !important}',
+		'html[data-legacy="true"] .wbz-kpi-l{text-align:right !important;font-size:11px !important;font-weight:400 !important;color:#000000 !important;font-family:Tahoma,"Microsoft Sans Serif",sans-serif !important;flex:none}',
+		'html[data-legacy="true"] .wbz-kpi-v{flex:1 !important;min-width:0;height:18px !important;line-height:16px !important;padding:0 4px !important;background:#F0F0F0 !important;color:#000000 !important;font-size:11px !important;font-weight:400 !important;font-family:Tahoma,"Microsoft Sans Serif",sans-serif !important;border:1px solid !important;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0 !important;border-radius:0 !important}',
+		'html[data-legacy="true"] .wbz-kpi > .wbz-row{flex:1;min-width:0}',
+		'html[data-legacy="true"] .wbz-kpi > .wbz-row > .wbz-badge{flex:1;min-width:0}',
+		'html[data-legacy="true"] .wbz-kpi-s{font-size:11px !important;color:#696969 !important;font-family:Tahoma,"Microsoft Sans Serif",sans-serif !important;flex:none;max-width:45%}',
+		'html[data-legacy="true"] .wbz-kpi-s:empty{display:none !important}',
+		'html[data-legacy="true"] .wbz-kv > .k{color:#000000 !important;font-size:11px !important;font-family:Tahoma,"Microsoft Sans Serif",sans-serif !important}',
+		'html[data-legacy="true"] .wbz-kv > .v{color:#000000 !important;font-family:Tahoma,"Microsoft Sans Serif",sans-serif !important;font-size:11px !important}',
+		'html[data-legacy="true"] .wbz-pre{border-radius:0 !important;background:#FFFFFF !important;color:#000000 !important;border:1px solid !important;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0 !important;box-shadow:none !important;padding:6px 8px !important;font-family:"Courier New",Consolas,monospace !important}',
+		'html[data-legacy="true"] .wbz-meter-top{align-items:center !important}',
+		'html[data-legacy="true"] .wbz-meter-top > .ml{color:#000000 !important;font-size:11px !important;font-family:Tahoma,"Microsoft Sans Serif",sans-serif !important}',
+		'html[data-legacy="true"] .wbz-meter-top > .mv{background:#F0F0F0 !important;border:1px solid !important;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0 !important;border-radius:0 !important;padding:0 5px !important;height:18px !important;line-height:16px !important;font-family:Tahoma,"Microsoft Sans Serif",sans-serif !important;font-size:11px !important;font-weight:400 !important;color:#000000 !important}',
+		'html[data-legacy="true"] .wbz-meter-top > .mv.ok{color:#006400 !important}',
+		'html[data-legacy="true"] .wbz-meter-top > .mv.warn{color:#804000 !important}',
+		'html[data-legacy="true"] .wbz-meter-top > .mv.err{color:#A00000 !important}',
+		'html[data-legacy="true"] .wbz-meter-trk{height:12px !important;padding:1px !important;background:#FFFFFF !important;border:1px solid !important;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0 !important;border-radius:0 !important;box-shadow:none !important}',
+		'html[data-legacy="true"] .wbz-meter-safe{display:none !important}',
+		'html[data-legacy="true"] .wbz-meter-fill{border-radius:0 !important;transition:none !important;background:repeating-linear-gradient(90deg,#000080 0 6px,#FFFFFF 6px 8px) !important}',
+		'html[data-legacy="true"] .wbz-meter-fill.err,html[data-legacy="true"] .wbz-meter-fill.bad{background:repeating-linear-gradient(90deg,#A00000 0 6px,#FFFFFF 6px 8px) !important}',
+		'html[data-legacy="true"] .wbz-prog{height:12px !important;padding:1px !important;background:#FFFFFF !important;border:1px solid !important;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0 !important;border-radius:0 !important;box-shadow:none !important}',
+		'html[data-legacy="true"] .wbz-prog > i,html[data-legacy="true"] .wbz-prog-fill{border-radius:0 !important;transition:none !important;background:repeating-linear-gradient(90deg,#000080 0 6px,#FFFFFF 6px 8px) !important}',
+		'html[data-legacy="true"] .wbz-prog > i.err,html[data-legacy="true"] .wbz-prog > i.bad,html[data-legacy="true"] .wbz-prog-fill.err,html[data-legacy="true"] .wbz-prog-fill.bad{background:repeating-linear-gradient(90deg,#A00000 0 6px,#FFFFFF 6px 8px) !important}',
+		'html[data-legacy="true"] .wbz-pill::before,html[data-legacy="true"] .wbz-badge::before,html[data-legacy="true"] .wbz-dot{display:none !important;border-radius:0 !important}',
+		'html[data-legacy="true"] .wbz-pill,html[data-legacy="true"] .wbz-badge,html[data-legacy="true"] .wbz-badge.big{background:#F0F0F0 !important;border:1px solid !important;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0 !important;box-shadow:none !important;border-radius:0 !important;padding:0 5px !important;height:18px !important;line-height:16px !important;font-weight:400 !important;font-size:11px !important;font-family:Tahoma,"Microsoft Sans Serif",sans-serif !important;color:#000000 !important}',
+		'html[data-legacy="true"] .wbz-pill.ok,html[data-legacy="true"] .wbz-badge.ok{color:#006400 !important}',
+		'html[data-legacy="true"] .wbz-pill.info,html[data-legacy="true"] .wbz-badge.info{color:#000080 !important}',
+		'html[data-legacy="true"] .wbz-pill.warn,html[data-legacy="true"] .wbz-badge.warn{color:#804000 !important}',
+		'html[data-legacy="true"] .wbz-pill.err,html[data-legacy="true"] .wbz-pill.bad,html[data-legacy="true"] .wbz-badge.err,html[data-legacy="true"] .wbz-badge.bad{color:#A00000 !important}',
+		'html[data-legacy="true"] .wbz-pill.muted,html[data-legacy="true"] .wbz-badge.muted{color:#000000 !important}',
+		'html[data-legacy="true"] .wbz-graphs .wbgraph .ga{background:#FFFFFF !important;border:1px solid !important;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0 !important;border-radius:0 !important;box-shadow:none !important}',
+		'html[data-legacy="true"] .wbz-graphs .wbgraph .gy{color:#000000 !important;font-family:Tahoma,"Microsoft Sans Serif",sans-serif !important;font-size:11px !important;font-weight:400 !important}',
+		'html[data-legacy="true"] .wbz-graphs .wbgraph .gl i{width:14px !important;height:13px !important;border:1px solid #000000 !important;border-radius:0 !important}',
+		'html[data-legacy="true"] .wbz-form > .sec{color:#000000 !important;font-weight:400 !important;padding:4px 0 3px !important;border-bottom:1px solid #A0A0A0 !important;box-shadow:0 1px 0 #FFFFFF !important}',
+		'html[data-legacy="true"] .wbz-form > .fl{font-weight:400 !important;color:#000000 !important}',
+		'html[data-legacy="true"] .wbz-form > .fl.chg{color:#0000FF !important}',
 		'html[data-legacy="true"] .wbz-form > .fv > .wbb.edge{width:20px;min-width:20px;height:20px;min-height:20px;padding:0}',
-		'html[data-legacy="true"] .wbz-form > .fv > textarea{background:#FFFFFF;color:#000000;border:1px solid;border-color:#696969 #FFFFFF #FFFFFF #696969;box-shadow:var(--bevel-dn)}',
-		'html[data-legacy="true"] .wbz-err{background:#FFF0F0;color:#CC0000;border:1px solid #FF0000;font-weight:700;padding:4px 8px}'
+		'html[data-legacy="true"] .wbz-form > .fv > textarea{border-radius:0 !important;background:#FFFFFF !important;color:#000000 !important;border:1px solid !important;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0 !important;box-shadow:none !important}',
+		'html[data-legacy="true"] .wbz-err{border-radius:0 !important;background:#F0F0F0 !important;color:#A00000 !important;border:1px solid !important;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0 !important;font-weight:400 !important;font-size:11px !important;padding:4px 8px !important}'
 	].join('\n');
 
 	document.head.appendChild(E('style', { 'id': 'wbz-style' }, [ css ]));
@@ -1404,7 +1433,7 @@ function makeTable(opts, ctx) {
 }
 
 function badge(text, tone, big) {
-	return E('span', { 'class': 'wbz-badge ' + (tone || 'muted') + (big ? ' big' : '') }, [ E('i', { 'class': 'wbz-dot' }), String(text ?? '') ]);
+	return E('span', { 'class': 'wbz-badge wbz-pill ' + (tone || 'muted') + (big ? ' big' : '') }, [ E('i', { 'class': 'wbz-dot' }), String(text ?? '') ]);
 }
 
 function toolbar(items) {
@@ -1441,11 +1470,12 @@ function origPageBtn(path, ctx) {
 }
 
 function card(title, icon, body, right) {
-	const hd = E('div', { 'class': 'wbz-card-hd' }, [
+	const rt = (Array.isArray(right) ? right : right ? [ right ] : []).filter(Boolean);
+	const hd = E('div', { 'class': 'wbz-card-hd' + (rt.length ? ' has-rt' : '') }, [
 		icon ? wb.icon(icon, 's12') : '',
 		E('span', {}, [ t(title) ]),
-		right ? E('span', { 'class': 'sp' }) : '',
-		...(Array.isArray(right) ? right : right ? [ right ] : [])
+		rt.length ? E('span', { 'class': 'sp' }) : '',
+		rt.length ? E('span', { 'class': 'wbz-card-rt' }, rt) : ''
 	]);
 	const bd = E('div', { 'class': 'wbz-card-bd' }, [].concat(body || []));
 	const el = E('div', { 'class': 'wbz-card' }, [ hd, bd ]);
@@ -1499,6 +1529,8 @@ function meterRow(opts) {
 
 /* Native WinBox .wbgraph supporting signed (negative..positive) values for optical dBm telemetry */
 const G_COLORS = [ 'var(--cyan)', 'var(--green)', 'var(--orange)', 'var(--error)' ];
+const LEGACY_G_COLORS = [ '#0000FF', '#FF0000', '#008000', '#800080' ];
+const isLegacyMode = () => !!(wb.legacy || document.documentElement.dataset.legacy === 'true');
 const svgEl = (n, a, c) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); (c || []).forEach((x) => e.appendChild(x)); return e; };
 
 function signedGraph(f, ctx) {
@@ -1506,13 +1538,18 @@ function signedGraph(f, ctx) {
 	const el = E('div', { 'class': 'wbgraph' }, [ E('div', { 'class': 'gm' }, [ area, ys ]), lg ]);
 	const line = E('i', { 'class': 'gx', 'hidden': true });
 	const hidden = f.series.map(() => false);
+	const swatches = [];
 	const legend = f.series.map((s, i) => {
 		const v = E('b', {}, [ '—' ]);
+		const leg = isLegacyMode();
+		const pal = leg ? LEGACY_G_COLORS : G_COLORS;
+		const sw = E('i', { 'style': 'background:' + pal[i % pal.length] + (leg ? ';width:14px;height:13px;border:1px solid #000000;border-radius:0' : '') });
 		const item = E('div', { 'click': () => { hidden[i] = !hidden[i]; item.classList.toggle('off', hidden[i]); draw(); } }, [
-			E('i', { 'style': 'background:' + G_COLORS[i % G_COLORS.length] }),
+			sw,
 			E('span', {}, [ v, E('small', {}, [ t(s.name) ]) ])
 		]);
 
+		swatches.push(sw);
 		lg.appendChild(item);
 
 		return v;
@@ -1527,32 +1564,109 @@ function signedGraph(f, ctx) {
 		if (!w || !h)
 			return;
 
+		const leg = isLegacyMode();
+		const pal = leg ? LEGACY_G_COLORS : G_COLORS;
+
+		if (leg) {
+			area.style.background = '#FFFFFF';
+			area.style.border = '1px solid';
+			area.style.borderColor = '#A0A0A0 #FFFFFF #FFFFFF #A0A0A0';
+		}
+
+		swatches.forEach((sw, i) => {
+			sw.style.background = pal[i % pal.length];
+			if (leg) {
+				sw.style.width = '14px';
+				sw.style.height = '13px';
+				sw.style.border = '1px solid #000000';
+				sw.style.borderRadius = '0';
+			}
+		});
+
 		const n = Math.ceil(w / 2) + 1, view = rows.slice(-n), off = w - (view.length - 1) * 2;
 		const svg = svgEl('svg', { width: w, height: h });
 
-		if (f.safeBand) {
-			const y1 = yOf(f.safeBand[1], h), y2 = yOf(f.safeBand[0], h);
+		if (leg) {
+			/* WinBox 3.43 miw/graph.cpp: 15px horizontal & vertical #D4D4D4 square gridlines */
+			let gd = '';
 
-			svg.appendChild(svgEl('rect', { x: 0, y: y1, width: w, height: Math.max(1, y2 - y1), fill: 'var(--greendark)', opacity: '0.09' }));
+			for (let y = h - 15; y > 0; y -= 15)
+				gd += 'M0 ' + (y + 0.5) + 'H' + w;
+
+			for (let x = w - 15; x > 0; x -= 15)
+				gd += 'M' + (x + 0.5) + ' 0V' + h;
+
+			if (gd)
+				svg.appendChild(svgEl('path', { d: gd, stroke: '#D4D4D4', 'stroke-width': '1', fill: 'none', 'shape-rendering': 'crispEdges' }));
+		}
+		else {
+			if (f.safeBand) {
+				const y1 = yOf(f.safeBand[1], h), y2 = yOf(f.safeBand[0], h);
+
+				svg.appendChild(svgEl('rect', { x: 0, y: y1, width: w, height: Math.max(1, y2 - y1), fill: 'var(--greendark)', opacity: '0.09' }));
+			}
+
+			for (let i = 0; i <= 5; i++)
+				svg.appendChild(svgEl('path', { d: 'M0 ' + Math.min(h - 1, Math.round(h * i / 5)) + 'H' + w, 'class': 'gg', 'transform': 'translate(0 .5)' }));
 		}
 
-		for (let i = 0; i <= 5; i++)
-			svg.appendChild(svgEl('path', { d: 'M0 ' + Math.min(h - 1, Math.round(h * i / 5)) + 'H' + w, 'class': 'gg', 'transform': 'translate(0 .5)' }));
-
 		f.series.forEach((s, k) => {
-			if (!hidden[k] && view.length > 1) {
+			const col = pal[k % pal.length];
+
+			if (!hidden[k] && view.length > 0) {
 				let d = '';
 
-				view.forEach((r, i) => {
-					const val = r[s.i];
+				if (leg) {
+					if (f.series.length === 1) {
+						view.forEach((r, i) => {
+							const val = r[s.i];
 
-					if (val == null || isNaN(val))
-						return;
+							if (val == null || isNaN(val))
+								return;
 
-					d += (d ? 'L' : 'M') + (off + i * 2) + ' ' + yOf(val, h).toFixed(1);
-				});
-				if (d)
-					svg.appendChild(svgEl('path', { 'class': 'gs', 'style': 'stroke:' + G_COLORS[k % G_COLORS.length], d }));
+							const px = off + i * 2 + 0.5, py = Math.round(yOf(val, h));
+
+							d += 'M' + px + ' ' + h + 'V' + py;
+						});
+					}
+					else {
+						let prevY = null;
+
+						view.forEach((r, i) => {
+							const val = r[s.i];
+
+							if (val == null || isNaN(val)) {
+								prevY = null;
+
+								return;
+							}
+
+							const px = off + i * 2, py = Math.round(yOf(val, h)) + 0.5;
+
+							if (prevY == null)
+								d += 'M' + Math.max(0, px - (view.length === 1 ? 2 : 0)) + ' ' + py + (view.length === 1 ? 'H' + px : '');
+							else
+								d += 'H' + px + 'V' + py;
+
+							prevY = py;
+						});
+					}
+
+					if (d)
+						svg.appendChild(svgEl('path', { d, 'style': 'stroke:' + col + ';stroke-width:1px;fill:none', 'shape-rendering': 'crispEdges' }));
+				}
+				else if (view.length > 1) {
+					view.forEach((r, i) => {
+						const val = r[s.i];
+
+						if (val == null || isNaN(val))
+							return;
+
+						d += (d ? 'L' : 'M') + (off + i * 2) + ' ' + yOf(val, h).toFixed(1);
+					});
+					if (d)
+						svg.appendChild(svgEl('path', { 'class': 'gs', 'style': 'stroke:' + col, d }));
+				}
 			}
 
 			const last = view.length ? view[view.length - 1][s.i] : null;
@@ -1609,6 +1723,7 @@ function makeForm(fields, initValues, opts) {
 	let orig = Object.assign({}, initValues || {});
 	const vals = Object.assign({}, orig);
 	const ctrls = new Map();
+	const secrets = [];
 
 	const markDirty = (id) => {
 		const c = ctrls.get(id);
@@ -1736,9 +1851,8 @@ function makeForm(fields, initValues, opts) {
 		}
 		else {
 			const isSec = f.type == 'secret';
-			let shown = !wb.settings.hidePasswords;
 			const inp = E('input', {
-				'type': isSec && !shown ? 'password' : 'text',
+				'type': isSec && wb.settings.hidePasswords ? 'password' : 'text',
 				'class': 'wbf',
 				'spellcheck': 'false',
 				'autocomplete': isSec ? 'new-password' : 'off',
@@ -1754,21 +1868,11 @@ function makeForm(fields, initValues, opts) {
 			inp.addEventListener('input', () => { vals[f.id] = inp.value; markDirty(f.id); updateVis(); });
 			fv.appendChild(inp);
 
+			if (isSec)
+				secrets.push(inp);
+
 			if (f.post)
 				fv.appendChild(E('span', { 'class': 'wbz-muted' }, [ f.post ]));
-
-			if (isSec) {
-				const eye = wb.btn({
-					icon: shown ? 'eyeoff' : 'eye', cls: 'flat edge',
-					click: () => {
-						shown = !shown;
-						inp.type = shown ? 'text' : 'password';
-						eye.querySelector('.ic').replaceWith(wb.icon(shown ? 'eyeoff' : 'eye', 's12'));
-					}
-				});
-
-				fv.appendChild(eye);
-			}
 
 			ctrl = {
 				get: () => inp.value.trim(),
@@ -1782,9 +1886,35 @@ function makeForm(fields, initValues, opts) {
 
 	updateVis();
 
+	let watcher = null, onSecretsEvt = null, wasConnected = false;
+	const destroy = () => {
+		if (watcher) { wb.unwatch(watcher); watcher = null; }
+		if (onSecretsEvt) { window.removeEventListener('wb-secrets', onSecretsEvt); onSecretsEvt = null; }
+	};
+
+	if (secrets.length) {
+		const syncSecrets = (hide) => {
+			if (grid.isConnected)
+				wasConnected = true;
+			else if (wasConnected)
+				return destroy();
+
+			const h = typeof(hide) == 'boolean' ? hide : !!wb.settings.hidePasswords;
+
+			secrets.forEach((inp) => { inp.type = h ? 'password' : 'text'; });
+		};
+
+		onSecretsEvt = (ev) => syncSecrets(ev?.detail?.hide);
+		watcher = () => syncSecrets(wb.settings.hidePasswords);
+		window.addEventListener('wb-secrets', onSecretsEvt);
+		wb.watch(watcher);
+		opts?.ctx?.onDispose?.(destroy);
+	}
+
 	return {
 		el: grid,
 		values: vals,
+		destroy,
 		get() {
 			const out = {};
 
@@ -1818,8 +1948,11 @@ async function formDialog(o) {
 		body: wrap,
 		enter: o.enter !== false
 	});
+	const res = ok ? form.get() : null;
 
-	return ok ? form.get() : null;
+	form.destroy();
+
+	return res;
 }
 
 function textDialog(o) {

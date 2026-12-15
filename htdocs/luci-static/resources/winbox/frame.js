@@ -19,13 +19,32 @@ const root = document.documentElement;
 const proto = Object.getPrototypeOf(ui);
 const mirrors = new Map();
 
-let objWin = null, objKey = null, dragging = false, popCount = 0, dirty = false, readySent = false;
+let objWin = null, objKey = null, dragging = false, popCount = 0, dirty = false, readySent = false, booted = false;
 
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => [].slice.call((r || document).querySelectorAll(s));
 const rootEl = () => $('#view') || $('#maincontent');
 const inRoot = (s) => { const r = rootEl(); return r ? $$(s, r) : []; };
 const isShown = (el) => !!el && getComputedStyle(el).display != 'none' && getComputedStyle(el).visibility != 'hidden';
+
+function injectLegacySplitCss() {
+	if ($('#wbl-cbi-split-css'))
+		return;
+
+	const st = E('style', { 'id': 'wbl-cbi-split-css' }, [
+		'#wb-client.wbl-cbi-split { flex-direction: row; }',
+		'#wb-client.wbl-cbi-split > #maincontent { flex: 1 1 0; min-width: 0; min-height: 0; }',
+		'body.wb-obj > #modal_overlay > .modal.wbl-cbi-split { display: grid; grid-template-columns: minmax(0, 1fr) 86px; grid-template-rows: 21px minmax(0, 1fr); }',
+		'body.wb-obj > #modal_overlay > .modal.wbl-cbi-split > h4:first-child { grid-column: 1 / -1; grid-row: 1; }',
+		'body.wb-obj > #modal_overlay > .modal.wbl-cbi-split > :not(h4):not(.wbl-act-col):not(.rz):not(.wb-src) { grid-column: 1; min-width: 0; min-height: 0; overflow: auto; }',
+		'body.wb-obj > #modal_overlay > .modal.wbl-cbi-split > .wbl-act-col { grid-column: 2; grid-row: 2; min-height: 0; }',
+		'.wbl-act-col { flex: none; width: 86px; min-width: 86px; border-left: 1px solid #A0A0A0; box-shadow: inset 1px 0 0 #FFFFFF; background: #F0F0F0; overflow-y: auto; padding: 6px 5px; display: flex; flex-direction: column; gap: 3px; }',
+		'.wbl-act-col > .wbb { display: flex; width: 100%; min-width: 0; height: 22px; min-height: 22px; justify-content: center; padding: 0 5px; }',
+		'.wbl-act-col > .hl { height: 2px; border-top: 1px solid #A0A0A0; border-bottom: 1px solid #FFFFFF; margin: 2px 0; flex: none; }'
+	].join('\n'));
+
+	(document.head || document.documentElement).prepend(st);
+}
 
 function syncTheme() {
 	root.setAttribute('data-theme', root.getAttribute('data-darkmode') == 'true' ? 'dark' : 'light');
@@ -96,6 +115,59 @@ function closeObject() {
 	btn ? btn.click() : ui.hideModal();
 }
 
+function modalLegacyActions(dlg) {
+	if (!wb.legacy)
+		return;
+
+	$(':scope > .wbl-act-col', dlg)?.remove();
+	dlg.style.gridTemplateRows = '';
+
+	const btnRow = $(':scope > .button-row, :scope > .right:last-of-type', dlg);
+
+	if (!btnRow)
+		return;
+
+	const okSrc = $('.cbi-button-positive, .cbi-button-save, .important', btnRow);
+	const applySrc = $('.cbi-button-apply', btnRow);
+	const resetSrc = $('.cbi-button-reset', btnRow);
+	const allBtns = $$('button, .btn', btnRow);
+	const cancelSrc = allBtns.find((b) => b !== okSrc && b !== applySrc && b !== resetSrc);
+
+	if (!okSrc && !applySrc && !cancelSrc)
+		return;
+
+	const extraBtns = allBtns.filter((b) => ![ okSrc, applySrc, resetSrc, cancelSrc ].includes(b) && b.style.display != 'none');
+
+	btnRow.classList.add('wb-src');
+	dlg.classList.add('wbl-cbi-split');
+
+	const colBtns = [
+		wb.btn({ text: tr('OK'), cls: 'def accent', click: () => (okSrc || applySrc)?.click() }),
+		wb.btn({ text: tr('Cancel'), click: () => cancelSrc ? cancelSrc.click() : closeObject() }),
+		wb.btn({ text: tr('Apply'), click: () => (applySrc || okSrc)?.click() })
+	];
+
+	if (resetSrc && resetSrc.style.display != 'none')
+		colBtns.push(E('div', { 'class': 'hl' }), wb.btn({ text: tr('Reset'), click: () => resetSrc.click() }));
+
+	if (extraBtns.length) {
+		colBtns.push(E('div', { 'class': 'hl' }));
+		extraBtns.forEach((eb) => {
+			colBtns.push(wb.btn({ text: (eb.textContent || '').trim() || tr('Action'), click: () => eb.click() }));
+		});
+	}
+
+	const col = E('div', { 'class': 'wbl-act-col' }, colBtns);
+	const contentNodes = $$(':scope > :not(h4):not(.rz):not(.wb-src)', dlg);
+
+	if (contentNodes.length > 1) {
+		dlg.style.gridTemplateRows = '21px ' + 'auto '.repeat(contentNodes.length - 1) + 'minmax(0, 1fr)';
+		col.style.gridRow = '2 / ' + (contentNodes.length + 2);
+	}
+
+	dlg.appendChild(col);
+}
+
 function presentObject(dlg) {
 	const head = dlg.querySelector(':scope > h4');
 	const [ title, obj ] = splitTitle(head?.textContent || '');
@@ -108,6 +180,7 @@ function presentObject(dlg) {
 
 	[ 'left', 'top', 'width', 'height' ].forEach((p) => dlg.style[p] = '');
 	document.body.classList.add('wb-obj');
+	modalLegacyActions(dlg);
 	objKey = key;
 	objWin = new mdi.Win({
 		host: $('#modal_overlay'), el: dlg, title: title || host.title(), obj, icon: host.icon(),
@@ -128,17 +201,22 @@ function presentObject(dlg) {
 	focusObject(true);
 
 	if (!geo) {
-		dlg.style.width = Math.min(innerWidth - 40, 600 * wb.settings.uiSize / 12) + 'px';
+		const splitW = dlg.classList.contains('wbl-cbi-split') ? 86 : 0;
+		const actCol = $(':scope > .wbl-act-col', dlg);
+
+		dlg.style.width = Math.min(innerWidth - 40, 600 * wb.settings.uiSize / 12 + splitW) + 'px';
 
 		const map = $(':scope > .cbi-map', dlg);
-		const rest = $$(':scope > h4, :scope > .button-row, :scope > .right', dlg).reduce((h, n) => h + n.offsetHeight, 2);
-		const inner = map ? map.scrollHeight : $$(':scope > :not(h4):not(.rz):not(.button-row)', dlg).reduce((h, n) => h + n.offsetHeight, 0);
+		const rest = $$(':scope > h4, :scope > .button-row:not(.wb-src), :scope > .right:not(.wb-src)', dlg).reduce((h, n) => h + n.offsetHeight, 2);
+		const inner = map ? map.scrollHeight : $$(':scope > :not(h4):not(.rz):not(.button-row):not(.wbl-act-col):not(.wb-src)', dlg).reduce((h, n) => h + n.offsetHeight, 0);
+		const colH = actCol ? actCol.scrollHeight + 28 : 0;
 
 		objWin.m.w = dlg.offsetWidth;
-		objWin.m.h = Math.min(innerHeight - 24, Math.max(240, rest + inner + 4));
+		objWin.m.h = Math.min(innerHeight - 24, Math.max(240, colH, rest + inner + 4));
 	}
 
 	objWin.layout();
+	syncDirty();
 }
 
 /* only one of the two windows of this layer looks active */
@@ -198,6 +276,7 @@ const applyNow = () => applying = applying || host.apply().then(() => {
 	staged = 0;
 	dirty = false;
 	$$('.wb-changed').forEach((n) => n.classList.remove('wb-changed'));
+	syncDirty();
 	document.dispatchEvent(new CustomEvent('uci-applied'));
 });
 
@@ -207,6 +286,7 @@ if (changes && setIndicator) {
 
 		staged = n;
 		setIndicator.call(this, n);
+		syncDirty();
 
 		/* the first report only tells what was there before */
 		more ? applyNow() : host.indicator(n);
@@ -253,7 +333,8 @@ new MutationObserver((list) => {
 				[ 'position', 'left', 'right', 'minWidth' ].forEach((p) => ul && (ul.style[p] = ''));
 			}
 			else if (m.target.matches('.cbi-dropdown')) {
-				replaceIfaceIcons(m.target);
+				if (booted)
+					replaceIfaceIcons(m.target);
 				requestAnimationFrame(() => requestAnimationFrame(() => placeDropdown(m.target)));
 			}
 		}
@@ -365,7 +446,7 @@ class Mirror {
 				opts.add = { text: (b.textContent || '').replace(/(…|\.\.\.)$/, '').trim() || tr('New') };
 
 				if (simple)
-					opts.add.click = () => b.click();
+					opts.add.click = () => { b.click(); dirty = true; syncDirty(); };
 				else
 					opts.add.popup = () => ({ el: this.create, onclose: () => { this.create.hidden = true; section.appendChild(this.create); } });
 			}
@@ -380,12 +461,16 @@ class Mirror {
 
 		if (m.toggle) {
 			opts.canToggle = true;
-			opts.onToggle = (rows, on) => rows.forEach((r) => {
-				const box = r.toggle;
+			opts.onToggle = (rows, on) => {
+				rows.forEach((r) => {
+					const box = r.toggle;
 
-				if (box && box.checked != (m.toggle.inverse ? !on : on))
-					box.click();
-			});
+					if (box && box.checked != (m.toggle.inverse ? !on : on))
+						box.click();
+				});
+				dirty = true;
+				syncDirty();
+			};
 		}
 
 		this.table = new tbl.Table(opts);
@@ -678,6 +763,9 @@ class Mirror {
 			for (let i = 0; i < 100 && b.disabled; i++)
 				await new Promise((ok) => setTimeout(ok, 50));
 		}
+
+		dirty = true;
+		syncDirty();
 	}
 
 	move(rows, target, after) {
@@ -692,6 +780,7 @@ class Mirror {
 		});
 
 		dirty = true;
+		syncDirty();
 		this.later();
 	}
 }
@@ -709,20 +798,38 @@ function measureWidth(node, text) {
 
 /* --------------------------------------------------------- forms and buttons */
 
-/* Reset | Save | Save & Apply -> Cancel | Apply | OK */
-function actions(bar) {
-	/* keep native Lua CBI <form name="cbi"> submit/reset buttons intact */
-	if (bar.closest('form[name="cbi"]') || (bar.closest('form') && $('input[type="submit"], button[type="submit"]', bar)))
-		return;
+const actBars = [];
+const isFormDirty = () => dirty || (staged != null && staged > 0) || !!inRoot('.wb-changed').length;
 
-	const apply = $('.cbi-button-apply', bar) || $('.cbi-button-save', bar);
+function syncDirty() {
+	const d = isFormDirty();
 
-	if (!apply || $(':scope > .wb-acts', bar))
-		return;
+	for (let i = actBars.length - 1; i >= 0; i--) {
+		const entry = actBars[i];
 
-	bar.querySelectorAll('.cbi-button-apply, .cbi-button-save, .cbi-button-reset').forEach((b) => b.classList.add('wb-src'));
+		if (!entry.bar.isConnected) {
+			actBars.splice(i, 1);
+			continue;
+		}
 
-	const go = async (close) => {
+		if (!wb.legacy) {
+			entry.applyBtn.disabled = !d;
+			entry.applyBtn.classList.toggle('accent', d);
+			entry.okBtn.classList.toggle('accent', d);
+		}
+	}
+
+	if (!wb.legacy && objWin) {
+		const md = !!$('.modal .wb-changed');
+
+		$$('.modal .button-row > .cbi-button-positive, .modal .button-row > .important, .modal .right > .cbi-button-positive, .modal .right > .important').forEach((b) => {
+			b.classList.toggle('accent', md);
+		});
+	}
+}
+
+async function triggerApply(apply, close) {
+	if (apply && !apply.disabled) {
 		apply.click();
 
 		/* the page validates and stages first, errors keep the window open */
@@ -735,16 +842,95 @@ function actions(bar) {
 			if (i > 3 && !applying && !apply.classList.contains('spinning') && !apply.disabled)
 				break;
 		}
+	}
 
-		if (close)
-			host.close();
+	if (close)
+		host.close();
+}
+
+function eligibleActionBar(bar) {
+	if (bar.closest('form[name="cbi"]') || (bar.closest('form') && $('input[type="submit"], button[type="submit"]', bar)))
+		return false;
+
+	return !!($('.cbi-button-apply', bar) || $('.cbi-button-save', bar));
+}
+
+function syncLegacyPageActions() {
+	const client = $('#wb-client');
+	const bars = inRoot('.cbi-page-actions').filter(eligibleActionBar);
+	const activeBar = bars.find((b) => !b.closest('[data-tab-title]:not([data-tab-active="true"])')) || bars[0];
+
+	if (!client) {
+		bars.forEach(actions);
+
+		return;
+	}
+
+	if (!activeBar) {
+		client.classList.remove('wbl-cbi-split');
+		$(':scope > .wbl-act-col', client)?.remove();
+
+		return;
+	}
+
+	bars.forEach((b) => b.classList.add('wb-src'));
+	client.classList.add('wbl-cbi-split');
+
+	const resetBtn = $('.cbi-button-reset', activeBar);
+	const hasReset = !!(resetBtn && resetBtn.style.display != 'none');
+	const sig = hasReset ? 'reset' : 'std';
+	let col = $(':scope > .wbl-act-col', client);
+
+	if (col && col.dataset.sig == sig)
+		return;
+
+	col?.remove();
+
+	const getCurBar = () => {
+		const curBars = inRoot('.cbi-page-actions').filter(eligibleActionBar);
+
+		return curBars.find((b) => !b.closest('[data-tab-title]:not([data-tab-active="true"])')) || curBars[0];
+	};
+	const run = (close) => {
+		const b = getCurBar();
+		const apply = b && ($('.cbi-button-apply', b) || $('.cbi-button-save', b));
+
+		return triggerApply(apply, close);
 	};
 
-	bar.appendChild(E('span', { 'class': 'wb-acts' }, [
-		wb.btn({ text: tr('Cancel'), cls: 'w64', click: () => host.close() }),
-		wb.btn({ text: tr('Apply'), cls: 'w64', click: () => go(false) }),
-		wb.btn({ text: tr('OK'), cls: 'w64', click: () => go(true) })
-	]));
+	const colBtns = [
+		wb.btn({ text: tr('OK'), cls: 'def accent', click: () => run(true) }),
+		wb.btn({ text: tr('Cancel'), click: () => host.close() }),
+		wb.btn({ text: tr('Apply'), click: () => run(false) })
+	];
+
+	if (hasReset)
+		colBtns.push(E('div', { 'class': 'hl' }), wb.btn({ text: tr('Reset'), click: () => $('.cbi-button-reset', getCurBar())?.click() }));
+
+	col = E('div', { 'class': 'wbl-act-col', 'data-sig': sig }, colBtns);
+	client.appendChild(col);
+}
+
+/* Reset | Save | Save & Apply -> Cancel | Apply | OK */
+function actions(bar) {
+	/* keep native Lua CBI <form name="cbi"> submit/reset buttons intact */
+	if (!eligibleActionBar(bar))
+		return;
+
+	const apply = $('.cbi-button-apply', bar) || $('.cbi-button-save', bar);
+
+	if (!apply || $(':scope > .wb-acts', bar))
+		return;
+
+	bar.querySelectorAll('.cbi-button-apply, .cbi-button-save, .cbi-button-reset').forEach((b) => b.classList.add('wb-src'));
+
+	const cancelBtn = wb.btn({ text: tr('Cancel'), cls: 'w64', click: () => host.close() });
+	const applyBtn = wb.btn({ text: tr('Apply'), cls: 'w64', click: () => triggerApply(apply, false) });
+	const okBtn = wb.btn({ text: tr('OK'), cls: 'w64', click: () => triggerApply(apply, true) });
+
+	bar.appendChild(E('span', { 'class': 'wb-acts' }, [ cancelBtn, applyBtn, okBtn ]));
+	actBars.push({ bar, applyBtn, okBtn });
+	syncDirty();
 }
 
 const visible = (n) => {
@@ -933,7 +1119,7 @@ function quiet() {
 		wb.tip(t, () => [ E('b', {}, [ flat(t) + ':' ]), text ]);
 	});
 
-	$$('.modal .button-row > button, .modal .button-row > .btn').forEach((b) => {
+	$$('.modal .button-row > button, .modal .button-row > .btn, .modal .right > button, .modal .right > .btn').forEach((b) => {
 		const m = { [_('Dismiss')]: 'Cancel', [_('Save')]: 'OK' }[flat(b)];
 
 		if (m && document.body.classList.contains('wb-obj'))
@@ -967,7 +1153,12 @@ function quiet() {
 		host.help(texts);
 	}
 
-	inRoot('.cbi-page-actions').forEach(actions);
+	if (wb.legacy)
+		syncLegacyPageActions();
+	else
+		inRoot('.cbi-page-actions').forEach(actions);
+
+	syncDirty();
 }
 
 /* ------------------------------------------------------------ page analysis */
@@ -1106,7 +1297,12 @@ function scan() {
 	settled = setTimeout(ready, 90);
 }
 
-const queue = () => { scanTimer = scanTimer || requestAnimationFrame(scan); };
+const queue = () => {
+	if (!booted)
+		return;
+
+	scanTimer = scanTimer || requestAnimationFrame(scan);
+};
 
 /* report the natural size once the view has rendered */
 function ready() {
@@ -1130,6 +1326,7 @@ function ready() {
 	readySent = true;
 
 	const f = wb.settings.uiSize / 12, fill = $('.wbt.luci.fill', r);
+	const splitW = $('#wb-client.wbl-cbi-split') ? 86 : 0;
 	const imp = [];
 	let w = 620 * f, h;
 
@@ -1149,7 +1346,7 @@ function ready() {
 		h = main.scrollHeight;
 	}
 
-	host.ready({ w, h });
+	host.ready({ w: w + splitW, h });
 }
 
 new MutationObserver((list) => {
@@ -1176,17 +1373,35 @@ document.addEventListener('focusin', (ev) => {
 }, true);
 
 const markChanged = (ev) => {
-	const v = ev.target.closest?.('.cbi-value'), sb = ev.target.closest?.('.cbi-dropdown');
+	const t = ev.target;
+
+	if (!t || !t.closest || t.closest('.wbt'))
+		return;
+
+	const v = t.closest('.cbi-value'), sb = t.closest('.cbi-dropdown');
 
 	/* closing a list without picking something else is not a change */
 	if (sb && ev.type == 'cbi-dropdown-change' && values.get(sb) === dropValue(sb))
 		return;
 
-	if (v && !ev.target.closest('.wbt')) {
+	if (v) {
 		v.classList.add('wb-changed');
 
-		if (!ev.target.closest('.modal'))
+		if (!t.closest('.modal'))
 			dirty = true;
+
+		syncDirty();
+	}
+	else if (sb || t.matches?.('input, textarea, select') || t.closest('.cbi-dynlist')) {
+		if (!t.closest('.modal') && rootEl()?.contains(t)) {
+			(sb || t).classList.add('wb-changed');
+			dirty = true;
+		}
+		else if (t.closest('.modal')) {
+			(sb || t).classList.add('wb-changed');
+		}
+
+		syncDirty();
 	}
 };
 
@@ -1194,11 +1409,12 @@ document.addEventListener('input', markChanged, true);
 document.addEventListener('change', markChanged, true);
 document.addEventListener('cbi-dropdown-change', markChanged, true);
 document.addEventListener('cbi-dynlist-change', markChanged, true);
-document.addEventListener('uci-loaded', () => { dirty = false; });
-document.addEventListener('submit', () => { dirty = false; }, true);
-document.addEventListener('reset', () => { dirty = false; $$('.wb-changed').forEach((n) => n.classList.remove('wb-changed')); }, true);
+document.addEventListener('uci-loaded', () => { dirty = false; syncDirty(); });
+document.addEventListener('uci-applied', () => { dirty = false; syncDirty(); });
+document.addEventListener('submit', () => { dirty = false; syncDirty(); }, true);
+document.addEventListener('reset', () => { dirty = false; $$('.wb-changed').forEach((n) => n.classList.remove('wb-changed')); syncDirty(); }, true);
 
-window.WB.isDirty = () => dirty && !!$('.wb-changed');
+window.WB.isDirty = isFormDirty;
 
 document.addEventListener('pointerdown', (ev) => {
 	host.raise();
@@ -1253,7 +1469,7 @@ document.addEventListener('keydown', (ev) => {
 		ev.preventDefault();
 		ev.target.blur();
 
-		return $('.modal .button-row > .important, .modal .button-row > .cbi-button-positive')?.click();
+		return $('.modal .button-row > .important, .modal .button-row > .cbi-button-positive, .modal .right > .important, .modal .right > .cbi-button-positive')?.click();
 	}
 
 	if (host.key(ev))
@@ -1263,7 +1479,13 @@ document.addEventListener('keydown', (ev) => {
 document.addEventListener('keyup', (ev) => host.keyup?.(ev));
 
 return baseclass.extend({
-	__init__() {
+	async __init__() {
+		if (wb.legacy) {
+			injectLegacySplitCss();
+			await L.require('winbox.icons_legacy').catch(() => {});
+		}
+
+		booted = true;
 		syncTheme();
 		window.WB.setClient(host.client());
 		wb.watch(() => { syncTheme(); syncPasswords(); });
@@ -1274,6 +1496,6 @@ return baseclass.extend({
 		queue();
 
 		/* fallback for slow or unusual server-rendered pages */
-		setTimeout(() => { if (!readySent && !$('#view > .spinning')) { readySent = true; host.ready({ w: 620 * wb.settings.uiSize / 12, h: $('#maincontent')?.scrollHeight || 400 }); } }, 1500);
+		setTimeout(() => { if (!readySent && !$('#view > .spinning')) { readySent = true; host.ready({ w: 620 * wb.settings.uiSize / 12 + ($('#wb-client.wbl-cbi-split') ? 86 : 0), h: $('#maincontent')?.scrollHeight || 400 }); } }, 1500);
 	}
 });

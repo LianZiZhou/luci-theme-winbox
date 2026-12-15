@@ -74,6 +74,64 @@ function check(f, v, all) {
 
 const ibtn = (icon, title, click, cls) => wb.btn({ icon, title: tr(title), cls: 'flat edge ' + (cls || ''), click });
 
+function makeNegBtn(initOn, onToggle) {
+	if (wb.legacy) {
+		const b = E('button', {
+			'type': 'button',
+			'class': 'wbneg wbl-not' + (initOn ? ' on' : ''),
+			'title': tr('Not'),
+			'aria-pressed': String(!!initOn),
+			'tabindex': -1,
+			'click': onToggle
+		}, [ wb.icon(initOn ? 'noton' : 'not', 's12') ]);
+
+		b.setNeg = (on) => {
+			b.classList.toggle('on', !!on);
+			b.setAttribute('aria-pressed', String(!!on));
+			b.replaceChildren(wb.icon(on ? 'noton' : 'not', 's12'));
+		};
+
+		return b;
+	}
+
+	const b = E('button', {
+		'type': 'button',
+		'class': 'wbneg' + (initOn ? ' on' : ''),
+		'aria-pressed': String(!!initOn),
+		'tabindex': -1,
+		'click': onToggle
+	}, [ wb.icon('excl') ]);
+
+	wb.tip(b, tr('Invert Match') + ' (!)');
+	b.setNeg = (on) => {
+		b.classList.toggle('on', !!on);
+		b.setAttribute('aria-pressed', String(!!on));
+	};
+
+	return b;
+}
+
+function flatFields(tabs) {
+	const out = [];
+	const walk = (list) => {
+		(list || []).forEach((f) => {
+			if (!f)
+				return;
+
+			if (f.type == 'group')
+				walk(f.fields);
+			else if (f.type == 'columns')
+				(f.cols || [ f.left, f.right ]).forEach(walk);
+			else
+				out.push(f);
+		});
+	};
+
+	(tabs || []).forEach((t) => t && walk(t.fields));
+
+	return out;
+}
+
 /* single control: { el, get, set, focus, error(on), ro(on), syncSecret?(hide) } */
 function control(f, onchange, form) {
 	const items = () => {
@@ -83,9 +141,47 @@ function control(f, onchange, form) {
 	};
 
 	if (f.type == 'combo') {
-		const c = wb.combo({ items: items(), value: '', editable: f.custom, placeholder: f.placeholder, onchange: (v) => onchange(v), reload: () => items() });
+		let negated = false, negBtn = null;
+		const rawCombo = () => {
+			const v = c.value ?? '';
 
-		return { el: c, get: () => c.value ?? '', set: (v) => { c.setItems(items(), v ?? ''); }, focus: () => c.input.focus(), error: (on) => c.classList.toggle('err', on), ro: (on) => c.classList.toggle('ro', on) };
+			if (!f.negate || v === '')
+				return v;
+
+			return (negated ? '!' : '') + String(v).replace(/^\s*!\s*/, '');
+		};
+		const c = wb.combo({ items: items(), value: '', editable: f.custom, placeholder: f.placeholder, onchange: () => onchange(rawCombo()), reload: () => items() });
+		let el = c;
+
+		if (f.negate) {
+			negBtn = makeNegBtn(false, () => {
+				negated = !negated;
+				negBtn.setNeg(negated);
+				if ((c.value ?? '') !== '')
+					onchange(rawCombo());
+				c.input.focus();
+			});
+			el = E('div', { 'class': 'wbpost', 'style': 'gap:' + (wb.legacy ? '2px' : '4px') }, [ negBtn, c ]);
+		}
+
+		return {
+			el,
+			get: rawCombo,
+			set: (v) => {
+				let s = v ?? '';
+
+				if (f.negate) {
+					negated = /^\s*!/.test(String(s));
+					negBtn?.setNeg(negated);
+					s = String(s).replace(/^\s*!\s*/, '');
+				}
+
+				c.setItems(items(), s);
+			},
+			focus: () => c.input.focus(),
+			error: (on) => c.classList.toggle('err', on),
+			ro: (on) => { c.classList.toggle('ro', on); if (negBtn) negBtn.disabled = on; }
+		};
 	}
 
 	if (f.type == 'area') {
@@ -113,10 +209,7 @@ function control(f, onchange, form) {
 
 	const setNeg = (on) => {
 		negated = !!on;
-		if (negBtn) {
-			negBtn.classList.toggle('on', negated);
-			negBtn.setAttribute('aria-pressed', negated);
-		}
+		negBtn?.setNeg(negated);
 	};
 
 	i.addEventListener('input', () => {
@@ -130,39 +223,20 @@ function control(f, onchange, form) {
 	/* tabbing into a field selects its content */
 	i.addEventListener('focus', () => { if (!i.matches(':active')) i.select(); });
 
-	let eyeBtn = null;
-
-	const updateEye = () => {
-		if (!isSecret || !eyeBtn)
-			return;
-
-		i.type = revealed ? 'text' : 'password';
-		eyeBtn.querySelector('.ic').replaceWith(wb.icon(revealed ? 'eyeoff' : 'eye', 's12'));
-		eyeBtn.setAttribute('aria-label', tr(revealed ? 'Hide password' : 'Show password'));
-	};
-
-	if (isSecret) {
-		eyeBtn = ibtn(revealed ? 'eyeoff' : 'eye', 'Show password', () => { revealed = !revealed; updateEye(); });
-		eyeBtn.tabIndex = -1;
-	}
-
 	if (f.negate) {
-		negBtn = E('button', { 'type': 'button', 'class': 'wbneg', 'aria-pressed': 'false', 'click': () => { setNeg(!negated); if (i.value.trim()) onchange(rawVal()); i.focus(); } }, [ wb.icon('excl') ]);
-		negBtn.tabIndex = -1;
-		wb.tip(negBtn, tr('Invert Match') + ' (!)');
+		negBtn = makeNegBtn(false, () => { setNeg(!negated); if (i.value.trim()) onchange(rawVal()); i.focus(); });
 	}
 
 	let el = i;
 
-	if (f.post || f.gen || isSecret || f.negate) {
+	if (f.post || f.gen || f.negate) {
 		const parts = [];
 
 		if (negBtn) parts.push(negBtn);
 		parts.push(i);
 		if (f.post) parts.push(E('span', {}, [ f.post ]));
-		if (eyeBtn) parts.push(eyeBtn);
 		if (f.gen) parts.push(ibtn('reload', 'Generate', async (ev) => { const b = ev.currentTarget; b.disabled = true; try { i.value = await f.gen(form); onchange(rawVal()); } finally { b.disabled = false; } }));
-		el = E('div', { 'class': 'wbpost', 'style': negBtn ? 'gap:4px' : null }, parts);
+		el = E('div', { 'class': 'wbpost', 'style': negBtn ? 'gap:' + (wb.legacy ? '2px' : '4px') : null }, parts);
 	}
 
 	const ctrl = {
@@ -184,7 +258,7 @@ function control(f, onchange, form) {
 		focus: () => { i.focus(); i.select(); },
 		error: (on) => i.classList.toggle('err', on),
 		ro: (on) => { i.readOnly = on; if (negBtn) negBtn.disabled = on; },
-		syncSecret: isSecret ? (hide) => { revealed = !hide; updateEye(); } : null
+		syncSecret: isSecret ? (hide) => { revealed = !hide; i.type = revealed ? 'text' : 'password'; } : null
 	};
 
 	if (isSecret)
@@ -196,19 +270,37 @@ function control(f, onchange, form) {
 /* -------------------------------------------------------------------- graph */
 
 const COLORS = [ 'var(--cyan)', 'var(--green)', 'var(--orange)', 'var(--error)' ];
+const LEGACY_COLORS = [ '#0000FF', '#FF0000', '#008000', '#C06000' ];
 const NS = 'http://www.w3.org/2000/svg';
 const S = (n, a, c) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); (c || []).forEach((x) => e.appendChild(x)); return e; };
 
-/* WGraph: newest sample at the right, 2 px per point, five grid lines, interactive legend below */
+/* WGraph: WinBox 4 polyline + fixed top-centered gtip, or WinBox 3.43 2D 15px grid + crisp 1px vertical bars */
 function graph(f) {
-	const area = E('div', { 'class': 'ga' }), ys = E('div', { 'class': 'gy' }), lg = E('div', { 'class': 'gl' });
-	const el = E('div', { 'class': 'wbgraph' }, [ E('div', { 'class': 'gm' }, [ area, ys ]), lg ]);
-	const line = E('i', { 'class': 'gx', 'hidden': true });
+	const pal = wb.legacy ? LEGACY_COLORS : COLORS;
+	const area = E('div', {
+		'class': 'ga' + (wb.legacy ? ' wbl-ga' : ''),
+		'style': wb.legacy ? 'background:#FFFFFF;border:1px solid;border-color:#696969 #FFFFFF #FFFFFF #696969' : null
+	});
+	const ys = E('div', { 'class': 'gy' }), lg = E('div', { 'class': 'gl' });
+	const el = E('div', { 'class': 'wbgraph' + (wb.legacy ? ' legacy' : '') }, [ E('div', { 'class': 'gm' }, [ area, ys ]), lg ]);
+	const line = E('i', { 'class': 'gx', 'hidden': true, 'style': wb.legacy ? 'background:#808080' : null });
+	const gtip = E('div', {
+		'class': 'gtip' + (wb.legacy ? ' wbl-gtip' : ''),
+		'hidden': true,
+		'style': wb.legacy
+			? 'position:absolute;top:4px;z-index:3;pointer-events:none;white-space:nowrap;background:#DCDCDC;color:#000000;border:1px solid #808080;padding:2px 5px;font-size:11px;line-height:14px'
+			: 'position:absolute;top:2px;z-index:3;pointer-events:none;white-space:nowrap;background:var(--pop);color:var(--label);border:1px solid var(--popborder,var(--border));border-radius:var(--rad);padding:2px 6px;font-size:calc(var(--fs) - 1px);line-height:calc(var(--lh) - 1px)'
+	});
 	const hidden = f.series.map(() => false);
 	const legend = f.series.map((s, i) => {
 		const v = E('b', {}, [ ' ' ]);
+		const swatch = E('i', {
+			'style': wb.legacy
+				? 'width:14px;height:13px;border:1px solid #000000;border-radius:0;margin-top:1px;flex:none;background:' + pal[i % pal.length]
+				: 'background:' + pal[i % pal.length]
+		});
 		const item = E('div', { 'click': () => { hidden[i] = !hidden[i]; item.classList.toggle('off', hidden[i]); draw(); } }, [
-			E('i', { 'style': 'background:' + COLORS[i % COLORS.length] }),
+			swatch,
 			E('span', {}, [ v, E('small', {}, [ tr(s.name) ]) ])
 		]);
 
@@ -216,7 +308,9 @@ function graph(f) {
 
 		return v;
 	});
-	let rows = [], frozen = false;
+	let rows = [], frozen = false, tick = 0, lastRef = null;
+
+	const stride = () => wb.legacy ? Math.max(2, f.series.length * 2) : 2;
 
 	const draw = () => {
 		const w = area.clientWidth, h = area.clientHeight;
@@ -225,22 +319,66 @@ function graph(f) {
 			return;
 
 		const activeSeries = f.series.map((s, k) => ({ s, k })).filter(({ k }) => !hidden[k]);
-		const n = Math.ceil(w / 2) + 1, view = rows.slice(-n), off = w - (view.length - 1) * 2;
+		const st = stride();
+		const n = Math.ceil(w / st) + 1, view = rows.slice(-n);
 		const top = Math.max(f.min || 1, ...view.map((r) => Math.max(0, ...activeSeries.map(({ s }) => r[s.i] || 0))));
 		const mag = Math.pow(10, Math.floor(Math.log10(top))), max = [ 1, 2, 2.5, 5, 10 ].map((k) => k * mag).find((k) => k >= top) || top;
-		const svg = S('svg', { width: w, height: h });
+		const svg = S('svg', wb.legacy ? { width: w, height: h, 'shape-rendering': 'crispEdges' } : { width: w, height: h });
 
-		for (let i = 0; i <= 5; i++)
-			svg.appendChild(S('path', { d: 'M0 %dH%d'.format(Math.min(h - 1, Math.round(h * i / 5)), w), 'class': 'gg', 'transform': 'translate(0 .5)' }));
+		if (wb.legacy) {
+			let gridD = '';
+			const xOff = (tick * st) % 15;
 
-		f.series.forEach((s, k) => {
-			if (!hidden[k] && view.length > 1)
-				svg.appendChild(S('path', { 'class': 'gs', 'style': 'stroke:' + COLORS[k % COLORS.length], d: view.map((r, i) => (i ? 'L' : 'M') + (off + i * 2) + ' ' + (h - 1.5 - (h - 3) * (r[s.i] || 0) / max).toFixed(1)).join('') }));
+			for (let y = h - 15; y > 0; y -= 15)
+				gridD += 'M0 %dH%d'.format(y, w);
 
-			legend[k].textContent = view.length ? f.fmt(view[view.length - 1][s.i] || 0) : '';
-		});
+			for (let x = w - 1 - xOff; x >= 0; x -= 15)
+				gridD += 'M%d 0V%d'.format(x, h);
 
-		area.replaceChildren(svg, line);
+			if (gridD)
+				svg.appendChild(S('path', { d: gridD, stroke: '#D4D4D4', 'stroke-width': 1, fill: 'none', transform: 'translate(.5 .5)' }));
+
+			f.series.forEach((s, k) => {
+				if (!hidden[k] && view.length) {
+					let d = '';
+
+					for (let ago = 0; ago < view.length; ago++) {
+						const r = view[view.length - 1 - ago];
+						const val = r[s.i] || 0;
+						const bx = w - 1 - ago * st - k * 2;
+
+						if (bx < 0)
+							break;
+
+						if (val > 0) {
+							const bh = Math.max(1, Math.round((h - 2) * val / max));
+
+							d += 'M%d %dV%d'.format(bx, h, Math.max(0, h - bh));
+						}
+					}
+
+					if (d)
+						svg.appendChild(S('path', { d, stroke: pal[k % pal.length], 'stroke-width': 1, fill: 'none', transform: 'translate(.5 0)' }));
+				}
+
+				legend[k].textContent = view.length ? f.fmt(view[view.length - 1][s.i] || 0) : '';
+			});
+		}
+		else {
+			const off = w - (view.length - 1) * 2;
+
+			for (let i = 0; i <= 5; i++)
+				svg.appendChild(S('path', { d: 'M0 %dH%d'.format(Math.min(h - 1, Math.round(h * i / 5)), w), 'class': 'gg', 'transform': 'translate(0 .5)' }));
+
+			f.series.forEach((s, k) => {
+				if (!hidden[k] && view.length > 1)
+					svg.appendChild(S('path', { 'class': 'gs', 'style': 'stroke:' + pal[k % pal.length], d: view.map((r, i) => (i ? 'L' : 'M') + (off + i * 2) + ' ' + (h - 1.5 - (h - 3) * (r[s.i] || 0) / max).toFixed(1)).join('') }));
+
+				legend[k].textContent = view.length ? f.fmt(view[view.length - 1][s.i] || 0) : '';
+			});
+		}
+
+		area.replaceChildren(svg, line, gtip);
 		ys.replaceChildren(...[ 5, 4, 3, 2, 1, 0 ].map((i) => E('span', {}, [ f.fmt(max * i / 5) ])));
 	};
 
@@ -249,17 +387,39 @@ function graph(f) {
 	area.addEventListener('pointerdown', () => { frozen = true; });
 	window.addEventListener('pointerup', onUp);
 	area.addEventListener('pointermove', (ev) => {
-		const b = area.getBoundingClientRect(), ago = Math.round((b.right - ev.clientX) / 2), r = rows[rows.length - 1 - ago];
+		const b = area.getBoundingClientRect(), w = area.clientWidth, cx = wb.clamp(Math.round(ev.clientX - b.left), 0, w);
+		const st = stride(), ago = Math.max(0, Math.round((w - cx) / st)), r = rows[rows.length - 1 - ago];
 
 		line.hidden = !r;
-		line.style.left = (ev.clientX - b.left) + 'px';
+		line.style.left = cx + 'px';
 
-		if (r)
-			wb.showTip([ E('b', {}, [ '-' + ago * (f.step || 1) + ' s' ]), f.series.map((s) => f.fmt(r[s.i] || 0) + ' (' + tr(s.name) + ')').join('\n') ], true, [ ev.clientX, ev.clientY ]);
-		else
-			wb.hideTip();
+		if (r) {
+			if (wb.legacy) {
+				gtip.replaceChildren(
+					E('div', { 'style': 'font-weight:700' }, [ '-' + ago * (f.step || 1) + ' s' ]),
+					...f.series.filter((_, k) => !hidden[k]).map((s) => E('div', {}, [ f.fmt(r[s.i] || 0) + ' (' + tr(s.name) + ')' ]))
+				);
+			}
+			else {
+				gtip.replaceChildren(
+					E('div', { 'class': 'gt-ts', 'style': 'opacity:.5;text-align:center' }, [ '-' + ago * (f.step || 1) + ' s' ]),
+					...f.series.map((s, k) => hidden[k] ? null : E('div', { 'class': 'gt-row', 'style': 'display:flex;align-items:center;gap:4px' }, [
+						E('i', { 'class': 'dot', 'style': 'display:inline-block;width:6px;height:6px;border-radius:50%;flex:none;background:' + pal[k % pal.length] }),
+						E('span', {}, [ f.fmt(r[s.i] || 0) + ' (' + tr(s.name) + ')' ])
+					])).filter(Boolean)
+				);
+			}
+
+			gtip.hidden = false;
+			const tw = gtip.offsetWidth;
+
+			gtip.style.left = wb.clamp(Math.round(cx - tw / 2), 2, Math.max(2, w - tw - 2)) + 'px';
+		}
+		else {
+			gtip.hidden = true;
+		}
 	});
-	area.addEventListener('pointerleave', () => { line.hidden = true; wb.hideTip(); });
+	area.addEventListener('pointerleave', () => { line.hidden = true; gtip.hidden = true; });
 
 	const ro = new ResizeObserver(draw);
 
@@ -267,12 +427,67 @@ function graph(f) {
 
 	return {
 		el,
-		update() { if (!frozen) { rows = f.live() || []; draw(); } },
+		update() {
+			if (!frozen) {
+				rows = f.live() || [];
+				const newest = rows[rows.length - 1];
+
+				if (newest && newest !== lastRef) {
+					lastRef = newest;
+					tick++;
+				}
+
+				draw();
+			}
+		},
 		destroy() { window.removeEventListener('pointerup', onUp); ro.disconnect(); }
 	};
 }
 
 /* -------------------------------------------------------------------- field */
+
+function bindLabelTip(lb, f) {
+	const unit = f.unit || f.hintType || (typeof(f.valid) == 'string' && VALID[f.valid] ? tr(VALID[f.valid][1]) : Array.isArray(f.valid) ? f.valid[0] + '..' + f.valid[1] : f.post || '');
+	const help = f.help ? tr(f.help) : '';
+
+	if (!f.help && !f.unit && !f.hintType)
+		return;
+
+	lb.classList.add('h');
+
+	if (wb.legacy) {
+		wb.tip(lb, () => [ E('b', {}, [ tr(f.label || '') + (unit ? ' (' + unit + ')' : '') + (help ? ':' : '') ]), help ].filter(Boolean));
+
+		return;
+	}
+
+	if (typeof(wb.showRichTip) == 'function') {
+		if (/addEventListener|\btip\s*\(/.test(wb.showRichTip.toString())) {
+			wb.showRichTip(lb, tr(f.label || ''), unit, help);
+		}
+		else {
+			let tmr = null;
+
+			lb.addEventListener('pointerenter', (ev) => {
+				if (ev.pointerType == 'touch') return;
+				clearTimeout(tmr);
+				tmr = setTimeout(() => lb.isConnected && wb.showRichTip(lb, tr(f.label || ''), unit, help), 500);
+			});
+			lb.addEventListener('pointerleave', () => { clearTimeout(tmr); wb.hideTip(); });
+		}
+
+		return;
+	}
+
+	wb.tip(lb, () => {
+		const top = E('div', {}, [
+			E('span', { 'style': 'color:var(--ttmain,inherit);font-weight:var(--w7,600)' }, [ tr(f.label || '') ]),
+			unit ? E('span', { 'style': 'color:var(--ttaccent,var(--cyan));margin-left:6px' }, [ unit ]) : ''
+		]);
+
+		return help ? [ top, E('div', { 'style': 'color:var(--ttsmall,var(--poplight));margin-top:2px' }, [ help ]) ] : [ top ];
+	});
+}
 
 class Field {
 	constructor(f, form) {
@@ -284,11 +499,7 @@ class Field {
 		this.ct = E('div', { 'class': 'fv' + (this.wide ? ' w' : '') + (f.type == 'combo' || f.multi ? ' c' : f.type == 'area' ? ' a' : '') });
 		this.er = E('div', { 'class': 'fe', 'hidden': true });
 
-		if (f.help) {
-			this.lb.classList.add('h');
-			wb.tip(this.lb, () => [ E('b', {}, [ tr(f.label) + ':' ]), tr(f.help) ]);
-		}
-
+		bindLabelTip(this.lb, f);
 		this.lb.addEventListener('click', () => this.focus());
 		this.build();
 	}
@@ -318,11 +529,16 @@ class Field {
 			return this.ct.append(wb.btn({ text: tr(f.text), click: () => f.click(this.form.values, this.form) }));
 
 		if (f.live) {
-			this.out = E('input', { 'type': 'text', 'class': 'wbf', 'readonly': true, 'tabindex': -1 });
+			this.out = E('input', { 'type': 'text', 'class': 'wbf' + (wb.legacy ? ' wbl-static' : ''), 'readonly': true, 'tabindex': -1 });
 
-			if (f.type == 'bar') {
-				this.bar = E('i');
-				this.ct.append(E('div', { 'class': 'wbbar' }, [ this.out, E('span', {}, [ this.bar ]) ]));
+			if (f.type == 'bar' && !wb.legacy) {
+				this.sparkHist = [];
+				this.out.style.paddingRight = 'calc(98 * var(--f))';
+				this.spark = E('div', {
+					'class': 'wb-spark',
+					'style': 'position:absolute;right:calc(6 * var(--f));top:3px;bottom:3px;width:calc(90 * var(--f));display:flex;align-items:flex-end;justify-content:flex-end;gap:1px;overflow:hidden;pointer-events:auto'
+				});
+				this.ct.append(E('div', { 'class': 'wbbar' }, [ this.out, this.spark ]));
 			}
 			else {
 				this.ct.append(this.out);
@@ -332,8 +548,30 @@ class Field {
 		}
 
 		if (f.type == 'check') {
-			this.box = E('input', { 'type': 'checkbox', 'change': () => this.form.change(this, this.box.checked) });
-			this.ct.append(E('div', { 'class': 'ck' }, [ this.box, f.text ? E('span', { 'click': () => this.box.click() }, [ tr(f.text) ]) : '' ]));
+			this.checkNeg = false;
+			const emitCheck = () => {
+				if (f.negate) {
+					if (f.negateId)
+						this.form.values[f.negateId] = this.checkNeg;
+
+					this.form.change(this, f.negateId ? this.box.checked : (this.checkNeg ? '!' + (this.box.checked ? '1' : '0') : this.box.checked));
+				}
+				else {
+					this.form.change(this, this.box.checked);
+				}
+			};
+
+			this.box = E('input', { 'type': 'checkbox', 'change': emitCheck });
+
+			if (f.negate) {
+				this.negBtn = makeNegBtn(false, () => {
+					this.checkNeg = !this.checkNeg;
+					this.negBtn.setNeg(this.checkNeg);
+					emitCheck();
+				});
+			}
+
+			this.ct.append(E('div', { 'class': 'ck' }, [ this.negBtn || '', this.box, f.text ? E('span', { 'click': () => this.box.click() }, [ tr(f.text) ]) : '' ]));
 
 			return;
 		}
@@ -351,7 +589,28 @@ class Field {
 			return;
 
 		if (this.box) {
-			this.box.checked = !!v;
+			if (f.negate) {
+				if (f.negateId) {
+					this.checkNeg = !!this.form.values[f.negateId];
+					this.box.checked = !!v;
+				}
+				else if (typeof(v) == 'string' && v.startsWith('!')) {
+					this.checkNeg = true;
+					this.box.checked = /^(1|true|on|yes)$/i.test(v.slice(1));
+				}
+				else {
+					this.checkNeg = false;
+					this.box.checked = !!v;
+				}
+
+				this.negBtn?.setNeg(this.checkNeg);
+				if (this.negBtn)
+					this.negBtn.disabled = ro;
+			}
+			else {
+				this.box.checked = !!v;
+			}
+
 			this.box.disabled = ro;
 
 			return;
@@ -360,22 +619,67 @@ class Field {
 		if (f.multi)
 			return this.drawMulti(v || [], ro);
 
-		if (f.opt && data.empty(v) && !this.open) {
-			const b = ibtn('plus', 'Set', () => { this.open = true; this.draw(v); this.c?.focus(); });
-
-			b.disabled = ro;
+		const unfold = () => { this.open = true; this.draw(v); this.c?.focus(); };
+		const fold = () => {
+			this.open = false;
 			if (this.c) this.form.secrets.delete(this.c);
 			this.c = null;
-			this.area.className = 'fa no';
-			this.area.replaceChildren(b, E('span', { 'class': 'fx', 'click': () => ro || b.click() }, [ f.placeholder ? tr(f.placeholder) : '' ]));
+			this.form.change(this, '');
+			this.draw('');
+			this.area.querySelector('button')?.focus();
+		};
+
+		if (f.opt && data.empty(v) && !this.open) {
+			if (this.c) this.form.secrets.delete(this.c);
+			this.c = null;
+
+			const ph = f.placeholder ? tr(f.placeholder) : (f.def != null && f.def !== '' ? String(f.def) : '');
+
+			if (wb.legacy) {
+				const st = E('span', { 'class': 'wbf wbl-static', 'click': () => ro || unfold() }, [ ph ]);
+				const b = E('button', { 'type': 'button', 'class': 'wbl-cbtn', 'title': tr('Provide new value'), 'click': unfold }, [ wb.icon('tridn', 's12') ]);
+
+				b.disabled = ro;
+				this.area.className = 'fa op no';
+				this.area.replaceChildren(st, b);
+
+				return;
+			}
+
+			const b = ibtn('plus', 'Set', unfold);
+
+			b.disabled = ro;
+
+			if (ph !== '') {
+				const di = E('input', { 'type': 'text', 'class': 'wbf', 'disabled': true, 'value': ph });
+
+				di.value = ph;
+				this.area.className = 'fa op no';
+				this.area.onclick = (ev) => { if (!ro && (ev.target === this.area || ev.target === di)) unfold(); };
+				this.area.replaceChildren(di, b);
+			}
+			else {
+				this.area.className = 'fa no';
+				this.area.onclick = null;
+				this.area.replaceChildren(b, E('span', { 'class': 'fx', 'click': () => ro || b.click() }));
+			}
 
 			return;
 		}
 
+		this.area.onclick = null;
+
 		if (!this.c) {
 			this.c = control(f, (x) => this.form.change(this, x), this.form);
 			this.area.className = 'fa' + (f.opt ? ' op' : '');
-			this.area.replaceChildren(this.c.el, f.opt ? ibtn('minus', 'Unset', () => { this.open = false; if (this.c) this.form.secrets.delete(this.c); this.c = null; this.form.change(this, ''); this.draw(''); this.area.querySelector('button')?.focus(); }) : '');
+
+			const foldBtn = f.opt
+				? (wb.legacy
+					? E('button', { 'type': 'button', 'class': 'wbl-cbtn', 'title': tr('Set to default'), 'click': fold }, [ wb.icon('triup', 's12') ])
+					: ibtn('minus', 'Unset', fold))
+				: '';
+
+			this.area.replaceChildren(this.c.el, foldBtn);
 
 			if (f.opt)
 				this.c.el.addEventListener('keydown', (ev) => { if (ev.key == 'Backspace' && data.empty(this.c.get()) && ev.target.selectionStart === 0) { ev.preventDefault(); this.area.lastChild.click(); } });
@@ -405,11 +709,31 @@ class Field {
 		this.area.className = 'fa mu' + (v.length ? '' : ' no');
 
 		if (!v.length) {
+			if (wb.legacy) {
+				const upBtn = E('button', { 'type': 'button', 'class': 'wbl-cbtn half', 'disabled': true }, [ wb.icon('dblup', 's12') ]);
+				const dnBtn = E('button', { 'type': 'button', 'class': 'wbl-cbtn half', 'title': tr('Add new value'), 'click': () => add(0) }, [ wb.icon('dbldn', 's12') ]);
+				const st = E('span', { 'class': 'wbf wbl-static', 'click': () => ro || add(0) }, [ f.placeholder ? tr(f.placeholder) : '' ]);
+
+				dnBtn.disabled = ro;
+
+				return this.area.replaceChildren(st, E('span', { 'class': 'wbl-cstack' }, [ upBtn, dnBtn ]));
+			}
+
 			const b = ibtn('plus', 'Add', () => add(0));
 
 			b.disabled = ro;
 
 			return this.area.replaceChildren(b, E('span', { 'class': 'fx', 'click': () => ro || b.click() }, [ f.placeholder ? tr(f.placeholder) : '' ]));
+		}
+
+		if (wb.legacy) {
+			return this.area.replaceChildren(...this.rows.map((c, i) => E('div', { 'class': 'mr' }, [
+				c.el,
+				ro ? '' : E('span', { 'class': 'wbl-cstack' }, [
+					E('button', { 'type': 'button', 'class': 'wbl-cbtn half', 'title': tr('Remove value'), 'click': () => { const n = this.rows.map((r) => r.get()); n.splice(i, 1); this.rows = null; this.drawMulti(n, false); push(); } }, [ wb.icon('dblboth', 's12') ]),
+					E('button', { 'type': 'button', 'class': 'wbl-cbtn half', 'title': tr('Add new value'), 'click': () => add(i + 1) }, [ wb.icon('dbldis', 's12') ])
+				])
+			])));
 		}
 
 		this.area.replaceChildren(...this.rows.map((c, i) => E('div', { 'class': 'mr' }, [ c.el, ro ? '' : E('span', { 'class': 'pm' }, [
@@ -436,8 +760,22 @@ class Field {
 			if (this.out.value != (t ?? ''))
 				this.out.value = t ?? '';
 
-			if (this.bar)
-				this.bar.style.width = wb.clamp(v[1] || 0, 0, 100) + '%';
+			if (this.spark) {
+				const pct = wb.clamp(+(Array.isArray(v) ? v[1] : 0) || 0, 0, 100);
+
+				this.sparkHist.push({ pct, text: String(t ?? '') });
+				if (this.sparkHist.length > 18)
+					this.sparkHist.shift();
+
+				this.spark.replaceChildren(...this.sparkHist.map((s) => {
+					const bar = E('i', { 'style': 'flex:none;width:4px;height:%s%%;min-height:1px;background:var(--cyan)'.format(s.pct.toFixed(1)) });
+
+					if (s.text)
+						wb.tip(bar, s.text, true, 120);
+
+					return bar;
+				}));
+			}
 		}
 	}
 
@@ -502,11 +840,11 @@ class Form {
 		this.top = E('div', { 'class': 'ftabs' }, [ this.bar ]);
 		this.box = E('div', { 'class': 'wbform' });
 		this.tabs = o.tabs.map((t, i) => {
-			const tab = { def: t, on: i == 0, el: E('div', { 'class': 'fp' }), hd: E('div', { 'class': 'fh' }, [ tr(t.title || '') ]) };
+			const tab = { def: t, on: i == 0, el: E('div', { 'class': 'fp' }), hd: E('div', { 'class': 'fh' }, [ tr(t.title || '') ]), fields: [], groups: [] };
 
-			tab.btn = E('button', { 'type': 'button', 'click': (ev) => this.show(i, ev.shiftKey) }, [ tr(t.title || '') ]);
-			tab.fields = t.fields.filter(Boolean).map((f) => new Field(f, this));
-			tab.el.append(tab.hd, ...[].concat(...tab.fields.map((x) => [ x.lb, x.ct ])));
+			tab.btn = E('button', { 'type': 'button', 'click': (ev) => this.show(i, !wb.legacy && ev.shiftKey) }, [ tr(t.title || '') ]);
+			tab.el.appendChild(tab.hd);
+			this.buildItems(t.fields, tab.el, tab);
 			this.bar.appendChild(tab.btn);
 			this.box.appendChild(tab.el);
 
@@ -525,11 +863,77 @@ class Form {
 		this.sync(true);
 	}
 
+	buildItems(list, host, tab, inCol) {
+		(list || []).filter(Boolean).forEach((def) => {
+			if (def.type == 'group') {
+				const body = E('div', {
+					'class': 'fp wb-grp-body',
+					'style': 'display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:' + (wb.legacy ? '6px' : 'calc(8 * var(--s))') + ';align-content:start;width:100%;min-width:0;min-height:0;box-sizing:border-box'
+				});
+				let collapsed = !!def.collapsed;
+				const leg = def.label ? E('legend', { 'style': def.collapsible ? 'cursor:pointer;user-select:none;display:inline-flex;align-items:center;gap:4px' : null }, [
+					def.collapsible ? wb.icon(wb.legacy ? (collapsed ? 'coldn' : 'colup') : 'chevs', 's12') : '',
+					tr(def.label)
+				]) : '';
+				const fs = E('fieldset', {
+					'class': 'wb-grp' + (collapsed ? ' collapsed' : ''),
+					'style': (inCol ? '' : 'grid-column:1 / -1;') + 'min-width:0;max-width:100%;box-sizing:border-box;' + (wb.legacy ? 'border:1px solid #A0A0A0;box-shadow:inset 1px 1px 0 #FFFFFF,1px 1px 0 #FFFFFF;padding:6px 8px 5px;margin:2px 0 6px' : 'border:1px solid var(--border);border-radius:var(--rad);padding:8px 12px 6px;margin:4px 0 8px')
+				}, [ leg, body ]);
+
+				body.hidden = collapsed;
+
+				if (def.collapsible && leg) {
+					leg.addEventListener('click', () => {
+						collapsed = !collapsed;
+						body.hidden = collapsed;
+						fs.classList.toggle('collapsed', collapsed);
+						const ic = leg.querySelector('.ic');
+						if (ic && wb.legacy)
+							ic.replaceWith(wb.icon(collapsed ? 'coldn' : 'colup', 's12'));
+						this.o.onshow?.();
+					});
+				}
+
+				const grp = { def, el: fs };
+
+				tab.groups.push(grp);
+				this.buildItems(def.fields, body, tab, false);
+				host.appendChild(fs);
+			}
+			else if (def.type == 'columns') {
+				const cols = (def.cols || [ def.left, def.right ]).filter(Boolean);
+				const wrap = E('div', {
+					'class': 'wb-cols',
+					'style': 'grid-column:1 / -1;display:grid;grid-template-columns:repeat(' + cols.length + ',minmax(0,1fr));gap:' + (wb.legacy ? '10px' : '16px') + ';align-items:start;width:100%;min-width:0;box-sizing:border-box'
+				});
+
+				cols.forEach((colDefs) => {
+					const colEl = E('div', { 'class': 'wb-col', 'style': 'display:flex;flex-direction:column;gap:4px;min-width:0' });
+
+					this.buildItems(colDefs, colEl, tab, true);
+					wrap.appendChild(colEl);
+				});
+
+				tab.groups.push({ def, el: wrap });
+				host.appendChild(wrap);
+			}
+			else {
+				const fld = new Field(def, this);
+
+				tab.fields.push(fld);
+				host.append(fld.lb, fld.ct);
+			}
+		});
+	}
+
 	openTabs() { return this.tabs.map((t, i) => t.on ? i : -1).filter((i) => i >= 0); }
 
 	setOpenTabs(list) {
 		if (!Array.isArray(list) || !list.length)
 			return;
+
+		if (wb.legacy)
+			list = [ list[0] ];
 
 		this.tabs.forEach((t, i) => { t.on = list.includes(i); });
 		this.layout();
@@ -555,7 +959,7 @@ class Form {
 	/* height of the visible tabs including the padding */
 	content() {
 		const cs = getComputedStyle(this.box), open = this.tabs.filter((t) => !t.el.hidden);
-		const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+		const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
 
 		if (this.box.classList.contains('multi')) {
 			const cols = Math.min(4, Math.max(1, +(this.box.style.getPropertyValue('--cols') || 1)));
@@ -583,12 +987,12 @@ class Form {
 		const open = this.tabs.filter((t) => !t.el.hidden);
 		const w = this.box.clientWidth || 0;
 		const minCol = 270 * wb.settings.uiSize / 12;
-		const cols = open.length > 1 ? Math.min(4, open.length, Math.max(1, Math.floor((w + 24) / (minCol + 24)))) : 1;
+		const cols = (!wb.legacy && open.length > 1) ? Math.min(4, open.length, Math.max(1, Math.floor((w + 24) / (minCol + 24)))) : 1;
 		const multi = cols > 1;
 
 		this.box.classList.toggle('multi', multi);
 		this.box.style.setProperty('--cols', String(cols));
-		open.forEach((t, i) => { t.hd.hidden = open.length < 2 || (!multi && i == 0); });
+		open.forEach((t, i) => { t.hd.hidden = open.length < 2 || i == 0; });
 	}
 
 	layout() {
@@ -616,10 +1020,14 @@ class Form {
 			const on = !t.def.show || !!t.def.show(v);
 
 			t.btn.hidden = !on;
+			(t.groups || []).forEach((g) => {
+				g.el.hidden = !on || (!!g.def.show && !g.def.show(v));
+			});
 			t.fields.forEach((f) => {
 				const was = f.visible;
+				const grpHidden = f.ct.parentElement?.closest('fieldset.wb-grp, .wb-cols')?.hidden;
 
-				f.visible = on && (!f.f.show || !!f.f.show(v));
+				f.visible = on && !grpHidden && (!f.f.show || !!f.f.show(v));
 				f.lb.hidden = !f.visible || (f.wide && !f.f.label);
 				f.ct.hidden = !f.visible;
 
@@ -755,6 +1163,8 @@ class Form {
 
 			t.el.hidden = false;
 			w = Math.max(w, this.box.offsetWidth);
+			if (t.el.querySelector('.wb-cols'))
+				w = Math.max(w, Math.round((wb.legacy ? 580 : 620) * wb.settings.uiSize / (wb.legacy ? 11 : 12)));
 			h = Math.max(h, this.box.offsetHeight);
 			t.el.hidden = true;
 		});
@@ -772,4 +1182,4 @@ class Form {
 	}
 }
 
-return baseclass.extend({ Form, graph, VALID, check });
+return baseclass.extend({ Form, graph, VALID, check, flatFields });

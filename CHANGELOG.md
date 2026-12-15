@@ -2,6 +2,20 @@
 
 发版时，与 `Makefile` 中 `PKG_VERSION` 对应的一节会成为 Release 说明。
 
+## 2.0.2
+
+WinBox 3.43 Legacy `miw` 引擎逐像素 1:1 复刻与 WinBox 4 QML 全细节深度补齐：
+
+- **WinBox 3.43 Legacy (`luci-theme-winbox-legacy`) 逐像素 1:1 还原**：
+  - **原版 `miw` GDI 窗口与控件度量**：逐像素对齐 5px 双黑边灰框 + 21px 非加粗 `#4D4FCC` 激活标题栏（失焦 `#C0C0C0`）、`miw` 特有的蚀刻凹槽凸起按钮边框、3D `TabbedPane` 包裹页签框、顶栏 `Undo -> Redo | Safe Mode -> Session` 顺序与右侧真实 CPU 负载 3px 分段绿色 LED 指示条（`#316D19` / `#42DF42` / `#315119`）。
+  - **原版无损 RouterOS 16×16 侧边栏与文件图标**：逐像素无损提取全部 22 枚 RouterOS WinBox 3 16×16 像素图标与 `winbox64.exe` 全部 62 张 PE 位图；侧边栏悬停/按下纯 3D 凹凸框（不改底色），首项新增原生 **Quick Set** 双栏配置窗口，窗口高度不足时自动收纳底部溢出项至 `"More"` 级联子菜单。
+  - **1:1 原版 `ConnectWindow` 登录器**：`File / Tools` 双菜单（含 `Advanced Mode`、`Show Credits` 许可证视图）、可编辑历史 `Connect To:` 下拉框、`[Add/Set] | ... [Connect To RoMON] | [Connect]` 底部动作栏、凹陷连接状态条及无复选框 `Managed / Neighbors` 页签。
+  - **1:1 Win32 表格、表单、2D 网格图表与纯画布终端**：移除表格复选框列与杂乱小图标，还原 `N items out of M (K selected)` 凹陷状态栏、`Find` 子串高亮跳转（不隐藏行）、双级排序三角、表头右上角 `Show Columns` 菜单、一体式 `;;; ` 注释行、完整右键菜单（含 `Detail Mode`）；表单密码框移除眼睛按钮，还原 `BMP_0325/0326` 与 `BMP_0444..0449` 可选/多值折叠三角、`ToolWin` 与内嵌 LuCI 右侧竖排动作按钮栏、内嵌 iframe Legacy 图标加载、`#0000FF/#FF0000` 2D 方格竖条流量图，以及无顶栏白底黑字 + `#FF82C6` 粉色块光标 + 原版 16 色 ANSI 终端。
+  - **四大发行版 Addons Win32 控件化**：将 `iStore`、`PonWrt`、`ZWRT`、`LEDE` 在 Legacy 模式下的扁平卡片、圆点胶囊徽章、SaaS 指标块与进度条全部重构为标准 Win32 `<fieldset>` 蚀刻分组框、18px 凹陷 `StaticBox` 状态框与分段式进度条。
+- **WinBox 4 (`luci-theme-winbox`) QML & 矢量全细节对齐**：
+  - **登录页 (`LoginView.qml`) 与重连页 (`ReconnectView.qml`)**：新增原版 `WinboxLogin_Dark.png` / `WinboxLogin_Light.png` 双六边形挂锁插画、右栏 `Saved / Neighbors` 双页签、左栏 `WLineHoriz` 分割线、`100%` 宽 `Workspace` / `Group` 下拉框、`Comment` 输入框与 `open in new` 复选框、顶栏扁平单色品牌标与 `New WinBox` 按钮；修复暗色重连卡片背景色（`#293139`）、保留顶栏并补齐蓝色 `Close` / `Cancel` 按钮。
+  - **MDI 窄窗标签折叠 (`WTabBar.qml`)、内嵌 LuCI 与控件细节**：修复窄窗口下标题栏内联标签自动折叠与 `▾` 菜单 `"Show All"` 标签显隐复选框；彻底修复内嵌 LuCI 信道分析与实时流量 SVG 内联白底黑框及底栏 `Apply / OK` 脏状态蓝色高亮；补齐 `FilledCheck` / `NoTrack` / `Redirect` / `Neighbours` / `VirtualMachine` 等原版 SVG、`System_12x12` `0.94px` 细齿描边、表格标志列小旗表头、锚定式 `Comment` 气泡框、`Files` 顶部 `FolderBreadcrumbBar` 面包屑路径栏、橙色文件夹图标与 `WFileTransfer` 传输进度框、三页签 `AppAboutPopup`、`SettingsPopup` 完整项、双版本 `localStorage` 隔离、无顶栏 `TerminalView` 及 6 国语言 1,193 条完整词条。
+
 ## 2.0.1
 
 全量 1:1 美术还原、双版本（WinBox 4 + WinBox 3.43 Legacy）、全发行版模块化分包与原生插件适配：

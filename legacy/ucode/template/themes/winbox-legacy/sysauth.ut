@@ -7,15 +7,35 @@
 
 {%
 	const boardinfo = ubus.call('system', 'board') ?? {};
+	const sysinfo = ubus.call('system', 'info') ?? {};
+	const netdevs = ubus.call('network.device', 'status') ?? {};
+	const mac = uc(trim(netdevs['br-lan']?.macaddr ?? netdevs['eth0']?.macaddr ?? netdevs['lan1']?.macaddr ?? ''));
 	const cred_err = !!(fuser && !auth_plugin);
 	const status_err = cred_err || !!auth_plugin;
 -%}
 
+<style>
+	#wbl-legacy .wbl-grid .wbf, #wbl-legacy .wbl-grid .wbcombo { height: 18px; line-height: 16px; }
+	#wbl-legacy .wbl-grid .wbcombo > input.wbx { height: 16px; line-height: 16px; }
+	#wbl-legacy .wbl-sess-row { display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; }
+	#wbl-legacy .wbl-sess-row > .wbcombo { flex: 1; min-width: 0; }
+	#wbl-legacy .wbl-sess-row > .wbb { height: 18px; min-height: 18px; padding: 0 8px; flex: none; }
+	#wbl-legacy .wbl-acts { display: flex; align-items: center; gap: 4px; margin-top: 6px; width: 100%; justify-content: flex-start; }
+	#wbl-legacy .wbl-acts > .sp { flex: 1; min-width: 8px; }
+	#wbl-legacy .wbl-acts > .vl { width: 3px; height: 18px; margin: 0 2px; border-left: 1px solid #A0A0A0; border-right: 1px solid #FFFFFF; flex: none; }
+	#wbl-legacy .wbl-status-row { margin-top: 6px; }
+	#wbl-legacy .wbl-status-row > .st { height: 19px; min-height: 19px; line-height: 17px; padding: 0 5px; background: #F0F0F0; border: 1px solid; border-color: #808080 #FFFFFF #FFFFFF #808080; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	#wbl-legacy .wbl-status-row > .st.err { background: #FFFFFF; color: #FF0000; font-weight: 700; }
+	#wbl-legacy .wbl-credits-wrap { margin: 4px 8px 8px; height: 250px; display: flex; }
+	#wbl-legacy .wbl-credits { width: 100%; height: 100%; resize: none; padding: 6px 8px; font: 11px/15px Tahoma, "Microsoft Sans Serif", system-ui, sans-serif !important; background: #FFFFFF !important; color: #000000 !important; border: 1px solid; border-color: #696969 #FFFFFF #FFFFFF #696969; box-shadow: var(--bevel-dn); overflow-y: scroll; white-space: pre-wrap; }
+	#wbl-legacy .wbl-side .wbt .ce > .ic { display: none !important; }
+</style>
+
 <div class="wbl-shell">
-	<div class="wbl-win" id="wbl-legacy" data-hostname="{{ entityencode(boardinfo.hostname ?? '', true) }}" data-board="{{ entityencode(boardinfo.model ?? '', true) }}" data-release="{{ entityencode(boardinfo.release?.description ?? boardinfo.release?.version ?? '', true) }}">
+	<div class="wbl-win" id="wbl-legacy" data-hostname="{{ entityencode(boardinfo.hostname ?? '', true) }}" data-board="{{ entityencode(boardinfo.model ?? '', true) }}" data-release="{{ entityencode(boardinfo.release?.version ?? boardinfo.release?.description ?? '', true) }}" data-mac="{{ entityencode(mac, true) }}" data-uptime="{{ entityencode('' + (sysinfo.uptime ?? ''), true) }}">
 		<div class="wbl-title">
 			<img class="wbl-ico" src="{{ media }}/logo.png" alt="" width="16" height="16">
-			<span class="wbl-title-tx">WinBox (64bit) v3.43 — <span id="wbl-brand"></span></span>
+			<span class="wbl-title-tx">WinBox (64bit) v3.43</span>
 			<span class="wbl-win-btns" aria-hidden="true">
 				<span class="wbl-wb min"></span>
 				<span class="wbl-wb max"></span>
@@ -27,16 +47,17 @@
 				<button type="button" class="wbl-mb" id="wbl-m-file" data-t="File">File</button>
 				<button type="button" class="wbl-mb" id="wbl-m-tools" data-t="Tools">Tools</button>
 			</div>
-			<span id="wbl-set"></span>
 		</div>
 		<div class="wbl">
 			<form class="wbl-form" method="post" action="{{ entityencode(http.getenv('REQUEST_URI') || dispatcher.build_url(), true) }}" id="wbl-form">
-				<div class="wbl-logo" id="wbl-logo"></div>
 				<div class="wbl-pane">
 					<div class="wbl-left">
 						<div class="wbl-grid">
 							<label for="wbl-host" data-t="Connect To">Connect To:</label>
-							<input class="wbf" id="wbl-host" type="text" spellcheck="false" autocomplete="off" />
+							<div class="wbcombo edit hist wbl-host-combo" id="wbl-host-combo">
+								<input class="wbf wbx" id="wbl-host" type="text" spellcheck="false" autocomplete="off" />
+								<span class="ic" id="wbl-host-drop" aria-hidden="true"></span>
+							</div>
 							<label for="luci_username" data-t="Login">{{ _('Username') }}:</label>
 							<input class="wbf" name="luci_username" id="luci_username" type="text" autocomplete="username" value="{{ entityencode(duser ?? '', true) }}" />
 							<label for="luci_password" data-t="Password">{{ _('Password') }}:</label>
@@ -51,29 +72,38 @@
 							<div class="auth-plugin" style="grid-column:1/-1">{{ auth_html }}</div>
 							{% endif %}
 							<label class="wbl-adv" data-t="Session">Session:</label>
-							<span class="wbl-adv" id="wbl-ws"></span>
+							<div class="wbl-sess-row wbl-adv">
+								<span id="wbl-ws"></span>
+								<button type="button" class="wbb" id="wbl-sess-browse"><span class="tx" data-t="Browse...">Browse...</span></button>
+							</div>
 							<label class="wbl-adv" for="wbl-note" data-t="Note">Note:</label>
 							<input class="wbf wbl-adv" id="wbl-note" type="text" spellcheck="false" autocomplete="off" />
 							<label class="wbl-adv" for="wbl-group" data-t="Group">Group:</label>
 							<input class="wbf wbl-adv" id="wbl-group" type="text" spellcheck="false" autocomplete="off" />
-						</div>
-						<div class="wbl-acts">
-							<button type="button" class="wbb w64" id="wbl-save"><span class="tx" data-t="Add/Set">Add/Set</span></button>
-							<span class="vl" aria-hidden="true"></span>
-							<button type="submit" class="wbb def accent w64" id="wbl-go"><span class="tx" data-t="Connect">{{ _('Log in') }}</span></button>
+							<div class="wbl-sep wbl-adv" style="grid-column:1/-1;margin:2px 0" aria-hidden="true"></div>
+							<label class="wbl-adv" for="wbl-romon" data-t="RoMON Agent">RoMON Agent:</label>
+							<input class="wbf wbl-adv" id="wbl-romon" type="text" spellcheck="false" autocomplete="off" />
 						</div>
 					</div>
 					<div class="wbl-right">
-						<label class="wbc"><input type="checkbox" id="wbl-keep" disabled> <span data-t="Keep Password">Keep Password</span></label>
-						<label class="wbc wbl-adv"><input type="checkbox" id="wbl-autosave" checked> <span data-t="Autosave Session">Autosave Session</span></label>
-						<label class="wbc"><input type="checkbox" id="wbl-opennew"> <span data-t="Open In New Window">Open In New Window</span></label>
-						<label class="wbc"><input type="checkbox" id="wbl-autorec" checked> <span data-t="Auto Reconnect">Auto Reconnect</span></label>
+						<label class="wbc"><input type="checkbox" id="wbl-keep" checked /> <span data-t="Keep Password">Keep Password</span></label>
+						<label class="wbc wbl-adv"><input type="checkbox" id="wbl-autosave" /> <span data-t="Autosave Session">Autosave Session</span></label>
+						<label class="wbc"><input type="checkbox" id="wbl-opennew" /> <span data-t="Open In New Window">Open In New Window</span></label>
+						<label class="wbc"><input type="checkbox" id="wbl-autorec" checked /> <span data-t="Auto Reconnect">Auto Reconnect</span></label>
 					</div>
 				</div>
-				<div class="wbl-sep" aria-hidden="true"></div>
+				<div class="wbl-acts">
+					<button type="button" class="wbb w64" id="wbl-save"><span class="tx" data-t="Add/Set">Add/Set</span></button>
+					<span class="vl" aria-hidden="true"></span>
+					<span class="sp" aria-hidden="true"></span>
+					<button type="button" class="wbb" id="wbl-romon-btn"><span class="tx" data-t="Connect To RoMON">Connect To RoMON</span></button>
+					<span class="vl" aria-hidden="true"></span>
+					<button type="submit" class="wbb def accent w64" id="wbl-go"><span class="tx" data-t="Connect">{{ _('Log in') }}</span></button>
+				</div>
 				<div class="wbl-status-row">
 					<div class="st{{ status_err ? ' err' : '' }}" id="wbl-status" data-error="{{ cred_err ? 1 : 0 }}"{% if (auth_plugin): %} data-auth-plugin="1"{% endif %}{% if (auth_message): %} data-auth-msg="1"{% endif %}>{% if (cred_err): %}{{ _('Invalid username and/or password! Please try again.') }}{% if (auth_message): %} {{ entityencode(auth_message) }}{% endif %}{% elif (auth_message): %}{{ entityencode(auth_message) }}{% endif %}</div>
 				</div>
+				<div class="wbl-sep" aria-hidden="true"></div>
 			</form>
 			{% if (auth_assets): %}
 				{% for (let asset in auth_assets): %}
@@ -82,13 +112,16 @@
 					{% endif %}
 				{% endfor %}
 			{% endif %}
-			<div class="wbl-side">
+			<div class="wbl-side" id="wbl-deck-tabs">
 				<div class="hd">
 					<div class="wbtabs">
 						<button type="button" class="on" data-wbtab="managed" data-t="Managed">Managed</button>
 						<button type="button" data-wbtab="neighbors" data-t="Neighbors">Neighbors</button>
 					</div>
 				</div>
+			</div>
+			<div class="wbl-credits-wrap" id="wbl-deck-credits" hidden>
+				<textarea class="wbf wbl-credits" id="wbl-credits" readonly spellcheck="false"></textarea>
 			</div>
 		</div>
 	</div>

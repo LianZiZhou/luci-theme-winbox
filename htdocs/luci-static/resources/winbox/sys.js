@@ -463,26 +463,201 @@ const backup = {
 
 const rmFile = (p) => (typeof(fs.remove) == 'function' ? fs.remove(p) : Promise.reject()).catch(() => data.exec('/bin/rm', [ '-rf', p ]));
 
-async function upload(files, dir) {
-	for (const f of files) {
-		await uploadOne(f, joinPath(dir, f.name));
-		nat.event(tr('Uploaded') + ': ' + f.name, 'ok');
+function diskFreePct() {
+	const mnts = (get('mounts') || []).filter((m) => m.size > 0 && (cwd == m.mount || cwd.startsWith(m.mount == '/' ? '/' : m.mount + '/'))).sort((a, b) => b.mount.length - a.mount.length);
+
+	if (mnts.length) {
+		const m = mnts[0], avail = m.avail ?? m.free ?? 0;
+
+		return Math.round(wb.clamp(100 * avail / m.size, 0, 100)) + '% free';
 	}
 
-	await data.refresh('files');
+	const [ avail, total ] = root();
+
+	return total > 0 ? Math.round(wb.clamp(100 * avail / total, 0, 100)) + '% free' : '';
+}
+
+function openFileTransfer(totalCount) {
+	const curText = E('div', { 'class': 'xf-cur', 'style': 'font-weight:var(--w5);overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, [ tr('Preparing...') ]);
+	const curFill = E('i', { 'style': 'display:block;height:100%;width:0%;background:var(--cyan);border-radius:3px;transition:width .08s linear' });
+	const curBar = E('div', { 'class': 'wbpg', 'style': 'height:6px;background:var(--borderlight,rgba(128,128,128,.25));border-radius:3px;overflow:hidden;width:100%' }, [ curFill ]);
+	const totText = E('div', { 'class': 'xf-tot', 'style': 'color:var(--fade);margin-top:4px', 'hidden': totalCount <= 1 }, [ tr('Total progress: %d from %d').replace('%d', 0).replace('%d', totalCount) ]);
+	const totFill = E('i', { 'style': 'display:block;height:100%;width:0%;background:var(--cyan);border-radius:3px;transition:width .08s linear' });
+	const totBar = E('div', { 'class': 'wbpg', 'style': 'height:6px;background:var(--borderlight,rgba(128,128,128,.25));border-radius:3px;overflow:hidden;width:100%', 'hidden': totalCount <= 1 }, [ totFill ]);
+
+	let cancelled = false, activeXhr = null;
+	const cancel = () => {
+		if (cancelled)
+			return;
+
+		cancelled = true;
+		try { activeXhr?.abort(); } catch (e) {}
+		close();
+	};
+
+	const dlg = E('div', { 'class': 'wbdlg wb-xfer', 'role': 'dialog', 'aria-modal': 'true', 'style': wb.legacy ? 'width:380px' : 'width:calc(400 * var(--f))' }, [
+		E('div', { 'class': 't' }, [
+			E('span', {}, [ tr('File Transfer') ]),
+			wb.btn({ icon: 'close', cls: 'flat', title: tr('Cancel'), click: cancel })
+		]),
+		E('div', { 'class': 'c', 'style': 'display:flex;flex-direction:column;gap:6px' }, [ curText, curBar, totText, totBar ]),
+		E('div', { 'class': 'b' }, [ wb.btn({ text: tr('Cancel'), cls: 'w64', click: cancel }) ])
+	]);
+	const ov = E('div', { 'class': 'wbov' }, [ dlg ]);
+
+	document.body.appendChild(ov);
+	wb.ondialog?.(1);
+
+	let closed = false;
+	const close = () => {
+		if (closed)
+			return;
+
+		closed = true;
+		ov.remove();
+		wb.ondialog?.(-1);
+	};
+
+	return {
+		get cancelled() { return cancelled; },
+		setXhr(xhr) { activeXhr = xhr; },
+		progress(label, loaded, total, idx) {
+			const p = total > 0 ? wb.clamp(100 * loaded / total, 0, 100) : 0;
+
+			curText.textContent = label + (total > 0 ? ' (' + fmt.bytes(loaded) + ' / ' + fmt.bytes(total) + ')' : loaded > 0 ? ' (' + fmt.bytes(loaded) + ')' : '');
+			curFill.style.width = p.toFixed(1) + '%';
+
+			if (totalCount > 1) {
+				totText.textContent = tr('Total progress: %d from %d').replace('%d', idx).replace('%d', totalCount);
+				totFill.style.width = wb.clamp(100 * ((idx + p / 100) / totalCount), 0, 100).toFixed(1) + '%';
+			}
+		},
+		close
+	};
+}
+
+function uploadWithXhr(file, dest, xfer, idx) {
+	return new Promise((resolve, reject) => {
+		const d = new FormData();
+
+		d.append('sessionid', L.env.sessionid);
+		d.append('filename', dest);
+		d.append('filedata', file);
+
+		const xhr = new XMLHttpRequest();
+
+		xfer.setXhr(xhr);
+		xfer.progress(tr('Uploading') + ': ' + file.name, 0, file.size || 0, idx);
+		xhr.open('POST', L.env.cgi_base + '/cgi-upload', true);
+		xhr.upload.onprogress = (ev) => {
+			if (!xfer.cancelled)
+				xfer.progress(tr('Uploading') + ': ' + file.name, ev.loaded, ev.lengthComputable ? ev.total : (file.size || 0), idx);
+		};
+		xhr.onload = () => {
+			let j = {};
+
+			try { j = JSON.parse(xhr.responseText || '{}'); } catch (e) {}
+
+			if (xhr.status >= 200 && xhr.status < 300 && !j.failure)
+				resolve(j);
+			else
+				reject(new Error(j.message || xhr.statusText || tr('Upload failed')));
+		};
+		xhr.onerror = () => reject(new Error(tr('Upload failed')));
+		xhr.onabort = () => resolve(null);
+		xhr.send(d);
+	});
+}
+
+function downloadWithXhr(path, filename, sizeHint, xfer, idx) {
+	return new Promise((resolve, reject) => {
+		const body = new URLSearchParams({ sessionid: L.env.sessionid, path, filename }).toString();
+		const xhr = new XMLHttpRequest();
+
+		xfer.setXhr(xhr);
+		xfer.progress(tr('Downloading') + ': ' + filename, 0, sizeHint || 0, idx);
+		xhr.open('POST', L.env.cgi_base + '/cgi-download', true);
+		xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+		xhr.responseType = 'blob';
+		xhr.onprogress = (ev) => {
+			if (!xfer.cancelled)
+				xfer.progress(tr('Downloading') + ': ' + filename, ev.loaded, ev.lengthComputable ? ev.total : (sizeHint || 0), idx);
+		};
+		xhr.onload = () => {
+			if (xhr.status >= 200 && xhr.status < 300 && xhr.response) {
+				const u = URL.createObjectURL(xhr.response), a = E('a', { 'href': u, 'download': filename });
+
+				document.body.appendChild(a);
+				a.click();
+				a.remove();
+				setTimeout(() => URL.revokeObjectURL(u), 3000);
+				resolve(true);
+			}
+			else {
+				reject(new Error(xhr.statusText || tr('Download failed')));
+			}
+		};
+		xhr.onerror = () => reject(new Error(tr('Download failed')));
+		xhr.onabort = () => resolve(false);
+		xhr.send(body);
+	});
+}
+
+async function upload(files, dir) {
+	const list = Array.from(files || []);
+
+	if (!list.length)
+		return;
+
+	const xfer = openFileTransfer(list.length);
+
+	try {
+		for (let i = 0; i < list.length && !xfer.cancelled; i++) {
+			const f = list[i];
+			const res = await uploadWithXhr(f, joinPath(dir, f.name), xfer, i);
+
+			if (res && !xfer.cancelled)
+				nat.event(tr('Uploaded') + ': ' + f.name, 'ok');
+		}
+	}
+	finally {
+		xfer.close();
+		await data.refresh('files', 'info', 'mounts').catch(() => data.refresh('files'));
+	}
 }
 
 const pick = () => { const dir = cwd, i = E('input', { 'type': 'file', 'multiple': true, 'change': () => nat.run(() => upload(i.files, dir)) }); i.click(); };
-const down = (r) => cgi('/cgi-download', { sessionid: L.env.sessionid, path: r.path, filename: base(r.path) });
+const down = (r) => nat.run(() => downloadRows([ r ]));
 
-async function downItem(r) {
-	if (!r.dir)
-		return down(r);
+async function downloadRows(rows) {
+	if (!rows.length)
+		return;
 
-	const parent = r.path.replace(/\/[^\/]+$/, '') || '/', name = base(r.path);
+	const xfer = openFileTransfer(rows.length);
 
-	await data.exec('/bin/tar', [ '-czf', '/tmp/wb-dl.tar.gz', '-C', parent, name ]);
-	cgi('/cgi-download', { sessionid: L.env.sessionid, path: '/tmp/wb-dl.tar.gz', filename: name + '.tar.gz' });
+	try {
+		for (let i = 0; i < rows.length && !xfer.cancelled; i++) {
+			const r = rows[i];
+
+			if (r.dir) {
+				const parent = r.path.replace(/\/[^\/]+$/, '') || '/', name = base(r.path);
+
+				xfer.progress(tr('Archiving') + ': ' + name + '.tar.gz', 0, 0, i);
+				await data.exec('/bin/tar', [ '-czf', '/tmp/wb-dl.tar.gz', '-C', parent, name ]);
+				if (xfer.cancelled)
+					break;
+				const st = await fs.stat('/tmp/wb-dl.tar.gz').catch(() => null);
+
+				await downloadWithXhr('/tmp/wb-dl.tar.gz', name + '.tar.gz', st?.size || 0, xfer, i);
+			}
+			else {
+				await downloadWithXhr(r.path, base(r.path), r.size || 0, xfer, i);
+			}
+		}
+	}
+	finally {
+		xfer.close();
+	}
 }
 
 async function editFile(r) {
@@ -557,16 +732,55 @@ async function renameFile(r) {
 }
 
 const files = {
-	id: 'files', title: 'Files', icon: 'files', always: true, pages: { 'admin/system/filemanager': 'files' },
+	id: 'files', title: 'Files', winTitle: () => wb.legacy ? 'File List' : 'Files', minW: 540, icon: 'files', always: true, pages: { 'admin/system/filemanager': 'files' },
 	tabs: [ {
-		id: 'files', title: 'Files', src: [ 'files' ], cols: [ { id: 'n', text: 'File Name' }, { id: 't', text: 'Type' }, { id: 's', text: 'Size', align: 'right' }, { id: 'm', text: 'Last Modified' }, { id: 'p', text: 'Permissions', autohide: true } ],
-		status: () => cwd, alwaysConfirm: true, drop: (fl) => nat.run(() => upload(fl, cwd)),
-		rows: () => (cwd == '/' ? [] : [ { id: '..', name: '..', fixed: true, dir: true, path: cwd.replace(/\/[^\/]*$/, '') || '/', v: { n: { t: '..', icon: 'folder', icls: 'fade', k: '\u0000' } } } ]).concat((get('files') || []).map((e) => ({ id: e.name, name: e.name, dir: e.type == 'directory', path: joinPath(cwd, e.name), size: e.size, mode: e.mode, v: { n: { t: e.name, icon: e.type == 'directory' ? 'folder' : 'file', icls: e.type == 'directory' ? 'cyan' : '', k: (e.type == 'directory' ? '0' : '1') + e.name.toLowerCase() }, t: tr(e.type == 'directory' ? 'directory' : e.type == 'symlink' ? 'link' : /\.([a-z0-9]+)$/i.test(e.name) ? '.' + /\.([a-z0-9]+)$/i.exec(e.name)[1] + ' file' : 'file'), s: e.type == 'file' ? fmt.bytes(e.size) : '', m: e.mtime ? fmt.date(e.mtime * 1000) : '', p: (e.mode & 0o777).toString(8) } })).sort((a, b) => (b.dir - a.dir) || (a.id < b.id ? -1 : 1))),
+		id: 'files', title: wb.legacy ? 'File' : 'Files', src: [ 'files', 'info', 'mounts' ], wait: [ 'files' ], legacyIcons: true,
+		cols: [ { id: 'n', text: 'File Name' }, { id: 't', text: 'Type' }, { id: 's', text: 'Size', align: 'right' }, { id: 'm', text: 'Last Modified' }, { id: 'p', text: 'Permissions', autohide: true } ],
+		top: () => wb.legacy ? null : E('div', {
+			'class': 'wb-crumb',
+			'style': 'display:flex;align-items:center;gap:2px;padding:3px 8px;background:var(--form);border-bottom:1px solid var(--tborder);flex:none;overflow-x:auto;white-space:nowrap'
+		}),
+		onDraw: ({ topBar, win }) => {
+			if (wb.legacy) {
+				win.setTitle(tr('File List') + (cwd && cwd != '/' ? ' (' + cwd + ')' : ''), 'files');
+
+				return;
+			}
+
+			if (!topBar)
+				return;
+
+			const segs = cwd.split('/').filter(Boolean);
+			const nodes = [
+				wb.icon('folder', 's12 orange'),
+				wb.btn({ text: '/', cls: 'flat crumb-seg' + (!segs.length ? ' on' : ''), click: () => nat.run(() => enter('/')) })
+			];
+			let acc = '';
+
+			segs.forEach((seg, idx) => {
+				acc += '/' + seg;
+				const target = acc;
+
+				nodes.push(
+					wb.icon('chevr', 's12 fade'),
+					wb.btn({ text: seg, cls: 'flat crumb-seg' + (idx == segs.length - 1 ? ' on' : ''), click: () => nat.run(() => enter(target)) })
+				);
+			});
+			topBar.replaceChildren(...nodes);
+		},
+		status: diskFreePct, alwaysConfirm: true, drop: (fl) => nat.run(() => upload(fl, cwd)),
+		rows: () => (cwd == '/' ? [] : [ { id: '..', name: '..', fixed: true, dir: true, path: cwd.replace(/\/[^\/]*$/, '') || '/', v: { n: { t: '..', icon: 'folder', icls: 'orange', k: '\u0000' } } } ]).concat((get('files') || []).map((e) => {
+			const isDir = e.type == 'directory', isPkg = !isDir && /\.(ipk|apk|npk)$/i.test(e.name);
+			const ic = isDir ? 'folder' : isPkg ? 'archive' : 'file';
+			const icls = isDir ? 'orange' : isPkg ? 'cyan' : '';
+
+			return { id: e.name, name: e.name, dir: isDir, path: joinPath(cwd, e.name), size: e.size, mode: e.mode, v: { n: { t: e.name, icon: ic, icls, k: (isDir ? '0' : '1') + e.name.toLowerCase() }, t: tr(isDir ? 'directory' : e.type == 'symlink' ? 'link' : /\.([a-z0-9]+)$/i.test(e.name) ? '.' + /\.([a-z0-9]+)$/i.exec(e.name)[1] + ' file' : 'file'), s: e.type == 'file' ? fmt.bytes(e.size) : '', m: e.mtime ? fmt.date(e.mtime * 1000) : '', p: (e.mode & 0o777).toString(8) } };
+		}).sort((a, b) => (b.dir - a.dir) || (a.id < b.id ? -1 : 1))),
 		open: (r) => { nat.run(() => r.dir ? enter(r.path) : editFile(r)); },
-		remove: async (rows) => { for (const r of rows) await rmFile(r.path); await data.refresh('files'); },
+		remove: async (rows) => { for (const r of rows) await rmFile(r.path); await data.refresh('files', 'info', 'mounts').catch(() => data.refresh('files')); },
 		actions: (rows) => [
 			{ text: 'Upload', click: pick },
-			{ text: 'Download', enabled: rows.length > 0 && rows.every((r) => r.id != '..'), click: () => nat.run(async () => { for (let i = 0; i < rows.length; i++) { if (i) await data.sleep(400); await downItem(rows[i]); } }) },
+			{ text: 'Download', enabled: rows.length > 0 && rows.every((r) => r.id != '..'), click: () => nat.run(() => downloadRows(rows)) },
 			{ text: 'Edit', enabled: rows.length == 1 && !rows[0].dir, click: () => nat.run(() => editFile(rows[0])) },
 			{ text: 'New Folder', click: () => nat.run(newFolder) },
 			{ text: 'New File', click: () => nat.run(newFile) },
@@ -1268,4 +1482,302 @@ const shutdown = {
 	run: async () => { if (await wb.dialog({ title: tr('Shutdown'), ok: tr('Shutdown'), body: E('span', {}, [ tr('Do you want to power off the router?') ]) })) nat.run(() => data.exec('/sbin/poweroff', [])); }
 };
 
-return baseclass.extend({ __init__() { nat.define(resources, health, identity, clock, logging, password, sshkeys, scheduler, startup, processes, disks, leds, history, backup, files, log, ping, traceroute, lookup, torch, sniffer, ipscan, wol, traffic, reboot, shutdown); } });
+/* ---------------------------------------------------------------- quick set */
+
+function bitsToMask(bits) {
+	const b = wb.clamp(+bits || 0, 0, 32);
+	const m = b ? ((~0 << (32 - b)) >>> 0) : 0;
+
+	return data.ip4s(m);
+}
+
+function splitAddrMask(sec, defIp, defMask) {
+	const raw = list(sec?.ipaddr)[0] || '';
+
+	if (raw.includes('/')) {
+		const [ ip, b ] = raw.split('/');
+
+		return [ ip || defIp, bitsToMask(+b || 24) ];
+	}
+
+	return [ raw || defIp, sec?.netmask || defMask ];
+}
+
+function parseDhcpRange(rangeStr, lanIp, lanMask) {
+	const m = /^\s*(\d+\.\d+\.\d+\.\d+)\s*-\s*(\d+\.\d+\.\d+\.\d+)\s*$/.exec(String(rangeStr || ''));
+
+	if (!m)
+		return null;
+
+	const a = data.ip4(m[1]), b = data.ip4(m[2]), bits = data.maskbits(lanMask);
+
+	if (a == null || b == null || b < a || bits == null)
+		return null;
+
+	const netBase = data.ip4(data.network4(lanIp, bits));
+
+	if (netBase == null || a < netBase)
+		return null;
+
+	return { start: a - netBase, limit: b - a + 1 };
+}
+
+function quicksetObject() {
+	const getRadios = () => net.radios();
+	const r2g = () => getRadios().find((r) => net.radioBand(r) == '2g') || (getRadios().length == 1 && !net.radioBand(getRadios()[0]) ? getRadios()[0] : null);
+	const r5g = () => getRadios().find((r) => /^(5g|6g)$/.test(net.radioBand(r)));
+	const apFor = (rad) => rad && net.wifis().find((s) => s.device == rad['.name'] && (s.mode == 'ap' || !s.mode));
+	const lanAps = () => net.wifis().filter((s) => (s.mode == 'ap' || !s.mode) && (!s.network || list(s.network).includes('lan')));
+	const mainAp = () => apFor(r2g()) || apFor(r5g()) || lanAps()[0] || net.wifis()[0] || null;
+
+	const wanSec = () => data.section('network', 'wan') || data.sections('network', 'interface').find((s) => /^wan/.test(s['.name']) && s.proto != 'dhcpv6') || {};
+	const wanSid = () => wanSec()['.name'] || 'wan';
+	const wanLive = () => net.live(wanSid());
+	const wanDevName = () => net.devOf(wanSid());
+	const wanDevSec = () => { const d = wanDevName(); return d ? net.devSection(d) : null; };
+
+	const lanSec = () => data.section('network', 'lan') || {};
+	const dhcpLan = () => data.section('dhcp', 'lan') || data.sections('dhcp', 'dhcp').find((s) => s['interface'] == 'lan') || {};
+	const wanZone = () => net.zones().find((z) => z.name == 'wan');
+
+	const read = () => {
+		const r2 = r2g(), r5 = r5g(), a2 = apFor(r2), a5 = apFor(r5), am = mainAp();
+		const ws = wanSec(), wd = wanDevSec();
+		const [ wip, wmask ] = splitAddrMask(ws, '', '255.255.255.0');
+		const ls = lanSec(), dl = dhcpLan(), wz = wanZone();
+		const [ lip, lmask ] = splitAddrMask(ls, '192.168.1.1', '255.255.255.0');
+		const lbits = data.maskbits(lmask) ?? 24;
+		const netNum = data.ip4(lip) != null ? data.ip4(data.network4(lip, lbits)) : null;
+		const st = +(dl.start ?? 100), lim = Math.max(1, +(dl.limit ?? 150));
+		const drange = netNum != null ? data.ip4s(netNum + st) + '-' + data.ip4s(netNum + st + lim - 1) : '192.168.1.100-192.168.1.249';
+
+		return {
+			wifi2g: r2 ? (!nat.isOn(r2.disabled) && (!a2 || !nat.isOn(a2.disabled))) : false,
+			wifi5g: r5 ? (!nat.isOn(r5.disabled) && (!a5 || !nat.isOn(a5.disabled))) : false,
+			ssid: am?.ssid || 'OpenWrt',
+			wsec: am ? (net.encBase(am.encryption) || 'none') : 'psk2',
+			wkey: am?.key || '',
+
+			wan_proto: /^(static|pppoe)$/.test(ws.proto) ? ws.proto : 'dhcp',
+			wan_ip: wip,
+			wan_mask: wmask,
+			wan_gw: ws.gateway || '',
+			wan_dns: list(ws.dns).join(' '),
+			wan_user: ws.username || '',
+			wan_pass: ws.password || '',
+			wan_mac: wd?.macaddr || ws.macaddr || '',
+
+			lan_ip: lip,
+			lan_mask: lmask,
+			dhcp_on: !nat.isOn(dl.ignore),
+			dhcp_range: drange,
+			nat_on: wz ? nat.isOn(wz.masq, true) : true,
+
+			hostname: main()?.hostname || 'OpenWrt'
+		};
+	};
+
+	const secItems = [
+		{ value: 'none', text: tr('None') },
+		{ value: 'psk2', text: 'WPA2 PSK' },
+		{ value: 'psk-mixed', text: 'WPA/WPA2 PSK' },
+		{ value: 'sae', text: 'WPA3 PSK' },
+		{ value: 'sae-mixed', text: 'WPA2/WPA3 PSK' }
+	];
+	const maskItems = [ '255.255.255.0', '255.255.255.128', '255.255.255.252', '255.255.0.0', '255.0.0.0' ];
+
+	return {
+		kind: 'quickset', title: 'Quick Set', icon: 'quickset', name: '', fixed: true, gone: () => false,
+		minW: 620, width: wb.legacy ? 680 : 720,
+		src: [ 'uci:network', 'uci:wireless', 'uci:dhcp', 'uci:firewall', 'uci:system', 'ifdump', 'netdev', 'wifi', 'info' ],
+		read,
+		tabs: [ {
+			title: 'Quick Set',
+			fields: [ {
+				type: 'columns',
+				left: [
+					{
+						type: 'group', label: 'Wireless', show: () => getRadios().length > 0,
+						fields: [
+							{ id: 'wifi2g', label: '2.4 GHz Wireless', type: 'check', text: 'Enabled', show: () => !!r2g() },
+							{ id: 'wifi5g', label: '5 GHz Wireless', type: 'check', text: 'Enabled', show: () => !!r5g() },
+							{ id: 'ssid', label: 'Network Name (SSID)', req: true, valid: (v) => new TextEncoder().encode(v).length > 32 ? tr('at most 32 bytes') : null },
+							{ id: 'wsec', label: 'Security', type: 'combo', items: secItems },
+							{ id: 'wkey', label: 'WiFi Password', type: 'secret', req: true, show: (v) => v.wsec != 'none', valid: (v, all) => /^[0-9a-f]{64}$/i.test(v) || (v.length >= 8 && v.length <= 63) || /^sae$/.test(all.wsec) ? null : tr('8 to 63 characters') }
+						]
+					},
+					{
+						type: 'group', label: 'Internet (WAN)',
+						fields: [
+							{ id: 'wan_proto', label: 'Address Acquisition', type: 'combo', items: [
+								{ value: 'dhcp', text: tr('Automatic (DHCP)') },
+								{ value: 'static', text: tr('Static') },
+								{ value: 'pppoe', text: tr('PPPoE') }
+							] },
+							{ label: 'IP Address', live: () => net.v4(wanLive()).join(', ') || tr('not connected'), show: (v) => v.wan_proto != 'static' },
+							{ label: 'Gateway', live: () => (wanLive()?.route || []).find((r) => r.mask === 0)?.nexthop || '', show: (v) => v.wan_proto != 'static' },
+							{ id: 'wan_ip', label: 'IP Address', req: true, valid: 'ip4', show: (v) => v.wan_proto == 'static' },
+							{ id: 'wan_mask', label: 'Netmask', type: 'combo', custom: true, req: true, items: maskItems, valid: (v) => data.maskbits(v) != null ? null : tr('IPv4 netmask'), show: (v) => v.wan_proto == 'static' },
+							{ id: 'wan_gw', label: 'Gateway', opt: true, valid: 'ip4', show: (v) => v.wan_proto == 'static' },
+							{ id: 'wan_dns', label: 'DNS Servers', opt: true, show: (v) => v.wan_proto == 'static', valid: (v) => v.trim().split(/[\s,]+/).filter(Boolean).every((x) => data.ip4(x) != null || x.includes(':')) ? null : tr('IP address') },
+							{ id: 'wan_user', label: 'PPPoE User', req: true, show: (v) => v.wan_proto == 'pppoe' },
+							{ id: 'wan_pass', label: 'PPPoE Password', type: 'secret', show: (v) => v.wan_proto == 'pppoe' },
+							{ id: 'wan_mac', label: 'MAC Address', opt: true, valid: 'mac', placeholder: net.devs()[wanDevName()]?.mac || '' }
+						]
+					}
+				],
+				right: [
+					{
+						type: 'group', label: 'Local Network (LAN)',
+						fields: [
+							{ id: 'lan_ip', label: 'IP Address', req: true, valid: 'ip4' },
+							{ id: 'lan_mask', label: 'Netmask', type: 'combo', custom: true, req: true, items: maskItems, valid: (v) => data.maskbits(v) != null ? null : tr('IPv4 netmask') },
+							{ id: 'dhcp_on', label: 'DHCP Server', type: 'check', text: 'Enabled' },
+							{ id: 'dhcp_range', label: 'DHCP Server Range', req: true, show: (v) => !!v.dhcp_on, placeholder: '192.168.1.100-192.168.1.249', valid: (v, all) => parseDhcpRange(v, all.lan_ip, all.lan_mask) ? null : tr('range inside LAN subnet, e.g. 192.168.1.100-192.168.1.249') },
+							{ id: 'nat_on', label: 'NAT', type: 'check', text: 'Enabled' }
+						]
+					},
+					{
+						type: 'group', label: 'System',
+						fields: [
+							{ id: 'hostname', label: 'Router Identity', req: true, valid: 'hostname' },
+							{ label: 'Current WAN IP', live: () => net.v4(wanLive()).join(', ') || tr('none') },
+							{ label: 'Current LAN IP', live: () => net.v4(net.live('lan')).join(', ') || splitAddrMask(lanSec(), '', '')[0] },
+							{ label: 'Uptime', live: () => fmt.time(R().uptime) },
+							{ label: 'Password', type: 'button', text: 'Password...', click: () => nat.open('@password') }
+						]
+					}
+				]
+			} ]
+		} ],
+		save: (v, dirty) => data.commit(tr('Quick Set'), (tx) => {
+			/* 1. Wireless */
+			if (getRadios().length && [ 'wifi2g', 'wifi5g', 'ssid', 'wsec', 'wkey' ].some((k) => dirty.has(k))) {
+				const r2 = r2g(), r5 = r5g();
+
+				if (r2 && dirty.has('wifi2g')) {
+					tx.set('wireless', r2['.name'], { disabled: v.wifi2g ? null : '1' });
+					const a2 = apFor(r2);
+					if (a2) tx.set('wireless', a2['.name'], { disabled: v.wifi2g ? null : '1' });
+				}
+
+				if (r5 && dirty.has('wifi5g')) {
+					tx.set('wireless', r5['.name'], { disabled: v.wifi5g ? null : '1' });
+					const a5 = apFor(r5);
+					if (a5) tx.set('wireless', a5['.name'], { disabled: v.wifi5g ? null : '1' });
+				}
+
+				if ([ 'ssid', 'wsec', 'wkey' ].some((k) => dirty.has(k))) {
+					const targets = lanAps().length ? lanAps() : (mainAp() ? [ mainAp() ] : []);
+
+					targets.forEach((ap) => {
+						tx.set('wireless', ap['.name'], {
+							ssid: v.ssid.trim(),
+							encryption: v.wsec,
+							key: v.wsec == 'none' ? null : v.wkey
+						});
+					});
+				}
+			}
+
+			/* 2. Internet (WAN) */
+			if ([ 'wan_proto', 'wan_ip', 'wan_mask', 'wan_gw', 'wan_dns', 'wan_user', 'wan_pass', 'wan_mac' ].some((k) => dirty.has(k))) {
+				const ws = wanSec(), wsid = wanSid();
+				const ch = { proto: v.wan_proto };
+
+				if (v.wan_proto == 'static') {
+					const dnsList = v.wan_dns.trim() ? v.wan_dns.trim().split(/[\s,]+/).filter(Boolean) : null;
+
+					Object.assign(ch, {
+						ipaddr: v.wan_ip.trim(),
+						netmask: v.wan_mask.trim(),
+						gateway: v.wan_gw.trim() || null,
+						dns: dnsList,
+						username: null,
+						password: null
+					});
+				}
+				else if (v.wan_proto == 'pppoe') {
+					Object.assign(ch, {
+						username: v.wan_user.trim(),
+						password: v.wan_pass || null,
+						ipaddr: null, netmask: null, gateway: null, dns: null
+					});
+				}
+				else {
+					Object.assign(ch, {
+						ipaddr: null, netmask: null, gateway: null, dns: null,
+						username: null, password: null
+					});
+				}
+
+				if (ws['.name'])
+					tx.set('network', wsid, ch);
+				else
+					tx.add('network', 'interface', wsid, ch);
+
+				if (dirty.has('wan_mac')) {
+					const wd = wanDevSec(), mac = v.wan_mac.trim() || null;
+
+					if (wd)
+						tx.set('network', wd['.name'], { macaddr: mac });
+					else
+						tx.set('network', wsid, { macaddr: mac });
+				}
+			}
+
+			/* 3. Local Network (LAN) & DHCP & NAT */
+			if (dirty.has('lan_ip') || dirty.has('lan_mask')) {
+				const ls = lanSec();
+				const wasCidr = !ls.netmask && list(ls.ipaddr)[0]?.includes('/');
+				const bits = data.maskbits(v.lan_mask.trim()) ?? 24;
+
+				if (ls['.name']) {
+					tx.set('network', ls['.name'], wasCidr
+						? { ipaddr: [ v.lan_ip.trim() + '/' + bits ], netmask: null }
+						: { ipaddr: v.lan_ip.trim(), netmask: v.lan_mask.trim() });
+				}
+			}
+
+			if (dirty.has('dhcp_on') || dirty.has('dhcp_range') || dirty.has('lan_ip') || dirty.has('lan_mask')) {
+				const dl = dhcpLan();
+				const parsed = v.dhcp_on ? parseDhcpRange(v.dhcp_range, v.lan_ip, v.lan_mask) : null;
+				const dch = Object.assign({ ignore: v.dhcp_on ? null : '1' }, parsed ? { start: String(parsed.start), limit: String(parsed.limit) } : {});
+
+				if (dl['.name'])
+					tx.set('dhcp', dl['.name'], dch);
+				else if (v.dhcp_on)
+					tx.add('dhcp', 'dhcp', 'lan', Object.assign({ 'interface': 'lan', leasetime: '12h', dhcpv4: 'server' }, dch));
+			}
+
+			if (dirty.has('nat_on')) {
+				const wz = wanZone();
+
+				if (wz)
+					tx.set('firewall', wz['.name'], { masq: v.nat_on ? '1' : '0' });
+			}
+
+			/* 4. System Identity */
+			if (dirty.has('hostname')) {
+				const sysSec = main();
+
+				if (sysSec)
+					tx.set('system', sysSec['.name'], { hostname: v.hostname.trim() });
+				else
+					tx.add('system', 'system', null, { hostname: v.hostname.trim() });
+			}
+		})
+	};
+}
+
+const quickset = {
+	id: 'quickset', title: 'Quick Set', icon: 'quickset', always: true,
+	pages: { 'admin/quickstart': '', 'admin/network/quickstart': '' },
+	src: [ 'uci:network', 'uci:wireless', 'uci:dhcp', 'uci:firewall', 'uci:system', 'ifdump', 'netdev', 'wifi', 'info' ],
+	object: quicksetObject
+};
+
+return baseclass.extend({ __init__() {
+	nat.register('quickset', quickset);
+	nat.define(resources, health, identity, clock, logging, password, sshkeys, scheduler, startup, processes, disks, leds, history, backup, files, log, ping, traceroute, lookup, torch, sniffer, ipscan, wol, traffic, reboot, shutdown);
+} });

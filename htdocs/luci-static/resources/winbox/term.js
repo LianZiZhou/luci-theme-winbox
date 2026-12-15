@@ -16,45 +16,48 @@ const CMD_IO = 0x30;       /* '0': client input / server output */
 const CMD_RESIZE = 0x31;   /* '1': client resize / server window title */
 const CMD_PREFS = 0x32;    /* '2': server preferences */
 
-const MAX_SCROLLBACK = 2000;
+const DEFAULT_WIDTH = 600;
+const DEFAULT_HEIGHT = 380;
+const DEFAULT_SCROLLBACK = 1000;
 
 /* ---------------------------------------------------------------- palettes */
 
 const PALETTES = {
 	dark: {
-		background: '#181F26',
+		background: '#1D252D',
 		foreground: '#DEE0E2',
 		cursor: '#1192F0',
-		cursorAccent: '#181F26',
-		selectionBackground: 'rgba(17,146,240,.35)',
-		selection: 'rgba(17,146,240,.35)',
+		cursorAccent: '#1D252D',
+		selectionBackground: 'rgba(10, 135, 84, 0.55)',
+		selection: 'rgba(10, 135, 84, 0.55)',
 		ansi: [
 			'#1D252D', '#E3434D', '#42C97B', '#E5A50A', '#2B9AF3', '#C074E8', '#2CC6D4', '#C8CED4',
 			'#636C74', '#FF6B73', '#6EE7A0', '#FFCA4B', '#60B9FF', '#DCA2FA', '#67E3EE', '#FFFFFF'
 		]
 	},
 	light: {
-		background: '#F8F9FA',
-		foreground: '#272B30',
+		background: '#FFFFFF',
+		foreground: '#000000',
 		cursor: '#0D64BF',
-		cursorAccent: '#F8F9FA',
-		selectionBackground: 'rgba(13,100,191,.25)',
-		selection: 'rgba(13,100,191,.25)',
+		cursorAccent: '#FFFFFF',
+		selectionBackground: 'rgba(10, 135, 84, 0.55)',
+		selection: 'rgba(10, 135, 84, 0.55)',
 		ansi: [
-			'#272B30', '#CB010D', '#0A8754', '#A66200', '#036EC6', '#8B30B8', '#0A7C8C', '#AEB6BE',
+			'#000000', '#CB010D', '#0A8754', '#A66200', '#036EC6', '#8B30B8', '#0A7C8C', '#AEB6BE',
 			'#636C74', '#E3434D', '#19A86B', '#C97A00', '#1192F0', '#A84DD4', '#129DB0', '#FFFFFF'
 		]
 	},
 	legacy: {
 		background: '#FFFFFF',
 		foreground: '#000000',
-		cursor: '#000000',
-		cursorAccent: '#FFFFFF',
-		selectionBackground: '#FF82C6',
-		selection: '#FF82C6',
+		cursor: '#FF82C6',
+		cursorAccent: '#000000',
+		selectionBackground: '#000000',
+		selectionForeground: '#FFFFFF',
+		selection: '#000000',
 		ansi: [
-			'#000000', '#9B0000', '#009B00', '#9B9B00', '#00009B', '#9B009B', '#009B9B', '#9B9B9B',
-			'#555555', '#FF5555', '#55FF55', '#FFFF55', '#5555FF', '#FF55FF', '#55FFFF', '#FFFFFF'
+			'#000000', '#9b0000', '#009b00', '#9b9b00', '#00009b', '#9b009b', '#009b9b', '#9b9b9b',
+			'#555555', '#ff5555', '#55ff55', '#ffff55', '#5555ff', '#ff55ff', '#55ffff', '#ffffff'
 		]
 	}
 };
@@ -104,6 +107,9 @@ function currentPalette() {
 }
 
 function monoFontFamily() {
+	if (wb.legacy)
+		return "'Courier New', Courier, monospace";
+
 	let v = '';
 
 	try { v = getComputedStyle(document.documentElement).getPropertyValue('--mono').trim(); } catch (e) {}
@@ -112,7 +118,25 @@ function monoFontFamily() {
 }
 
 function terminalFontSize() {
-	return Math.max(10, Math.round((wb.settings.uiSize || 12) * 1.08));
+	if (wb.legacy)
+		return 12;
+
+	return Math.max(8, Math.round(+(wb.settings?.uiSize || 12)));
+}
+
+function scrollbackLimit() {
+	const n = +(wb.settings?.termBufferSize || DEFAULT_SCROLLBACK);
+
+	return Math.max(50, Math.floor(n) || DEFAULT_SCROLLBACK);
+}
+
+function trimTrailingBlankLines(lines) {
+	let end = lines.length - 1;
+
+	while (end >= 0 && !lines[end])
+		end--;
+
+	return lines.slice(0, end + 1);
 }
 
 function xtermTheme(pal) {
@@ -124,6 +148,9 @@ function xtermTheme(pal) {
 		selectionBackground: pal.selectionBackground,
 		selection: pal.selection
 	};
+
+	if (pal.selectionForeground)
+		out.selectionForeground = pal.selectionForeground;
 
 	for (let i = 0; i < 16; i++)
 		out[XTERM_THEME_KEYS[i]] = pal.ansi[i];
@@ -139,6 +166,12 @@ function applyPaletteVars(el, pal, fontFamily, fontSize) {
 	st.setProperty('--wt-cur', pal.cursor);
 	st.setProperty('--wt-cur-fg', pal.cursorAccent);
 	st.setProperty('--wt-sel', pal.selectionBackground);
+
+	if (pal.selectionForeground)
+		st.setProperty('--wt-sel-fg', pal.selectionForeground);
+	else
+		st.removeProperty('--wt-sel-fg');
+
 	st.setProperty('--wt-font', fontFamily);
 	st.setProperty('--wt-fs', fontSize + 'px');
 
@@ -154,34 +187,23 @@ function ensureStyle() {
 
 	/* Zero-specificity :where() rules render cleanly immediately and yield to cascade.css */
 	const css = [
-		':where(.wbterm){position:absolute;inset:0;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--wt-bg,#181F26);color:var(--wt-fg,#DEE0E2);overflow:hidden}',
-		':where(.wbterm-bar){display:flex;align-items:center;gap:2px;flex:none;padding:2px 6px 2px 2px;background:var(--form);border-bottom:1px solid var(--border);color:var(--label);min-height:calc(var(--lh) + 7 * var(--s) + 5px);overflow:hidden;user-select:none}',
-		':where(.wbterm-bar > .wbb){margin:-2px 0;border-radius:0;padding-left:6px;padding-right:6px;color:var(--label)}',
-		':where(.wbterm-bar > .wbb > .ic){width:var(--i12);height:var(--i12)}',
-		':where(.wbterm-bar > .vl){width:1px;align-self:stretch;margin:-2px 2px;background:var(--border);flex:none}',
-		':where(.wbterm-bar > .sp){flex:1;min-width:4px}',
-		':where(.wbterm-status){display:inline-flex;align-items:center;gap:5px;font-size:calc(var(--fs) - 1px);color:var(--fade);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46%;min-width:0}',
-		':where(.wbterm-st){overflow:hidden;text-overflow:ellipsis}',
-		':where(.wbterm-dot){width:7px;height:7px;border-radius:50%;flex:none;background:var(--fade)}',
-		':where(.wbterm-dot.ok){background:var(--green)}',
-		':where(.wbterm-dot.busy){background:var(--orange);animation:wbterm-pulse 1.2s ease-in-out infinite}',
-		':where(.wbterm-dot.err){background:var(--error)}',
-		':where(.wbterm-dim){margin-left:8px;padding:1px 6px;border-radius:var(--rad);background:rgb(var(--base) / .08);color:var(--fade);font-family:var(--mono);font-size:calc(var(--fs) - 1px);line-height:calc(var(--lh) - 2px);white-space:nowrap;flex:none}',
-		':where(.wbterm-view){position:relative;flex:1 1 0;min-height:0;min-width:0;overflow:hidden;background:var(--wt-bg,#181F26);color:var(--wt-fg,#DEE0E2);cursor:text}',
-		':where(.wbterm-view.xterm-host){padding:6px 6px 4px 8px}',
+		':where(.wbterm){position:absolute;inset:0;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--wt-bg,#1D252D);color:var(--wt-fg,#DEE0E2);overflow:hidden}',
+		':where(.wbterm-view){position:relative;flex:1 1 0;width:100%;height:100%;min-height:0;min-width:0;overflow:hidden;background:var(--wt-bg,#1D252D);color:var(--wt-fg,#DEE0E2);cursor:text}',
+		':where(.wbterm-view.xterm-host){padding:2px 4px}',
 		':where(.wbterm-view.xterm-host > .xterm){width:100%;height:100%}',
 		':where(.wbterm-view.xterm-host .xterm-viewport){width:100%!important}',
-		':where(.wbterm-scroll){position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:6px 8px;font-family:var(--wt-font);font-size:var(--wt-fs,13px);line-height:var(--wt-lh,16px);font-feature-settings:"liga" 0,"calt" 0;tab-size:8;user-select:text;-webkit-user-select:text;outline:none;overscroll-behavior:contain}',
-		':where(.wbterm-scroll ::selection){background:var(--wt-sel,rgba(17,146,240,.35))}',
+		':where(.wbterm-scroll){position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:2px 4px;font-family:var(--wt-font);font-size:var(--wt-fs,12px);line-height:var(--wt-lh,15px);font-feature-settings:"liga" 0,"calt" 0;tab-size:8;user-select:text;-webkit-user-select:text;outline:none;overscroll-behavior:contain}',
+		':where(.wbterm-scroll ::selection){background:var(--wt-sel,rgba(10, 135, 84, 0.55))}',
+		':where(.wbterm.legacy .wbterm-scroll ::selection),:where(.wbterm.legacy .wbterm-scroll *::selection){background:#000000;color:#FFFFFF}',
 		':where(.wbterm-sb),:where(.wbterm-grid){position:relative;min-width:0}',
-		':where(.wbterm-line){display:block;height:var(--wt-lh,16px);line-height:var(--wt-lh,16px);white-space:pre;overflow:hidden}',
-		':where(.wbterm-cur){display:inline-block;vertical-align:top;min-width:1ch;height:var(--wt-lh,16px);background:var(--wt-cur,#1192F0);color:var(--wt-cur-fg,#181F26);border-radius:1px}',
-		':where(.wbterm-view.focus:not(.typing) .wbterm-cur){animation:wbterm-blink 1.05s steps(1) infinite}',
-		':where(.wbterm-view:not(.focus) .wbterm-cur){background:transparent;color:inherit;box-shadow:inset 0 0 0 1px var(--wt-cur,#1192F0)}',
+		':where(.wbterm-line){display:block;height:var(--wt-lh,15px);line-height:var(--wt-lh,15px);white-space:pre;overflow:hidden}',
+		':where(.wbterm-cur){display:inline-block;vertical-align:top;min-width:1ch;height:var(--wt-lh,15px);background:var(--wt-cur,#1192F0);color:var(--wt-cur-fg,#1D252D);border-radius:1px}',
+		':where(.wbterm:not(.legacy) .wbterm-view.focus:not(.typing) .wbterm-cur){animation:wbterm-blink 1.05s steps(1) infinite}',
+		':where(.wbterm:not(.legacy) .wbterm-view:not(.focus) .wbterm-cur){background:transparent;color:inherit;box-shadow:inset 0 0 0 1px var(--wt-cur,#1192F0)}',
+		':where(.wbterm.legacy .wbterm-cur){border-radius:0;background:#FF82C6!important;color:#000000;box-shadow:none!important;animation:none!important}',
 		':where(.wbterm-ime){position:absolute;top:0;left:0;width:1px;height:1em;opacity:0;padding:0;margin:0;border:0;resize:none;overflow:hidden;pointer-events:none;background:transparent;color:transparent}',
-		':where(.wbterm-probe){position:absolute;top:0;left:0;visibility:hidden;pointer-events:none;white-space:pre;font-family:var(--wt-font);font-size:var(--wt-fs,13px);line-height:1.25;font-feature-settings:"liga" 0,"calt" 0}',
-		'@keyframes wbterm-blink{0%,49.9%{background:var(--wt-cur,#1192F0);color:var(--wt-cur-fg,#181F26)}50%,100%{background:transparent;color:inherit}}',
-		'@keyframes wbterm-pulse{0%,100%{opacity:1}50%{opacity:.35}}'
+		':where(.wbterm-probe){position:absolute;top:0;left:0;visibility:hidden;pointer-events:none;white-space:pre;font-family:var(--wt-font);font-size:var(--wt-fs,12px);line-height:1.25;font-feature-settings:"liga" 0,"calt" 0}',
+		'@keyframes wbterm-blink{0%,49.9%{background:var(--wt-cur,#1192F0);color:var(--wt-cur-fg,#1D252D)}50%,100%{background:transparent;color:inherit}}'
 	].join('\n');
 
 	const style = E('style', { 'id': 'wbterm-style' }, [ css ]);
@@ -393,15 +415,17 @@ function createXtermEngine(Ctor, host, cb) {
 	host.appendChild(probe);
 
 	const term = new Ctor({
-		cursorBlink: true,
+		cursorBlink: !wb.legacy,
 		fontFamily,
 		fontSize: curFontSize,
 		lineHeight: 1.2,
-		scrollback: 3000,
+		scrollback: scrollbackLimit(),
 		theme: xtermTheme(pal)
 	});
 
 	term.open(host);
+
+	const isAltScreen = () => term.buffer?.active?.type === 'alternate';
 
 	const d1 = term.onData((data) => cb.onData(data));
 	const d2 = term.onResize(({ cols, rows }) => cb.onResize(cols, rows));
@@ -412,6 +436,58 @@ function createXtermEngine(Ctor, host, cb) {
 			return true;
 
 		const k = ev.key.toLowerCase();
+
+		if (ev.ctrlKey && !ev.shiftKey && !ev.altKey && !ev.metaKey && ev.key == 'Insert') {
+			ev.preventDefault();
+			ev.stopPropagation();
+			cb.onCopy();
+
+			return false;
+		}
+
+		if (!ev.ctrlKey && ev.shiftKey && !ev.altKey && !ev.metaKey) {
+			if (ev.key == 'Insert') {
+				ev.preventDefault();
+				ev.stopPropagation();
+				cb.onPaste();
+
+				return false;
+			}
+
+			if (!isAltScreen()) {
+				if (ev.key == 'PageUp') {
+					ev.preventDefault();
+					ev.stopPropagation();
+					try { term.scrollPages(-1); } catch (e) {}
+
+					return false;
+				}
+
+				if (ev.key == 'PageDown') {
+					ev.preventDefault();
+					ev.stopPropagation();
+					try { term.scrollPages(1); } catch (e) {}
+
+					return false;
+				}
+
+				if (ev.key == 'ArrowUp') {
+					ev.preventDefault();
+					ev.stopPropagation();
+					try { term.scrollLines(-1); } catch (e) {}
+
+					return false;
+				}
+
+				if (ev.key == 'ArrowDown') {
+					ev.preventDefault();
+					ev.stopPropagation();
+					try { term.scrollLines(1); } catch (e) {}
+
+					return false;
+				}
+			}
+		}
 
 		if (ev.ctrlKey && ev.shiftKey && !ev.altKey && !ev.metaKey) {
 			if (k == 'c') {
@@ -453,9 +529,16 @@ function createXtermEngine(Ctor, host, cb) {
 			ev.stopPropagation();
 	};
 	const onContext = (ev) => { ev.preventDefault(); cb.onContextMenu(ev); };
+	const onAuxClick = (ev) => {
+		if (ev.button === 1) {
+			ev.preventDefault();
+			cb.onPaste();
+		}
+	};
 
 	host.addEventListener('keydown', onKeyBubble);
 	host.addEventListener('contextmenu', onContext);
+	host.addEventListener('auxclick', onAuxClick);
 
 	function measureCell() {
 		const dims = term._core?._renderService?.dimensions;
@@ -511,8 +594,49 @@ function createXtermEngine(Ctor, host, cb) {
 		getSize: () => ({ cols: term.cols, rows: term.rows }),
 		getSelection: () => term.getSelection() || '',
 		hasSelection: () => term.hasSelection ? term.hasSelection() : !!(term.getSelection()),
+		isAltScreen,
+		getScreenText() {
+			const buf = term.buffer?.active;
+
+			if (!buf)
+				return '';
+
+			const start = buf.viewportY ?? buf.baseY ?? 0;
+			const end = Math.min(buf.length, start + term.rows);
+			const lines = [];
+
+			for (let i = start; i < end; i++)
+				lines.push((buf.getLine(i)?.translateToString(true) || '').replace(/\s+$/, ''));
+
+			return trimTrailingBlankLines(lines).join('\n');
+		},
+		getAllText() {
+			const buf = term.buffer?.active;
+
+			if (!buf)
+				return '';
+
+			const lines = [];
+
+			for (let i = 0; i < buf.length; i++)
+				lines.push((buf.getLine(i)?.translateToString(true) || '').replace(/\s+$/, ''));
+
+			return trimTrailingBlankLines(lines).join('\n');
+		},
+		scrollLines(delta) {
+			if (!isAltScreen()) {
+				try { term.scrollLines(delta); } catch (e) {}
+			}
+		},
+		scrollPages(delta) {
+			if (!isAltScreen()) {
+				try { term.scrollPages(delta); } catch (e) {}
+			}
+		},
 		isBracketedPaste: () => !!(term.modes?.bracketedPasteMode),
 		applyTheme(p, ff, fs) {
+			const maxSb = scrollbackLimit();
+
 			curFontSize = fs;
 			applyPaletteVars(host, p, ff, fs);
 
@@ -521,11 +645,15 @@ function createXtermEngine(Ctor, host, cb) {
 					term.options.theme = xtermTheme(p);
 					term.options.fontFamily = ff;
 					term.options.fontSize = fs;
+					term.options.cursorBlink = !wb.legacy;
+					term.options.scrollback = maxSb;
 				}
 				else if (term.setOption) {
 					term.setOption('theme', xtermTheme(p));
 					term.setOption('fontFamily', ff);
 					term.setOption('fontSize', fs);
+					term.setOption('cursorBlink', !wb.legacy);
+					term.setOption('scrollback', maxSb);
 				}
 			}
 			catch (e) {}
@@ -535,6 +663,7 @@ function createXtermEngine(Ctor, host, cb) {
 		destroy() {
 			host.removeEventListener('keydown', onKeyBubble);
 			host.removeEventListener('contextmenu', onContext);
+			host.removeEventListener('auxclick', onAuxClick);
 			d1?.dispose?.();
 			d2?.dispose?.();
 			d3?.dispose?.();
@@ -1310,11 +1439,22 @@ function createBuiltinEngine(host, cb) {
 
 			if (c === curCol) {
 				const sp = document.createElement('span');
+				const rfl = row.fl[c];
 
 				sp.className = 'wbterm-cur';
 				sp.textContent = row.ch[c] || ' ';
 				if (row.w[c] === 2)
 					sp.style.minWidth = '2ch';
+				if (rfl & 1)
+					sp.style.fontWeight = '700';
+				if (rfl & 4)
+					sp.style.fontStyle = 'italic';
+				if ((rfl & 8) && (rfl & 64))
+					sp.style.textDecoration = 'underline line-through';
+				else if (rfl & 8)
+					sp.style.textDecoration = 'underline';
+				else if (rfl & 64)
+					sp.style.textDecoration = 'line-through';
 				frag.appendChild(sp);
 				c += row.w[c] === 2 ? 2 : 1;
 				continue;
@@ -1390,7 +1530,9 @@ function createBuiltinEngine(host, cb) {
 			pendingSb = [];
 			sbEl.appendChild(frag);
 
-			while (sbEl.childElementCount > MAX_SCROLLBACK)
+			const maxSb = scrollbackLimit();
+
+			while (sbEl.childElementCount > maxSb)
 				sbEl.firstElementChild.remove();
 		}
 
@@ -1632,11 +1774,75 @@ function createBuiltinEngine(host, cb) {
 		return null;
 	}
 
+	function rowToText(row) {
+		let end = row.ch.length - 1;
+
+		while (end >= 0 && (row.ch[end] === ' ' || row.ch[end] === '') && row.w[end] <= 1)
+			end--;
+
+		let s = '';
+
+		for (let c = 0; c <= end; c++) {
+			if (row.w[c] === 0)
+				continue;
+
+			s += row.ch[c] || ' ';
+		}
+
+		return s.replace(/\s+$/, '');
+	}
+
+	function scrollLines(delta) {
+		if (altActive)
+			return;
+
+		const maxTop = Math.max(0, scrollEl.scrollHeight - scrollEl.clientHeight);
+
+		scrollEl.scrollTop = wb.clamp(scrollEl.scrollTop + delta * cellH, 0, maxTop);
+		scrollPinned = (scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight) <= cellH * 1.5;
+	}
+
+	function scrollPages(delta) {
+		if (altActive)
+			return;
+
+		const step = Math.max(1, rows - 1) * cellH;
+		const maxTop = Math.max(0, scrollEl.scrollHeight - scrollEl.clientHeight);
+
+		scrollEl.scrollTop = wb.clamp(scrollEl.scrollTop + delta * step, 0, maxTop);
+		scrollPinned = (scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight) <= cellH * 1.5;
+	}
+
 	const onKeyDown = (ev) => {
 		if (composing || ev.isComposing || ev.keyCode === 229)
 			return;
 
 		const low = ev.key.toLowerCase();
+
+		if (ev.ctrlKey && !ev.shiftKey && !ev.altKey && !ev.metaKey && ev.key === 'Insert') {
+			ev.preventDefault();
+			ev.stopPropagation();
+			cb.onCopy();
+
+			return;
+		}
+
+		if (!ev.ctrlKey && ev.shiftKey && !ev.altKey && !ev.metaKey) {
+			if (ev.key === 'Insert') {
+				ev.preventDefault();
+				ev.stopPropagation();
+				cb.onPaste();
+
+				return;
+			}
+
+			if (!altActive) {
+				if (ev.key === 'PageUp') { ev.preventDefault(); ev.stopPropagation(); scrollPages(-1); return; }
+				if (ev.key === 'PageDown') { ev.preventDefault(); ev.stopPropagation(); scrollPages(1); return; }
+				if (ev.key === 'ArrowUp') { ev.preventDefault(); ev.stopPropagation(); scrollLines(-1); return; }
+				if (ev.key === 'ArrowDown') { ev.preventDefault(); ev.stopPropagation(); scrollLines(1); return; }
+			}
+		}
 
 		if (ev.ctrlKey && ev.shiftKey && !ev.altKey && !ev.metaKey) {
 			if (low === 'c') { ev.preventDefault(); ev.stopPropagation(); cb.onCopy(); return; }
@@ -1685,10 +1891,35 @@ function createBuiltinEngine(host, cb) {
 		if (dist < 4 && !getSelectionText())
 			ime.focus({ preventScroll: true });
 	};
+	const onAuxClick = (ev) => {
+		if (ev.button === 1) {
+			ev.preventDefault();
+			cb.onPaste();
+		}
+	};
+	const onWheel = (ev) => {
+		if (!altActive || ev.shiftKey || ev.ctrlKey)
+			return;
+
+		const dy = ev.deltaY || 0;
+
+		if (!dy)
+			return;
+
+		ev.preventDefault();
+
+		const steps = Math.max(1, Math.min(5, Math.round(Math.abs(dy) / 33)));
+		const seq = (appCursor ? '\x1bO' : '\x1b[') + (dy > 0 ? 'B' : 'A');
+
+		for (let i = 0; i < steps; i++)
+			cb.onData(seq);
+	};
 	const onContext = (ev) => { ev.preventDefault(); cb.onContextMenu(ev); };
 
 	scrollEl.addEventListener('pointerdown', onPointerDown);
 	scrollEl.addEventListener('pointerup', onPointerUp);
+	scrollEl.addEventListener('auxclick', onAuxClick);
+	scrollEl.addEventListener('wheel', onWheel, { passive: false });
 	scrollEl.addEventListener('contextmenu', onContext);
 
 	function getSelectionText() {
@@ -1743,8 +1974,58 @@ function createBuiltinEngine(host, cb) {
 		getSize: () => ({ cols, rows }),
 		getSelection: getSelectionText,
 		hasSelection: () => !!getSelectionText(),
+		isAltScreen: () => altActive,
+		getScreenText() {
+			if (rafId) {
+				cancelAnimationFrame(rafId);
+				flush();
+			}
+
+			if (altActive || scrollPinned)
+				return trimTrailingBlankLines(grid.map(rowToText)).join('\n');
+
+			const sbCount = sbEl.childElementCount;
+			const total = sbCount + rows;
+			const first = wb.clamp(Math.floor(scrollEl.scrollTop / Math.max(1, cellH)), 0, Math.max(0, total - 1));
+			const last = Math.min(total, first + rows);
+			const lines = [];
+
+			for (let idx = first; idx < last; idx++) {
+				if (idx < sbCount)
+					lines.push((sbEl.children[idx]?.textContent || '').replace(/\s+$/, ''));
+				else
+					lines.push(rowToText(grid[idx - sbCount]));
+			}
+
+			return trimTrailingBlankLines(lines).join('\n');
+		},
+		getAllText() {
+			if (rafId) {
+				cancelAnimationFrame(rafId);
+				flush();
+			}
+
+			const lines = [];
+
+			if (!altActive) {
+				for (let i = 0; i < sbEl.childElementCount; i++)
+					lines.push((sbEl.children[i]?.textContent || '').replace(/\s+$/, ''));
+			}
+
+			for (let r = 0; r < grid.length; r++)
+				lines.push(rowToText(grid[r]));
+
+			return trimTrailingBlankLines(lines).join('\n');
+		},
+		scrollLines,
+		scrollPages,
 		isBracketedPaste: () => bracketedPaste,
 		applyTheme(p, fontFamily, fontSize) {
+			const maxSb = scrollbackLimit();
+
+			while (sbEl.childElementCount > maxSb)
+				sbEl.firstElementChild.remove();
+
 			applyPaletteVars(host, p, fontFamily, fontSize);
 			fit();
 			scheduleRender();
@@ -1756,6 +2037,8 @@ function createBuiltinEngine(host, cb) {
 			scrollEl.removeEventListener('scroll', onScroll);
 			scrollEl.removeEventListener('pointerdown', onPointerDown);
 			scrollEl.removeEventListener('pointerup', onPointerUp);
+			scrollEl.removeEventListener('auxclick', onAuxClick);
+			scrollEl.removeEventListener('wheel', onWheel);
 			scrollEl.removeEventListener('contextmenu', onContext);
 			ime.removeEventListener('keydown', onKeyDown);
 			ime.removeEventListener('focus', onFocus);
@@ -1774,6 +2057,25 @@ function open(win, opts) {
 	if (!body)
 		throw new Error('wb.term: missing window container');
 
+	const mdiWin = typeof(win?.setSize) == 'function' ? win : (typeof(win?.win?.setSize) == 'function' ? win.win : null);
+
+	if (mdiWin && !mdiWin.expanded && !wb.store('geo')?.['@terminal']) {
+		const rect = typeof(mdiWin.rect) == 'function' ? mdiWin.rect() : null;
+
+		if (rect && rect.w >= 750 && typeof(mdiWin.limits) == 'function') {
+			const lim = mdiWin.limits();
+			const headH = mdiWin.head?.offsetHeight || 28;
+			const headW = typeof(mdiWin.headWidth) == 'function' ? mdiWin.headWidth() : 200;
+			const minH = typeof(mdiWin.minH) == 'function' ? mdiWin.minH() : 240;
+
+			mdiWin.setSize(
+				Math.min(Math.max(DEFAULT_WIDTH + 2, headW), lim.w - 24),
+				wb.clamp(DEFAULT_HEIGHT + headH + 1, minH, lim.h - 24)
+			);
+			mdiWin.layout?.();
+		}
+	}
+
 	const encoder = new TextEncoder();
 	let ws = null, engine = null, ro = null;
 	let destroyed = false, connId = 0, statusState = 'connecting';
@@ -1783,7 +2085,8 @@ function open(win, opts) {
 	function setWindowTitle(t) {
 		termTitle = t || '';
 
-		const full = tr('Terminal') + (termTitle ? ' — ' + termTitle : '');
+		const sep = wb.legacy ? ' - ' : ' \u2014 ';
+		const full = tr('Terminal') + (termTitle ? sep + termTitle : '');
 
 		if (typeof(win?.setTitle) == 'function')
 			win.setTitle(full);
@@ -1794,22 +2097,8 @@ function open(win, opts) {
 			win.r.title = full;
 	}
 
-	/* Compact WinBox 4 toolbar */
-	const dotEl = E('i', { 'class': 'wbterm-dot busy' });
-	const stTextEl = E('span', { 'class': 'wbterm-st' }, [ tr('Connecting...') ]);
-	const statusEl = E('span', { 'class': 'wbterm-status' }, [ dotEl, stTextEl ]);
-	const dimEl = E('span', { 'class': 'wbterm-dim' }, [ '80\u00D724' ]);
-
-	function setStatus(state, text, tip) {
+	function setStatus(state) {
 		statusState = state;
-		dotEl.className = 'wbterm-dot ' + (state == 'connected' ? 'ok' : state == 'connecting' ? 'busy' : 'err');
-		stTextEl.textContent = text;
-		statusEl.title = tip || text;
-		reconnBtn.classList.toggle('accent', state == 'disconnected');
-	}
-
-	function updateDim(cols, rows) {
-		dimEl.textContent = cols + '\u00D7' + rows;
 	}
 
 	function sendInput(str) {
@@ -1825,8 +2114,6 @@ function open(win, opts) {
 	}
 
 	function sendResize(cols, rows, immediate) {
-		updateDim(cols, rows);
-
 		if (!ws || ws.readyState !== WebSocket.OPEN || cols <= 0 || rows <= 0)
 			return;
 
@@ -1872,6 +2159,24 @@ function open(win, opts) {
 		return ok;
 	}
 
+	async function doCopyScreen() {
+		const text = engine?.getScreenText?.() || '';
+
+		if (!text)
+			return false;
+
+		return wb.copyText(text);
+	}
+
+	async function doCopyAll() {
+		const text = engine?.getAllText?.() || '';
+
+		if (!text)
+			return false;
+
+		return wb.copyText(text);
+	}
+
 	async function doPaste() {
 		if (navigator.clipboard?.readText) {
 			try {
@@ -1908,64 +2213,27 @@ function open(win, opts) {
 
 	function showContextMenu(ev) {
 		const hasSel = !!(engine?.hasSelection?.() || window.getSelection()?.toString());
-		const items = [
-			{ text: tr('Copy'), icon: 'copy', shortcut: 'Ctrl+Shift+C', enabled: hasSel, click: doCopy },
-			{ text: tr('Paste'), icon: wb.hasIcon('paste') ? 'paste' : 'import', shortcut: 'Ctrl+Shift+V', click: doPaste },
-			'-',
-			{ text: tr('Clear'), icon: 'clear', click: doClear },
-			{ text: tr('Reconnect'), icon: wb.hasIcon('refresh') ? 'refresh' : 'reload', click: reconnect }
-		];
+		const inAlt = !!(engine?.isAltScreen?.());
+		const items = [];
 
-		if (typeof(opts?.openConfig) == 'function') {
-			items.push('-', { text: tr('Settings'), icon: 'system', click: () => opts.openConfig('admin/system/ttyd/config') });
-		}
+		if (hasSel)
+			items.push({ text: tr('Copy'), click: doCopy });
+
+		items.push({ text: tr('Copy Screen'), click: doCopyScreen });
+
+		if (!inAlt)
+			items.push({ text: tr('Copy All'), click: doCopyAll });
+
+		items.push('-', { text: tr('Paste'), click: doPaste });
+
+		if (statusState == 'disconnected')
+			items.push('-', { text: tr('Reconnect'), click: reconnect });
 
 		wb.menu(ev.clientX, ev.clientY, items);
 	}
 
-	const reconnBtn = wb.btn({
-		icon: wb.hasIcon('refresh') ? 'refresh' : 'reload',
-		text: tr('Reconnect'),
-		cls: 'flat',
-		title: tr('Reconnect'),
-		click: () => reconnect()
-	});
-	const clearBtn = wb.btn({
-		icon: 'clear',
-		text: tr('Clear'),
-		cls: 'flat',
-		title: tr('Clear'),
-		click: doClear
-	});
-	const copyBtn = wb.btn({
-		icon: 'copy',
-		text: tr('Copy'),
-		cls: 'flat',
-		title: tr('Copy') + ' (Ctrl+Shift+C)',
-		click: doCopy
-	});
-	const pasteBtn = wb.btn({
-		icon: wb.hasIcon('paste') ? 'paste' : 'import',
-		text: tr('Paste'),
-		cls: 'flat',
-		title: tr('Paste') + ' (Ctrl+Shift+V)',
-		click: doPaste
-	});
-	const settingsBtn = typeof(opts?.openConfig) == 'function' ? wb.btn({
-		icon: 'system',
-		text: tr('Settings'),
-		cls: 'flat',
-		title: tr('Settings'),
-		click: () => opts.openConfig('admin/system/ttyd/config')
-	}) : null;
-
-	const bar = E('div', { 'class': 'wbterm-bar' }, [
-		reconnBtn, clearBtn, E('span', { 'class': 'vl' }), copyBtn, pasteBtn,
-		settingsBtn ? E('span', { 'class': 'vl' }) : '', settingsBtn || '',
-		E('span', { 'class': 'sp' }), statusEl, dimEl
-	]);
 	const viewEl = E('div', { 'class': 'wbterm-view' });
-	const root = E('div', { 'class': 'wbterm' }, [ bar, viewEl ]);
+	const root = E('div', { 'class': 'wbterm' + (wb.legacy ? ' legacy' : '') }, [ viewEl ]);
 
 	body.replaceChildren(root);
 
@@ -2011,8 +2279,6 @@ function open(win, opts) {
 
 		const size = engine ? engine.fit() : { cols: 80, rows: 24 };
 
-		updateDim(size.cols, size.rows);
-
 		const outDecoder = new TextDecoder('utf-8');
 		const titleDecoder = new TextDecoder('utf-8');
 		let sock, hadError = false, opened = false;
@@ -2047,7 +2313,6 @@ function open(win, opts) {
 
 			lastSentCols = cur.cols;
 			lastSentRows = cur.rows;
-			updateDim(cur.cols, cur.rows);
 			sock.send(JSON.stringify({ AuthToken: cfg.token, columns: cur.cols, rows: cur.rows }));
 			setStatus('connected', tr('Connected'), cfg.wsUrl);
 			engine?.focus();
@@ -2148,6 +2413,7 @@ function open(win, opts) {
 		if (destroyed || !engine)
 			return;
 
+		root.classList.toggle('legacy', !!wb.legacy);
 		engine.applyTheme(currentPalette(), monoFontFamily(), terminalFontSize());
 
 		const sz = engine.getSize();
@@ -2250,6 +2516,8 @@ function open(win, opts) {
 		reconnect,
 		clear: doClear,
 		copy: doCopy,
+		copyScreen: doCopyScreen,
+		copyAll: doCopyAll,
 		paste: doPaste,
 		focus: () => engine?.focus(),
 		fit: triggerFit,
@@ -2258,6 +2526,6 @@ function open(win, opts) {
 	};
 }
 
-const api = { open, probeConfig };
+const api = { open, probeConfig, DEFAULT_WIDTH, DEFAULT_HEIGHT };
 
 return baseclass.extend({ __init__() { this.api = api; } });

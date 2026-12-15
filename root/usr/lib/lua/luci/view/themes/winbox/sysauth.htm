@@ -25,15 +25,32 @@
 	local http = require "luci.http"
 	local disp = require "luci.dispatcher"
 	local sys = require "luci.sys"
+	local util = require "luci.util"
 	local i18n = require "luci.i18n"
 	local tr = translate or i18n.translate or function(s) return s end
+	local ok_b, boardinfo = pcall(util.ubus, "system", "board")
+	if not ok_b or type(boardinfo) ~= "table" then boardinfo = {} end
+	local ok_i, sysinfo = pcall(util.ubus, "system", "info")
+	if not ok_i or type(sysinfo) ~= "table" then sysinfo = {} end
+	local ok_n, netdevs = pcall(util.ubus, "network.device", "status")
+	if not ok_n or type(netdevs) ~= "table" then netdevs = {} end
+	local raw_mac = (type(netdevs["br-lan"]) == "table" and netdevs["br-lan"].macaddr)
+		or (type(netdevs["eth0"]) == "table" and netdevs["eth0"].macaddr)
+		or fs.readfile("/sys/class/net/br-lan/address")
+		or fs.readfile("/sys/class/net/eth0/address")
+		or ""
+	local mac = tostring(raw_mac):gsub("%s+", ""):upper()
+	local media_url = media or "/luci-static/winbox"
 	local res_url = resource or "/luci-static/resources"
 	local docroot = (http.getenv and http.getenv("DOCUMENT_ROOT")) or "/www"
 	local has_luci_js = fs.access(docroot .. res_url .. "/luci.js") or fs.access("/www/luci-static/resources/luci.js")
 	local req_uri = (http.getenv and http.getenv("REQUEST_URI")) or REQUEST_URI or (disp.build_url and disp.build_url()) or ""
 	local cred_err = (fuser ~= nil and fuser ~= "" and not auth_plugin)
 	local status_err = cred_err or (auth_plugin ~= nil and auth_plugin ~= "")
-	local hostname = (sys.hostname and sys.hostname()) or "?"
+	local hostname = boardinfo.hostname or (sys.hostname and sys.hostname()) or "?"
+	local board_model = boardinfo.model or ""
+	local board_rel = (type(boardinfo.release) == "table" and (boardinfo.release.version or boardinfo.release.description)) or ""
+	local uptime_str = tostring(sysinfo.uptime or "")
 
 	local function esc(s)
 		if pcdata then return pcdata(tostring(s or "")) end
@@ -44,20 +61,24 @@
 -%>
 <%+header%>
 <% if has_luci_js then -%>
-<div class="wbl-top"><span id="wbl-brand"></span><span id="wbl-set"></span></div>
-<div class="wbl">
+<header class="wbl-top">
+	<span id="wbl-brand">
+		<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M28 3.3a8 8 0 0 1 8 0l18.6 10.7a8 8 0 0 1 4 6.9v22.2a8 8 0 0 1-4 6.9L36 60.7a8 8 0 0 1-8 0L9.4 50a8 8 0 0 1-4-6.9V20.9a8 8 0 0 1 4-6.9ZM14.61 26.61a24.6 24.6 0 0 1 34.78 0 2.1 2.1 0 0 1-2.97 2.97 20.4 20.4 0 0 0-28.84 0 2.1 2.1 0 0 1-2.97-2.97ZM21.68 33.68a14.6 14.6 0 0 1 20.64 0 2.1 2.1 0 0 1-2.97 2.97 10.4 10.4 0 0 0-14.7 0 2.1 2.1 0 0 1-2.97-2.97ZM28 44a4 4 0 1 1 8 0 4 4 0 1 1-8 0Z"/></svg>
+		<b>OpenWrt</b>
+	</span>
+	<span id="wbl-set"></span>
+</header>
+<div class="wbl" id="wbl-modern" data-media="<%= esc(media_url) %>" data-hostname="<%= esc(hostname) %>" data-board="<%= esc(board_model) %>" data-release="<%= esc(board_rel) %>" data-mac="<%= esc(mac) %>" data-uptime="<%= esc(uptime_str) %>">
 	<form class="wbl-form" method="post" action="<%= esc(req_uri) %>" id="wbl-form">
-		<div class="wbl-logo" id="wbl-logo"></div>
+		<div class="wbl-logo" id="wbl-logo"><img class="wbl-hero" id="wbl-hero" src="<%= esc(media_url) %>/login-dark.png" alt="" /></div>
 		<div class="wbl-grid">
 			<div class="st<%= status_err and ' err' or '' %>" id="wbl-status" data-error="<%= cred_err and 1 or 0 %>"<% if auth_plugin then %> data-auth-plugin="1"<% end %><% if auth_message then %> data-auth-msg="1"<% end %>><% if cred_err then %><%:Invalid username and/or password! Please try again.%><% if auth_message then %> <%= esc(auth_message) %><% end %><% elseif auth_message then %><%= esc(auth_message) %><% end %></div>
 			<label for="wbl-host" data-t="Connect to">Connect to</label>
 			<input class="wbf" id="wbl-host" type="text" spellcheck="false" autocomplete="off" />
 			<label for="luci_username" data-t="Login"><%:Username%></label>
-			<input class="wbf half" name="luci_username" id="luci_username" type="text" autocomplete="username" value="<%= esc(duser or '') %>" />
+			<input class="wbf" name="luci_username" id="luci_username" type="text" autocomplete="username" value="<%= esc(duser or '') %>" />
 			<label for="luci_password" data-t="Password"><%:Password%></label>
-			<div class="wbl-pw" id="wbl-pw">
-				<input class="wbf" name="luci_password" id="luci_password" type="password" autocomplete="current-password" autofocus />
-			</div>
+			<input class="wbf" name="luci_password" id="luci_password" type="password" autocomplete="current-password" autofocus />
 			<% if type(auth_fields) == "table" and #auth_fields > 0 then
 				for _, field in ipairs(auth_fields) do
 					if type(field) == "table" and field.name then %>
@@ -69,12 +90,18 @@
 			<% if auth_html then %>
 			<div class="auth-plugin" style="grid-column:1/-1"><%= auth_html %></div>
 			<% end %>
-			<label for="wbl-group" data-t="Group">Group</label>
-			<input class="wbf half" id="wbl-group" type="text" spellcheck="false" autocomplete="off" />
 			<label data-t="Workspace">Workspace</label>
 			<span id="wbl-ws"></span>
 			<div class="bt">
 				<button type="submit" class="wbb accent w64" id="wbl-go"><span class="tx" data-t="Connect"><%:Log in%></span></button>
+				<label class="wbc"><input type="checkbox" id="wbl-opennew" /> <span data-t="open in new">open in new</span></label>
+			</div>
+			<div class="wbl-hr" role="separator"></div>
+			<label for="wbl-group" data-t="Group">Group</label>
+			<input class="wbf" id="wbl-group" type="text" spellcheck="false" autocomplete="off" />
+			<label for="wbl-note" data-t="Comment">Comment</label>
+			<input class="wbf" id="wbl-note" type="text" spellcheck="false" autocomplete="off" />
+			<div class="bt">
 				<button type="button" class="wbb" id="wbl-save"><span class="tx" data-t="Save to list">Save to list</span></button>
 			</div>
 		</div>
@@ -86,10 +113,22 @@
 	<%		end
 		end
 	end %>
-	<div class="wbl-side"><div class="hd"><div class="wbtabs"><button type="button" class="on" data-t="Saved">Saved</button></div></div></div>
+	<section class="wbl-side">
+		<div class="hd">
+			<div class="wbtabs">
+				<button type="button" class="on" data-wbtab="saved" data-t="Saved">Saved</button>
+				<button type="button" data-wbtab="neighbors" data-t="Neighbors">Neighbors</button>
+			</div>
+		</div>
+	</section>
 </div>
 <script>
 	(function() {
+		var h = document.getElementById('wbl-hero');
+		if (h) {
+			var dark = document.documentElement.getAttribute('data-darkmode') === 'true';
+			h.src = '<%= esc(media_url) %>/' + (dark ? 'login-dark.png' : 'login-light.png');
+		}
 		var k = 'wb.samesite.retry';
 
 		if (location.protocol === 'https:' && document.referrer) {
@@ -122,28 +161,28 @@
 </script>
 <% else -%>
 <style>
-	.wbl-classic { display: flex; align-items: center; justify-content: center; min-height: calc(100vh - 40px); padding: 16px; }
-	.wbl-classic .wbl-form { width: 100%; max-width: 440px; padding: 28px 32px; background: var(--frame); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shblur); }
-	.wbl-classic .wbl-grid > .half, .wbl-classic .wbl-grid .wbl-pw { width: 100%; }
+	.wbl-classic { display: flex; align-items: center; justify-content: center; min-height: calc(100vh - 30px); padding: 16px; }
+	.wbl-classic .wbl-form { width: 100%; max-width: 460px; padding: 20px 28px 28px; background: var(--frame); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shblur); }
 </style>
-<div class="wbl-top">
-	<span><b style="font-size:calc(17 * var(--f));line-height:24px;color:var(--laccent)">OpenWrt</b> <span style="color:var(--fade);margin-left:6px"><%= esc(hostname) %></span></span>
-	<button type="button" class="wbb flat" onclick="if(window.WBClassic)WBClassic.toggleDark()" title="Theme">&#9680;</button>
-</div>
+<header class="wbl-top">
+	<span id="wbl-brand">
+		<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M28 3.3a8 8 0 0 1 8 0l18.6 10.7a8 8 0 0 1 4 6.9v22.2a8 8 0 0 1-4 6.9L36 60.7a8 8 0 0 1-8 0L9.4 50a8 8 0 0 1-4-6.9V20.9a8 8 0 0 1 4-6.9ZM14.61 26.61a24.6 24.6 0 0 1 34.78 0 2.1 2.1 0 0 1-2.97 2.97 20.4 20.4 0 0 0-28.84 0 2.1 2.1 0 0 1-2.97-2.97ZM21.68 33.68a14.6 14.6 0 0 1 20.64 0 2.1 2.1 0 0 1-2.97 2.97 10.4 10.4 0 0 0-14.7 0 2.1 2.1 0 0 1-2.97-2.97ZM28 44a4 4 0 1 1 8 0 4 4 0 1 1-8 0Z"/></svg>
+		<b>OpenWrt</b>
+		<span style="color:var(--fade);margin-left:4px"><%= esc(hostname) %></span>
+	</span>
+	<button type="button" class="wbb flat" onclick="if(window.WBClassic){WBClassic.toggleDark();var h=document.getElementById('wbl-hero');if(h)h.src='<%= esc(media_url) %>/'+(document.documentElement.getAttribute('data-darkmode')==='true'?'login-dark.png':'login-light.png');}" title="Theme">&#9680;</button>
+</header>
 <div class="wbl-classic">
 	<form class="wbl-form" method="post" action="<%= esc(req_uri) %>" id="wbl-form">
 		<div class="wbl-logo">
-			<svg viewBox="0 0 160 170" width="100%" aria-hidden="true"><defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#58c6ea"/><stop offset=".5" stop-color="#1178c8"/><stop offset="1" stop-color="#152c5e"/></linearGradient><linearGradient id="b" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd0f0"/><stop offset="1" stop-color="#1b57b4"/></linearGradient></defs><path d="M72 6a16 16 0 0 1 16 0l57 33a16 16 0 0 1 8 14v64a16 16 0 0 1-8 14l-57 33a16 16 0 0 1-16 0L15 131a16 16 0 0 1-8-14V53a16 16 0 0 1 8-14z" fill="none" stroke="url(#b)" stroke-width="2.5"/><path d="M73 25a14 14 0 0 1 14 0l42 24a14 14 0 0 1 7 12v48a14 14 0 0 1-7 12l-42 24a14 14 0 0 1-14 0l-42-24a14 14 0 0 1-7-12V61a14 14 0 0 1 7-12z" fill="url(#a)"/><g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"><path d="M50 78a43 43 0 0 1 60 0M61.5 91a26 26 0 0 1 37 0"/></g><circle cx="80" cy="107" r="6.5" fill="#fff"/></svg>
+			<img class="wbl-hero" id="wbl-hero" src="<%= esc(media_url) %>/login-dark.png" alt="" />
 		</div>
 		<div class="wbl-grid">
 			<div class="st<%= cred_err and ' err' or '' %>" id="wbl-status" data-error="<%= cred_err and 1 or 0 %>"><% if cred_err then %><%:Invalid username and/or password! Please try again.%><% end %></div>
 			<label for="luci_username"><%:Username%></label>
 			<input class="wbf" name="luci_username" id="luci_username" type="text" autocomplete="username" value="<%= esc(duser or 'root') %>" />
 			<label for="luci_password"><%:Password%></label>
-			<div class="wbl-pw">
-				<input class="wbf" name="luci_password" id="luci_password" type="password" autocomplete="current-password" autofocus />
-				<button type="button" class="wbb flat" id="wbl-eye" tabindex="-1" title="Show password">&#128065;</button>
-			</div>
+			<input class="wbf" name="luci_password" id="luci_password" type="password" autocomplete="current-password" autofocus />
 			<div class="bt">
 				<button type="submit" class="wbb accent w64" id="wbl-go"><span class="tx"><%:Log in%></span></button>
 			</div>
@@ -152,9 +191,9 @@
 </div>
 <script>
 	(function() {
-		var p = document.getElementById('luci_password'), e = document.getElementById('wbl-eye');
+		var h = document.getElementById('wbl-hero'), p = document.getElementById('luci_password');
+		if (h) h.src = '<%= esc(media_url) %>/' + (document.documentElement.getAttribute('data-darkmode') === 'true' ? 'login-dark.png' : 'login-light.png');
 		if (p) p.focus();
-		if (p && e) e.onclick = function() { p.type = p.type === 'password' ? 'text' : 'password'; };
 	})();
 </script>
 <% end -%>

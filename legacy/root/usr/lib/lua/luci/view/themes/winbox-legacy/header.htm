@@ -14,7 +14,7 @@
 		end
 	end
 
-	local ver = '2.0.1'
+	local ver = '2.0.2'
 	local sys = require "luci.sys"
 	local util = require "luci.util"
 	local http = require "luci.http"
@@ -73,6 +73,7 @@
 		<meta charset="utf-8">
 		<title><%= esc(strip(hostname .. (page_title and (" | " .. page_title) or ""))) %></title>
 		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<meta name="color-scheme" content="light">
 		<meta name="darkreader-lock">
 		<link rel="stylesheet" href="<%= esc(media_url) %>/cascade.css?v=<%= ver %>">
 		<link rel="icon" type="image/png" href="<%= esc(media_url) %>/logo.png">
@@ -89,7 +90,7 @@
 		<% if has_xhr_js then %>
 		<script src="<%= esc(res_url) %>/xhr.js?v=<%= ver %>"></script>
 		<% end %>
-		<% if has_cbi_js then %>
+		<% if has_cbi_js and not blank_page then %>
 		<script src="<%= esc(res_url) %>/cbi.js?v=<%= ver %>"></script>
 		<% end %>
 		<script>
@@ -119,10 +120,19 @@
 				};
 				WB.ready = function() { try { sessionStorage.removeItem('winbox.try.' + (window.name || 'top')); } catch (e) {} };
 				WB.start = function(name) {
+					var go = function() {
+						if (window.L && L.require)
+							L.require(name).then(name == 'winbox.shell' ? null : WB.ready, WB.retry);
+						else
+							WB.retry();
+					};
+
 					if (window.L && L.require)
-						L.require(name).then(name == 'winbox.shell' ? null : WB.ready, WB.retry);
+						go();
+					else if (d.readyState == 'loading')
+						d.addEventListener('DOMContentLoaded', go, { once: true });
 					else
-						WB.retry();
+						go();
 				};
 
 				<% if desktop then %>
@@ -194,6 +204,12 @@
 					return WB.host.loggedout();
 
 				r.className = 'wb-legacy <%= blank_page and 'wb-login' or 'wb-public' %>';
+				<% if blank_page then %>
+				window.addEventListener('unhandledrejection', function(e) {
+					if (e && e.reason && /RPC call to uci\//.test(String(e.reason.message || e.reason)))
+						e.preventDefault();
+				});
+				<% end %>
 				<% end %>
 			})(document, document.documentElement);
 		</script>
@@ -217,49 +233,61 @@
 		<% if has_xhr_js then %>
 		<script src="<%= esc(res_url) %>/xhr.js?v=<%= ver %>"></script>
 		<% end %>
-		<% if has_cbi_js then %>
+		<% if has_cbi_js and not blank_page then %>
 		<script src="<%= esc(res_url) %>/cbi.js?v=<%= ver %>"></script>
 		<% end %>
 		<style>
-			html.wb-classic, html.wb-classic body { height: 100%; overflow: hidden; background: #F0F0F0; }
-			.wbc-app { position: fixed; inset: 0; display: grid; grid-template: auto minmax(0, 1fr) auto / 156px minmax(0, 1fr); background: #F0F0F0; }
+			html.wb-classic, html.wb-classic body { height: 100%; overflow: hidden; background: #F0F0F0; color: #000000; }
+			.wbc-app { position: fixed; inset: 0; display: grid; grid-template: auto minmax(0, 1fr) auto / auto minmax(0, 1fr); background: #F0F0F0; color: #000000; }
 			.wbc-app.wbc-nomenu { grid-template-columns: minmax(0, 1fr); }
-			.wbc-hdr { grid-column: 1 / -1; grid-row: 1; display: flex; flex-direction: column; background: #F0F0F0; border-bottom: 1px solid #A0A0A0; min-width: 0; z-index: 25; }
-			.wbc-mbar { display: flex; align-items: center; height: 20px; padding: 0 3px; border-bottom: 1px solid #A0A0A0; gap: 2px; }
-			.wbc-mbar a { color: #000; text-decoration: none; padding: 1px 7px; line-height: 16px; }
-			.wbc-mbar a:hover { background: #4D4FCC; color: #FFF; }
-			.wbc-tbar { display: flex; align-items: center; gap: 4px; height: 26px; padding: 2px 4px; border-top: 1px solid #FFF; }
+			.wbc-hdr { grid-column: 1 / -1; grid-row: 1; display: flex; flex-direction: column; background: #F0F0F0; min-width: 0; z-index: 25; }
+			.wbc-mbar { display: flex; align-items: center; height: 20px; min-height: 20px; padding: 0 2px; background: #F0F0F0; border-bottom: 1px solid #A0A0A0; box-shadow: 0 1px 0 #FFFFFF; gap: 1px; user-select: none; }
+			.wbc-mbar a { display: inline-flex; align-items: center; height: 18px; padding: 0 7px; color: #000000; font-size: 11px; font-weight: 400; line-height: 16px; text-decoration: none; border: 1px solid transparent; }
+			.wbc-mbar a:hover { background: #F0F0F0; color: #000000; border-color: #FFFFFF #A0A0A0 #A0A0A0 #FFFFFF; }
+			.wbc-mbar a:active { background: #F0F0F0; color: #000000; border-color: #A0A0A0 #FFFFFF #FFFFFF #A0A0A0; }
+			.wbc-tbar { display: flex; align-items: center; gap: 2px; height: 29px; min-height: 29px; padding: 2px 4px; background: #F0F0F0; border-top: 1px solid #FFFFFF; border-bottom: 1px solid #FFFFFF; box-shadow: inset 0 -1px 0 #A0A0A0; min-width: 0; }
 			.wbc-tbar .burger { display: none; }
-			.wbc-tbar .title { font-weight: 700; color: #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
+			.wbc-tbar .ws { color: #000000; font-weight: 400; white-space: nowrap; padding: 0 2px; }
+			.wbc-tbar .vl { width: 2px; height: 18px; margin: 0 2px; border-left: 1px solid #A0A0A0; border-right: 1px solid #FFFFFF; background: none; flex: none; }
 			.wbc-tbar .sp { flex: 1; min-width: 0; }
-			.wbc-tbar #indicators { display: flex; align-items: center; gap: 4px; }
-			.wbc-left { grid-row: 2 / 4; grid-column: 1; position: relative; display: flex; flex-direction: column; background: #F0F0F0; border-right: 1px solid #A0A0A0; box-shadow: inset -1px 0 0 #FFF; padding: 2px 2px 2px 24px; min-height: 0; z-index: 20; }
+			.wbc-tbar #indicators { display: inline-flex; align-items: center; gap: 6px; margin-right: 4px; }
+			.wbc-left { grid-row: 2 / 4; grid-column: 1; position: relative; display: flex; flex-direction: column; min-width: 138px; width: max-content; max-width: 176px; background: #F0F0F0; border-right: 1px solid #000000; box-shadow: inset 0 1px 0 #AFAFAF, inset 0 2px 0 #F2F2F2; padding: 2px 2px 2px 24px; min-height: 0; z-index: 20; }
 			.wbc-menu { flex: 1; min-height: 0; overflow-y: auto; }
-			.wbc-ms { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 22px; border: 1px solid transparent; border-bottom-color: #DCDCDC; box-shadow: 0 1px 0 #FFF; margin-bottom: 1px; background: #F0F0F0; color: #000; font-size: 11px; font-weight: 400; padding: 0 6px; cursor: pointer; text-align: left; }
-			.wbc-ms:hover { border-color: #FFF #696969 #696969 #FFF; box-shadow: inset 1px 1px 0 #F1F1F1, inset -1px -1px 0 #A0A0A0; }
-			.wbc-ms::after { content: "\25B8"; font-size: 9px; color: #696969; }
-			.wbc-grp.open > .wbc-ms { border-color: #696969 #FFF #FFF #696969; box-shadow: inset 1px 1px 0 #A0A0A0; background: #E4E4E4; }
-			.wbc-grp.open > .wbc-ms::after { content: "\25BE"; }
+			.wbc-ms { position: relative; display: flex; align-items: center; width: 100%; height: 20px; min-height: 20px; max-height: 20px; border: 1px solid transparent; border-bottom-color: #DDDDDD; box-shadow: inset 0 -1px 0 #F3F3F3; margin: 0; background: #F0F0F0 !important; color: #000000 !important; font-size: 11px; font-weight: 400; padding: 0 18px 0 8px; cursor: pointer; text-align: left; white-space: nowrap; }
+			.wbc-ms:hover { border-color: #FFFFFF #A0A0A0 #A0A0A0 #FFFFFF; box-shadow: none; }
+			.wbc-ms::after { content: ""; position: absolute; right: 3px; top: 4px; width: 6px; height: 11px; background: var(--wb-sub-arrow) center no-repeat; image-rendering: pixelated; }
+			.wbc-grp.open > .wbc-ms, .wbc-ms:active { border-color: #A0A0A0 #FFFFFF #FFFFFF #A0A0A0; box-shadow: none; background: #F0F0F0 !important; }
+			.wbc-grp.open > .wbc-ms::after { transform: rotate(90deg); }
 			.wbc-grp:not(.open) > .wbc-sub { display: none; }
-			.wbc-mi { display: flex; align-items: center; height: 21px; padding: 0 6px 0 14px; color: #000; text-decoration: none; border: 1px solid transparent; border-bottom-color: #DCDCDC; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-			.wbc-mi.top { padding-left: 6px; }
-			.wbc-mi:hover { border-color: #FFF #696969 #696969 #FFF; box-shadow: inset 1px 1px 0 #F1F1F1, inset -1px -1px 0 #A0A0A0; color: #000; }
-			.wbc-mi.on { background: #4D4FCC; color: #FFF; font-weight: 400; }
-			.wbc-body { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; min-height: 0; min-width: 0; background: #A0A0A0; border: 1px solid; border-color: #707070 #BCBCBC #BCBCBC #707070; padding: 6px; }
+			.wbc-mi { display: flex; align-items: center; height: 20px; min-height: 20px; max-height: 20px; padding: 0 8px 0 14px; background: #F0F0F0 !important; color: #000000 !important; font-size: 11px; font-weight: 400; text-decoration: none; border: 1px solid transparent; border-bottom-color: #DDDDDD; box-shadow: inset 0 -1px 0 #F3F3F3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+			.wbc-mi.top { padding-left: 8px; }
+			.wbc-mi:hover { border-color: #FFFFFF #A0A0A0 #A0A0A0 #FFFFFF; box-shadow: none; color: #000000 !important; }
+			.wbc-mi:active, .wbc-mi.on { border-color: #A0A0A0 #FFFFFF #FFFFFF #A0A0A0; box-shadow: none; background: #F0F0F0 !important; color: #000000 !important; font-weight: 400; }
+			.wbc-body { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; min-height: 0; min-width: 0; background: #A0A0A0; border: 1px solid; border-color: #707070 #BDBDBD #BDBDBD #707070; padding: 6px; }
 			.wbc-app.wbc-nomenu .wbc-body, .wbc-app.wbc-nomenu .wbc-foot { grid-column: 1; }
-			.wbc-win { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #F0F0F0; border: 1px solid #000; padding: 1px; box-shadow: inset 1px 1px 0 #F5F5F5, inset -1px -1px 0 #A0A0A0; }
-			.wbc-win-hd { height: 21px; display: flex; align-items: center; gap: 5px; padding: 0 4px; background: #4D50CC; color: #FFF; box-shadow: inset 1px 1px 0 #8285DB; border-bottom: 0; flex: none; }
-			.wbc-tabs { flex: none; background: #F0F0F0; padding: 4px 6px 0; border-bottom: 1px solid #FFFFFF; overflow-x: auto; }
+			.wbc-win { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid #000000; padding: 3px; background: linear-gradient(#F0F0F0, #F0F0F0) content-box, #C0C0C0; box-shadow: inset 1px 1px 0 #D3D3D3, inset -1px -1px 0 #A0A0A0; }
+			.wbc-win-hd { height: 21px; min-height: 21px; max-height: 21px; display: flex; align-items: center; padding: 0 3px 0 6px; background: #4D4FCC; color: #FFFFFF !important; font-weight: 400 !important; box-shadow: inset 1px 1px 0 #8284DB; border: 1px solid #000000; flex: none; user-select: none; }
+			.wbc-win-hd > .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; color: #FFFFFF !important; font-weight: 400 !important; }
+			.wbc-win-hd > .sp { flex: 1 1 0; min-width: 0; }
+			.wbc-win-hd .wbl-cap-max, .wbc-win-hd .wbl-cap-cls { width: 15px; height: 15px; margin-left: 2px; background-repeat: no-repeat; background-position: center; background-size: 15px 15px; image-rendering: pixelated; flex: none; }
+			.wbc-win-hd .wbl-cap-max { background-image: var(--wb-cap-max); }
+			.wbc-win-hd .wbl-cap-max:hover { background-image: var(--wb-cap-max-hov); }
+			.wbc-win-hd .wbl-cap-max:active { background-image: var(--wb-cap-max-dn); }
+			.wbc-win-hd .wbl-cap-cls { background-image: var(--wb-cap-close); }
+			.wbc-win-hd .wbl-cap-cls:hover { background-image: var(--wb-cap-close-hov); }
+			.wbc-win-hd .wbl-cap-cls:active { background-image: var(--wb-cap-close-dn); }
+			.wbc-tabs { flex: none; background: #F0F0F0; padding: 0; border-bottom: 0; overflow: visible; position: relative; z-index: 2; }
 			.wbc-win > #maincontent { flex: 1; min-height: 0; overflow: auto; padding: 6px 8px 10px; background: #F0F0F0; }
+			.wbc-win.has-tabs > #maincontent { margin: 0 4px 4px 4px; border: 1px solid; border-color: #FFFFFF #A0A0A0 #A0A0A0 #FFFFFF; position: relative; z-index: 1; }
 			.wbc-win #maincontent > h2, .wbc-win .cbi-map > h2 { display: none; }
-			.wbc-foot { grid-column: 2; grid-row: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 3px; background: #F0F0F0; border-top: 1px solid #FFF; box-shadow: inset 0 1px 0 #A0A0A0; padding: 2px 4px; font-size: 11px; color: #000; }
-			.wbc-foot .well { border: 1px solid; border-color: #808080 #FFF #FFF #808080; padding: 0 6px; height: 17px; line-height: 15px; }
-			.wbc-foot .sp { flex: 1; }
+			.wbc-foot { grid-column: 2; grid-row: 3; display: flex; align-items: center; gap: 2px; height: 19px; min-height: 19px; background: #F0F0F0; border: 0; padding: 1px 2px 0 2px; font-size: 11px; font-weight: 400; color: #000000; }
+			.wbc-foot .well { display: inline-flex; align-items: center; border: 1px solid; border-color: #A0A0A0 #F6F6F6 #F6F6F6 #A0A0A0; background: #F0F0F0; color: #000000; font-weight: 400; padding: 0 4px; height: 18px; line-height: 16px; white-space: nowrap; }
+			.wbc-foot .sp { flex: 1; min-width: 0; }
 			.wbc-mask { display: none; position: fixed; inset: 0; background: rgb(0 0 0 / .35); z-index: 15; }
 			@media (max-width: 760px) {
 				.wbc-app { grid-template-columns: minmax(0, 1fr); }
 				.wbc-body, .wbc-foot { grid-column: 1; }
-				.wbc-left { position: fixed; inset: 47px auto 0 0; width: 190px; transform: translateX(-102%); transition: transform .15s; }
+				.wbc-left { position: fixed; inset: 49px auto 0 0; width: 176px; max-width: 176px; transform: translateX(-102%); transition: transform .15s; }
 				.wbc-app.menu .wbc-left { transform: none; }
 				.wbc-app.menu .wbc-mask { display: block; }
 				.wbc-tbar .burger { display: inline-flex; }
@@ -343,15 +371,18 @@
 					<% if #childs > 0 then %>
 					<button type="button" class="wbb ico burger" onclick="WBClassic.toggleMenu()" title="Menu">&#9776;</button>
 					<% end %>
-					<span class="title"><%= esc(strip(hostname)) %></span>
+					<span class="ws"><%:Session%>:</span>
+					<span class="wb-sess-box"><%= esc(strip(hostname)) %></span>
+					<span class="vl"></span>
 					<span class="sp"></span>
-					<div id="indicators"></div>
+					<div id="indicators" class="wb-dash"></div>
 					<% if ucic > 0 then %>
 					<a class="wbb" href="<%= esc(disp.build_url("admin/uci/changes")) %>"><%:Unsaved Changes%>: <%= ucic %></a>
 					<% end %>
 					<% if has_logout then %>
 					<a class="wbb" href="<%= esc(disp.build_url(category, "logout")) %>"><%:Logout%></a>
 					<% end %>
+					<div class="wbl-led-meter" title="CPU"><i class="fill" style="height:18%"></i></div>
 				</div>
 			</header>
 			<% if #childs > 0 then %>
@@ -389,16 +420,18 @@
 			<% end %>
 			<div id="modemenu" style="display:none"></div>
 			<div class="wbc-body">
-				<div class="wbc-win">
+				<div class="wbc-win<%= (#tabchilds > 1) and ' has-tabs' or '' %>">
 					<div class="wbc-win-hd">
-						<img src="<%= esc(media_url) %>/logo.png" width="16" height="16" alt="">
-						<span><%= esc(strip(page_title or hostname)) %></span>
+						<span class="t"><%= esc(strip(page_title or hostname)) %></span>
+						<span class="sp"></span>
+						<span class="wbl-cap-max" aria-hidden="true"></span>
+						<span class="wbl-cap-cls" aria-hidden="true"></span>
 					</div>
 					<% if #tabchilds > 1 then
 						local tabparent = disp.node(path[1], path[2], path[3])
 					%>
 					<div class="wbc-tabs">
-						<div class="wbtabs" id="tabmenu">
+						<div class="wbtabs win" id="tabmenu">
 						<% for tidx, t in ipairs(tabchilds) do
 							local tnode = tabparent and tabparent.nodes and tabparent.nodes[t]
 							if tnode and tnode.title then

@@ -7,7 +7,7 @@
 	import { getuid, getspnam } from 'luci.core';
 
 	const boardinfo = ubus.call('system', 'board') ?? {};
-	const ver = '2.0.1';
+	const ver = '2.0.2';
 	const desktop = !blank_page && ctx.authsession;
 
 	http.prepare_content('text/html; charset=UTF-8');
@@ -21,7 +21,7 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1">
 		<meta name="darkreader-lock">
 		<link rel="stylesheet" href="{{ media }}/cascade.css?v={{ ver }}">
-		<link rel="icon" href="{{ media }}/logo.svg" sizes="any">
+		<link rel="icon" href="{{ media }}/logo.svg" type="image/svg+xml" sizes="any">
 		{% if (node?.css || dispatched?.css): %}
 		<link rel="stylesheet" href="{{ resource }}/{{ node?.css || dispatched?.css }}">
 		{% endif %}
@@ -29,7 +29,9 @@
 		<style title="text/css">{{ css }}</style>
 		{% endif %}
 		<script src="{{ dispatcher.build_url('admin/translations', dispatcher.lang) }}"></script>
+		{% if (!blank_page): %}
 		<script src="{{ resource }}/cbi.js?v={{ ver }}"></script>
+		{% endif %}
 		<script>
 			(function(d, r) {
 				var fe = null, s = {};
@@ -39,7 +41,7 @@
 
 				/* avoid a flash of the wrong theme before the scripts run */
 				r.setAttribute('data-darkmode', s.themeMode == 1 || (!s.themeMode && matchMedia('(prefers-color-scheme: dark)').matches));
-				window.WB = { frame: !!(fe && fe.wbHost), host: fe && fe.wbHost, nopw: {{ (desktop && getuid() == 0 && getspnam('root')?.pwdp === '') ? 'true' : 'false' }} };
+				window.WB = { frame: !!(fe && fe.wbHost), host: fe && fe.wbHost, media: {{ sprintf('%J', media) }}, board: { hostname: {{ sprintf('%J', boardinfo.hostname ?? '') }}, model: {{ sprintf('%J', boardinfo.model ?? '') }}, release: { description: {{ sprintf('%J', boardinfo.release?.description ?? '') }}, version: {{ sprintf('%J', boardinfo.release?.version ?? '') }} } }, nopw: {{ (desktop && getuid() == 0 && getspnam('root')?.pwdp === '') ? 'true' : 'false' }} };
 
 				/* a script that could not be fetched, for example while the network restarts, is tried again */
 				WB.retry = function() {
@@ -52,10 +54,19 @@
 				};
 				WB.ready = function() { try { sessionStorage.removeItem('winbox.try.' + (window.name || 'top')); } catch (e) {} };
 				WB.start = function(name) {
+					var go = function() {
+						if (window.L && L.require)
+							L.require(name).then(name == 'winbox.shell' ? null : WB.ready, WB.retry);
+						else
+							WB.retry();
+					};
+
 					if (window.L && L.require)
-						L.require(name).then(name == 'winbox.shell' ? null : WB.ready, WB.retry);
+						go();
+					else if (d.readyState == 'loading')
+						d.addEventListener('DOMContentLoaded', go, { once: true });
 					else
-						WB.retry();
+						go();
 				};
 
 				{% if (desktop): %}
@@ -127,6 +138,12 @@
 					return WB.host.loggedout();
 
 				r.className = '{{ blank_page ? 'wb-login' : 'wb-public' }}';
+				{% if (blank_page): %}
+				window.addEventListener('unhandledrejection', function(e) {
+					if (e && e.reason && /RPC call to uci\//.test(String(e.reason.message || e.reason)))
+						e.preventDefault();
+				});
+				{% endif %}
 				{% endif %}
 			})(document, document.documentElement);
 		</script>

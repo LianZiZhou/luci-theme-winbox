@@ -32,7 +32,7 @@ const SAME = new Set([
 	'CPU:', 'Ping', 'ARP', 'MTU', 'DHCP', 'IPv6', 'SLAAC', 'RA MTU', 'DUID', 'TFTP', 'CNAME', 'DNS', 'DNSSEC',
 	'IPv4', 'DSCP', 'TCP SYN Cookies', 'NAT', 'SSH', 'VLAN ID', 'STP', 'IPv6 MTU', 'DHCP DUID', 'WireGuard',
 	'SSID', 'Mesh ID', 'BSSID', 'WMM', 'WDS', 'VLAN', 'VLAN (802.1ad)', 'MACVLAN', 'VETH', 'PPP', 'CPU', 'NTP',
-	'PID', 'LED', 'TTL', 'IP', 'VPN', 'Docker', 'NAS', 'tcp', 'udp', 'icmp', 'icmpv6', 'arp', 'QR', 'Torch'
+	'PID', 'LED', 'TTL', 'IP', 'VPN', 'Docker', 'NAS', 'tcp', 'udp', 'icmp', 'icmpv6', 'arp', 'QR', 'Torch', 'RoMON'
 ]);
 
 const registry = new Map();
@@ -129,7 +129,13 @@ const EN_STRINGS = {
 	'备份与刷写': 'Backup / Flash',
 	'主题设置': 'Theme Settings',
 	'Argon 主题设置': 'Argon Config',
-	'Design 主题设置': 'Design Config'
+	'Design 主题设置': 'Design Config',
+	'PON 光猫': 'PON Access',
+	'PON 光纤': 'PON Fiber',
+	'PON 接入': 'PON Access',
+	'iStore 商店': 'iStore',
+	'软件中心': 'iStore',
+	'快速设置': 'Quick Set'
 };
 
 /* Built-in English base */

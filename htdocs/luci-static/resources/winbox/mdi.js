@@ -17,6 +17,8 @@ class Win {
 		this.centered = (o.x == null);
 		this.expanded = false;
 		this.resizable = o.resizable !== false;
+		this.hiddenTabs = new Set();
+		this.showAllTabs = true;
 		this.build();
 
 		if (o.x != null)
@@ -97,16 +99,27 @@ class Win {
 		}
 	}
 
+	tabKey(i) {
+		const t = this.tabs?.[i];
+
+		return t ? (t.id || t.name || t.path || t.href || String(i)) : String(i);
+	}
+
 	/* tabs: [{ text, href }], active index */
 	setTabs(tabs, active, onselect, onnew) {
+		const hasTabs = !!(tabs && tabs.length > 1);
+
 		this.tabs = tabs;
 		this.tab = active;
 		this.onselect = onselect;
-		this.tabsEl.hidden = !(tabs && tabs.length > 1);
-		this.newBtn && (this.newBtn.hidden = !this.tabsEl.hidden);
+		this.tabsEl.hidden = !hasTabs;
+		this.el.classList.toggle('has-tabs', hasTabs);
+		this.newBtn && (this.newBtn.hidden = !hasTabs);
 
-		if (this.tabsEl.hidden) {
+		if (!hasTabs) {
 			this.tabMore = null;
+			this.tabDrop = null;
+			this.tabsEl.style.maxWidth = '';
 			this.tabsEl.replaceChildren();
 			if (wb.legacy)
 				this.o.onlayout?.(this);
@@ -120,6 +133,7 @@ class Win {
 		}, [ t.text ]));
 
 		if (wb.legacy) {
+			this.tabDrop = null;
 			const more = this.tabMore = E('button', {
 				'type': 'button', 'class': 'drop more', 'hidden': true,
 				'style': 'margin-left:auto;width:auto;min-width:18px;padding:0 4px',
@@ -139,71 +153,281 @@ class Win {
 		}
 
 		this.tabMore = null;
+		this._tabFontKey = null;
 
-		const drop = E('button', { 'type': 'button', 'class': 'drop', 'click': () => {
-			const pop = wb.popup({ anchor: drop, cls: 'list', content: tabs.map((t, i) => {
-				const row = E('div', { 'class': 'itm' + (i == this.tab ? ' sel' : ''), 'click': () => { pop.close(); onselect(i); } }, [ t.text ]);
+		const drop = this.tabDrop = E('button', { 'type': 'button', 'class': 'drop', 'click': () => {
+			const cbs = [];
+			const rows = tabs.map((t, i) => {
+				const key = this.tabKey(i);
+				const cb = E('input', { 'type': 'checkbox', 'class': 'wbcb', 'style': 'margin-left:4px' });
+
+				cb.checked = !this.hiddenTabs.has(key);
+				cb.hidden = this.showAllTabs;
+				cb.addEventListener('click', (ev) => ev.stopPropagation());
+				cb.addEventListener('change', () => {
+					cb.checked ? this.hiddenTabs.delete(key) : this.hiddenTabs.add(key);
+					this.syncTabsOverflow();
+					pop.place();
+				});
+				cbs.push(cb);
+
+				const row = E('div', {
+					'class': 'itm' + (i == this.tab ? ' sel' : ''),
+					'click': () => { pop.close(); onselect(i); }
+				}, [ E('span', { 'style': 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis' }, [ t.text ]) ]);
 
 				if (onnew)
 					row.appendChild(wb.btn({ icon: 'newwin', cls: 'flat', title: wb.tr('Open new internal window'), click: (ev) => { ev.stopPropagation(); pop.close(); onnew(i); } }));
 
+				row.appendChild(cb);
+
 				return row;
-			}) });
+			});
+
+			const showAllCb = E('input', { 'type': 'checkbox', 'class': 'wbcb', 'style': 'margin-left:4px' });
+
+			showAllCb.checked = this.showAllTabs;
+
+			const applyShowAll = (v) => {
+				this.showAllTabs = !!v;
+				showAllCb.checked = this.showAllTabs;
+				cbs.forEach((c) => { c.hidden = this.showAllTabs; });
+				this.syncTabsOverflow();
+				pop.place();
+			};
+
+			showAllCb.addEventListener('click', (ev) => ev.stopPropagation());
+			showAllCb.addEventListener('change', () => applyShowAll(showAllCb.checked));
+
+			const showAllRow = E('div', {
+				'class': 'itm',
+				'click': () => applyShowAll(!this.showAllTabs)
+			}, [ E('span', { 'style': 'flex:1' }, [ wb.tr('Show All') ]), showAllCb ]);
+
+			const pop = wb.popup({
+				anchor: drop, cls: 'list',
+				content: [ ...rows, E('div', { 'class': 'hl', 'style': 'margin:4px 6px' }), showAllRow ]
+			});
 		} }, [ wb.icon('chevs') ]);
 
 		this.tabsEl.replaceChildren(drop, ...tabLinks);
+		this.syncTabsOverflow();
 	}
 
 	syncTabsOverflow() {
-		if (!wb.legacy || !this.tabMore || this.tabsEl.hidden)
+		if (this.tabsEl.hidden)
 			return;
 
 		const tabs = [].filter.call(this.tabsEl.children, (n) => n.localName == 'a');
 
-		if (!tabs.length) {
+		if (wb.legacy) {
+			if (!this.tabMore)
+				return;
+
+			if (!tabs.length) {
+				this.tabMore.hidden = true;
+
+				return;
+			}
+
+			const avail = this.tabsEl.clientWidth - 8;
+
+			if (avail <= 0)
+				return;
+
 			this.tabMore.hidden = true;
+			tabs.forEach((a) => { a.hidden = false; a.style.flexShrink = '0'; });
+
+			const widths = tabs.map((a) => a.offsetWidth + 1);
+			const total = widths.reduce((s, w) => s + w, 0);
+
+			tabs.forEach((a) => { a.style.flexShrink = ''; });
+
+			if (total <= avail)
+				return;
+
+			this.tabMore.hidden = false;
+
+			const moreW = this.tabMore.offsetWidth || 20;
+			let budget = avail - moreW - 2;
+
+			if (tabs[this.tab])
+				budget -= widths[this.tab];
+
+			tabs.forEach((a, i) => {
+				if (i === this.tab)
+					return;
+
+				if (budget >= widths[i])
+					budget -= widths[i];
+				else
+					a.hidden = true;
+			});
 
 			return;
 		}
 
-		const avail = this.tabsEl.clientWidth - 8;
-
-		if (avail <= 0)
+		if (!tabs.length || !this.tabsEl.isConnected)
 			return;
 
-		this.tabMore.hidden = true;
-		tabs.forEach((a) => { a.hidden = false; a.style.flexShrink = '0'; });
+		const bar = this.tabsEl.parentElement;
 
-		const widths = tabs.map((a) => a.offsetWidth + 1);
-		const total = widths.reduce((s, w) => s + w, 0);
-
-		tabs.forEach((a) => { a.style.flexShrink = ''; });
-
-		if (total <= avail)
+		if (!bar || bar.clientWidth <= 0)
 			return;
 
-		this.tabMore.hidden = false;
+		const S = wb.settings;
+		const fkey = [ S.uiSize, S.spacingSize, S.fontWeight, S.accFontWeightDiff, S.letterSpacing, S.fontName ].join('|');
 
-		const moreW = this.tabMore.offsetWidth || 20;
-		let budget = avail - moreW - 2;
+		if (this._tabFontKey !== fkey || tabs.some((a) => !a._natW)) {
+			const oldMax = this.tabsEl.style.maxWidth;
 
-		if (tabs[this.tab])
-			budget -= widths[this.tab];
+			this.tabsEl.style.maxWidth = 'none';
+			tabs.forEach((a) => {
+				a.style.display = '';
+				a.style.flex = '0 0 auto';
+				a.style.minWidth = '';
+				a._natW = Math.ceil(a.getBoundingClientRect().width) || a.offsetWidth || 40;
+			});
+			this.tabsEl.style.maxWidth = oldMax;
+			this._tabFontKey = fkey;
+		}
+
+		const barCS = getComputedStyle(bar);
+		const pad = (parseFloat(barCS.paddingLeft) || 0) + (parseFloat(barCS.paddingRight) || 0);
+		const gap = parseFloat(barCS.columnGap || barCS.gap) || 4;
+		const marginL = parseFloat(getComputedStyle(this.tabsEl).marginLeft) || 0;
+		let used = pad + marginL, itemCnt = 0;
+
+		const visit = (n) => {
+			if (!n || n.nodeType != 1 || n.hidden)
+				return;
+
+			const cs = getComputedStyle(n);
+
+			if (cs.display == 'none')
+				return;
+
+			if (cs.display == 'contents') {
+				[].forEach.call(n.children, visit);
+
+				return;
+			}
+
+			itemCnt++;
+			if (n === this.tabsEl || n.classList.contains('sp'))
+				return;
+
+			if (n === this.titleEl)
+				used += Math.min(n.scrollWidth || n.offsetWidth, Math.max(48, Math.floor(bar.clientWidth * 0.45)));
+			else if (n === this.objEl)
+				used += Math.min(n.scrollWidth || n.offsetWidth, Math.max(40, Math.floor(bar.clientWidth * 0.25)));
+			else
+				used += n.offsetWidth;
+		};
+
+		[].forEach.call(bar.children, visit);
+
+		if (itemCnt > 1)
+			used += (itemCnt - 1) * gap;
+
+		const avail = Math.floor(bar.clientWidth - used);
+		const dropW = this.tabDrop?.offsetWidth || Math.round(S.uiSize + 8);
+		const actTab = tabs[this.tab];
+		const actW = actTab ? actTab._natW : 0;
+		const visInactive = [];
+		let inactiveSum = 0;
 
 		tabs.forEach((a, i) => {
+			a.classList.remove('round-r');
+
 			if (i === this.tab)
 				return;
 
-			if (budget >= widths[i])
-				budget -= widths[i];
-			else
-				a.hidden = true;
+			if (this.showAllTabs || !this.hiddenTabs.has(this.tabKey(i))) {
+				visInactive.push(a);
+				inactiveSum += a._natW;
+			}
+			else {
+				a.style.display = 'none';
+				a.style.flex = '';
+				a.style.minWidth = '';
+			}
 		});
+
+		const visibleCount = (actTab ? 1 : 0) + visInactive.length;
+		const totalGaps = visibleCount;
+		const naturalTotal = dropW + actW + inactiveSum + totalGaps;
+		const remainingWidth = avail - dropW - actW - totalGaps;
+
+		if (!visInactive.length || (remainingWidth / visInactive.length) <= 18) {
+			visInactive.forEach((a) => {
+				a.style.display = 'none';
+				a.style.flex = '';
+				a.style.minWidth = '';
+			});
+
+			if (actTab) {
+				actTab.style.display = '';
+				actTab.style.flex = '0 1 auto';
+				actTab.style.minWidth = '0';
+				actTab.classList.add('round-r');
+			}
+
+			this.tabsEl.style.maxWidth = Math.max(dropW + 24, avail) + 'px';
+		}
+		else if (naturalTotal <= avail) {
+			this.tabsEl.style.maxWidth = '';
+
+			if (actTab) {
+				actTab.style.display = '';
+				actTab.style.flex = '0 0 auto';
+				actTab.style.minWidth = '';
+			}
+
+			visInactive.forEach((a) => {
+				a.style.display = '';
+				a.style.flex = '0 0 auto';
+				a.style.minWidth = '';
+			});
+
+			const lastVis = tabs.slice().reverse().find((a) => a.style.display != 'none');
+
+			lastVis?.classList.add('round-r');
+		}
+		else {
+			this.tabsEl.style.maxWidth = Math.max(dropW + 1 + actW + visInactive.length * 18, avail) + 'px';
+
+			if (actTab) {
+				actTab.style.display = '';
+				actTab.style.flex = '0 0 auto';
+				actTab.style.minWidth = '';
+			}
+
+			visInactive.forEach((a) => {
+				a.style.display = '';
+				a.style.minWidth = '0';
+				a.style.flex = '1 1 auto';
+			});
+
+			const lastVis = tabs.slice().reverse().find((a) => a.style.display != 'none');
+
+			lastVis?.classList.add('round-r');
+		}
 	}
 
 	selectNext(dir) {
-		if (this.tabs && this.tabs.length > 1)
-			this.onselect((this.tab + dir + this.tabs.length) % this.tabs.length);
+		if (!this.tabs || this.tabs.length <= 1)
+			return;
+
+		const n = this.tabs.length;
+		let idx = this.tab;
+
+		for (let step = 0; step < n; step++) {
+			idx = (idx + dir + n) % n;
+
+			if (wb.legacy || this.showAllTabs || !this.hiddenTabs.has(this.tabKey(idx)))
+				return this.onselect(idx);
+		}
 	}
 
 	limits() { return { w: this.host.clientWidth, h: this.host.clientHeight }; }
@@ -274,13 +498,34 @@ class Win {
 
 	/* width the title bar wants without squeezing its tabs */
 	headWidth() {
-		const bar = this.head.firstElementChild, old = bar.style.width;
+		const bar = this.head.firstElementChild || this.head, old = bar.style.width;
+		let oldMax = '';
+
+		if (!wb.legacy && !this.tabsEl.hidden) {
+			oldMax = this.tabsEl.style.maxWidth;
+			this.tabsEl.style.maxWidth = 'none';
+			[].forEach.call(this.tabsEl.children, (n, idx) => {
+				if (n.localName == 'a') {
+					const i = idx - (this.tabDrop ? 1 : 0);
+
+					if (i === this.tab || this.showAllTabs || !this.hiddenTabs.has(this.tabKey(i))) {
+						n.style.display = '';
+						n.style.flex = '0 0 auto';
+					}
+				}
+			});
+		}
 
 		bar.style.width = 'max-content';
 
 		const w = bar.offsetWidth;
 
 		bar.style.width = old;
+
+		if (!wb.legacy && !this.tabsEl.hidden) {
+			this.tabsEl.style.maxWidth = oldMax;
+			this.syncTabsOverflow();
+		}
 
 		let tw = 0;
 
