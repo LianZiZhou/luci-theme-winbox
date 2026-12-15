@@ -87,9 +87,9 @@ class Pane {
 	/* size from the content unless the user resized this kind of window before */
 	fit(w, h) {
 		if (!this.known) {
-			const l = this.win.limits();
+			const l = this.win.limits(), th = wb.legacy && !this.win.tabsEl.hidden ? this.win.tabsEl.offsetHeight : 0;
 
-			this.win.setSize(Math.min(Math.max(w + 2, this.win.headWidth()), l.w - 24), wb.clamp(h + this.win.head.offsetHeight + 1, this.win.minH(), l.h - 24));
+			this.win.setSize(Math.min(Math.max(w + 2, this.win.headWidth()), l.w - 24), wb.clamp(h + this.win.head.offsetHeight + th + 1, this.win.minH(), l.h - 24));
 			this.auto = this.win.rect();
 		}
 
@@ -271,11 +271,22 @@ class ObjWin extends Pane {
 
 		this.cancel = wb.btn({ text: tr(ro ? 'Close' : 'Cancel'), cls: 'w64', click: () => this.close(true) });
 		this.apply = ro || d.only ? '' : wb.btn({ text: tr('Apply'), cls: 'w64', click: () => this.save(false) });
-		this.ok = ro ? '' : wb.btn({ text: tr(d.ok || 'OK'), cls: 'w64', click: () => this.save(true) });
-		this.win.body.replaceChildren(E('div', { 'class': 'wbobj' }, [
-			this.cmbar, this.form.top, E('div', { 'class': 'md' }, [ this.form.box, this.side ]), this.err,
-			E('div', { 'class': 'bt' }, [ this.flags, this.cancel, this.apply, this.ok ])
-		]));
+		this.ok = ro ? '' : wb.btn({ text: tr(d.ok || 'OK'), cls: wb.legacy ? 'w64 def' : 'w64', click: () => this.save(true) });
+
+		if (wb.legacy) {
+			this.err.setAttribute('style', 'color:#FF0000;font-weight:700;padding:0 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%');
+			this.left = E('div', { 'class': 'lt', 'style': 'flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column' }, [ this.cmbar, this.form.top, this.form.box ]);
+			this.win.body.replaceChildren(E('div', { 'class': 'wbobj legacy' }, [
+				E('div', { 'class': 'md' }, [ this.left, this.side ]),
+				E('div', { 'class': 'bt' }, [ this.flags, this.err ])
+			]));
+		}
+		else {
+			this.win.body.replaceChildren(E('div', { 'class': 'wbobj' }, [
+				this.cmbar, this.form.top, E('div', { 'class': 'md' }, [ this.form.box, this.side ]), this.err,
+				E('div', { 'class': 'bt' }, [ this.flags, this.cancel, this.apply, this.ok ])
+			]));
+		}
 		this.win.setTabs([], 0);
 		this.buildSide();
 		this.state();
@@ -289,12 +300,18 @@ class ObjWin extends Pane {
 		});
 
 		const m = this.form.measure(), sw = this.side.hidden ? 0 : this.side.offsetWidth;
+		const wantW = wb.legacy ? Math.max(460, Math.max(m.w, m.t + 8) + sw + 2) : Math.max(m.w + sw + 2, m.t + 8);
+		const wantH = Math.max(this.want(), (this.side.hidden ? 0 : this.side.scrollHeight + (wb.legacy ? 28 : 70)), 200 * wb.settings.uiSize / 12);
 
-		this.fit(Math.max(m.w + sw + 2, m.t + 8), Math.max(this.want(), (this.side.hidden ? 0 : this.side.scrollHeight + 70), 200 * wb.settings.uiSize / 12));
+		this.fit(wantW, wantH);
 	}
 
 	/* height that shows the open tab completely */
-	want() { return this.form.content() + this.form.top.offsetHeight + (this.cmbar.hidden ? 0 : this.cmbar.offsetHeight) + this.cancel.offsetHeight + 11 + (this.err.hidden ? 0 : this.err.offsetHeight); }
+	want() {
+		const btH = wb.legacy ? 22 : (this.cancel.offsetHeight + 11 + (this.err.hidden ? 0 : this.err.offsetHeight));
+
+		return this.form.content() + this.form.top.offsetHeight + (this.cmbar.hidden ? 0 : this.cmbar.offsetHeight) + btH;
+	}
 
 	/* a taller tab or multi-panel Shift+click makes room for itself as long as the user has not chosen a size */
 	grow() {
@@ -333,14 +350,42 @@ class ObjWin extends Pane {
 	}
 
 	buildSide() {
-		const d = this.d, g = [], flat = (text, icon, click) => wb.btn({ text: tr(text), icon, cls: 'flat', click });
+		const d = this.d, g = [];
+		const flat = (text, icon, click) => wb.legacy ? wb.btn({ text: tr(text), cls: 'w64', click }) : wb.btn({ text: tr(text), icon, cls: 'flat', click });
 
-		if (d.toggle) {
-			this.sw = wb.toggle(tr('Enabled'), this.form.values['.on'], (on) => { this.form.values['.on'] = on; on === this.form.orig['.on'] ? this.form.dirty.delete('.on') : this.form.dirty.add('.on'); this.state(); });
-			g.push(E('div', { 'class': 'tg' }, [ this.sw ]));
+		if (wb.legacy) {
+			const pri = [ this.ok, this.cancel, this.apply ].filter(Boolean);
+
+			if (pri.length)
+				g.push(E('div', { 'class': 'st pri' }, pri));
 		}
 
 		const std = [];
+
+		if (d.toggle) {
+			if (wb.legacy) {
+				const tbtn = wb.btn({ text: '', cls: 'w64', click: () => {
+					const next = !this.form.values['.on'];
+
+					this.form.values['.on'] = next;
+					next === this.form.orig['.on'] ? this.form.dirty.delete('.on') : this.form.dirty.add('.on');
+					tbtn.set(next);
+					this.state();
+				} });
+
+				tbtn.set = (on) => {
+					tbtn.on = !!on;
+					tbtn.querySelector('.tx').textContent = tr(on ? 'Disable' : 'Enable');
+				};
+				tbtn.set(this.form.values['.on']);
+				this.sw = tbtn;
+				std.push(tbtn);
+			}
+			else {
+				this.sw = wb.toggle(tr('Enabled'), this.form.values['.on'], (on) => { this.form.values['.on'] = on; on === this.form.orig['.on'] ? this.form.dirty.delete('.on') : this.form.dirty.add('.on'); this.state(); });
+				g.push(E('div', { 'class': 'tg' }, [ this.sw ]));
+			}
+		}
 
 		if (this.commentFieldId() && !d.ro)
 			std.push(flat('Comment', 'comment', () => this.editComment()));
@@ -367,15 +412,24 @@ class ObjWin extends Pane {
 		if (std.length)
 			g.push(E('div', { 'class': 'st' }, std));
 
-		const group = (title, icon, list) => {
-			list = (list || []).filter((a) => a && (!a.show || a.show()));
+		if (wb.legacy) {
+			const extra = [].concat(d.actions || [], d.config || []).filter((a) => a && (!a.show || a.show()));
 
-			if (list.length && !d.isNew)
-				g.push(E('div', { 'class': 'wbrm' }, [ E('div', { 'class': 'hh' }, [ wb.icon(icon), tr(title) ]), ...list.map((a) => flat(a.text, a.icon || null, () => this.act(() => a.click(this)))) ]));
-		};
+			if (extra.length && !d.isNew)
+				g.push(E('div', { 'class': 'wbrm' }, extra.map((a) => flat(a.text, null, () => this.act(() => a.click(this))))));
+		}
+		else {
+			const group = (title, icon, list) => {
+				list = (list || []).filter((a) => a && (!a.show || a.show()));
 
-		group('Actions', 'acts', d.actions);
-		group('Configuration', 'wrench', d.config);
+				if (list.length && !d.isNew)
+					g.push(E('div', { 'class': 'wbrm' }, [ E('div', { 'class': 'hh' }, [ wb.icon(icon), tr(title) ]), ...list.map((a) => flat(a.text, a.icon || null, () => this.act(() => a.click(this)))) ]));
+			};
+
+			group('Actions', 'acts', d.actions);
+			group('Configuration', 'wrench', d.config);
+		}
+
 		this.side.replaceChildren(...g);
 		this.side.hidden = !g.length;
 	}
@@ -422,9 +476,14 @@ class ObjWin extends Pane {
 
 		const cid = this.commentFieldId(), ctext = cid ? String(this.form.values[cid] || '').trim() : '';
 
-		this.cmbar.hidden = !ctext;
-		if (ctext)
-			this.cmbar.replaceChildren(E('b', {}, [ ';;;' ]), E('span', {}, [ ctext ]));
+		if (wb.legacy) {
+			this.cmbar.hidden = !ctext;
+			if (ctext)
+				this.cmbar.replaceChildren(E('b', {}, [ ';;;' ]), E('span', {}, [ ctext ]));
+		}
+		else {
+			this.cmbar.hidden = true;
+		}
 
 		this.flags.replaceChildren(...(this.d.flags && !this.d.isNew ? this.d.flags(this.form.values) : []).filter((f) => f && f[1]).map((f) => E('span', { 'class': f[2] || '' }, [ tr(f[0]) ])));
 	}
@@ -580,6 +639,211 @@ class ToolWin extends Pane {
 	focusIn() { if (!this.win.el.contains(document.activeElement)) this.form.focus(); }
 	reload() { this.job || this.toggle(); }
 	dispose() { if (this.job) this.job.stopped = true; this.form.destroy(); this.table.destroy(); }
+}
+
+/* ----------------------------------------------------------- custom windows */
+
+/* Rich addon MDI window: Pattern A (tabbed) or Pattern B (single-body) */
+class CustomWin extends Pane {
+	constructor(def, arg, geo) {
+		super({
+			key: '@' + def.id, path: '@' + def.id, geokey: '@' + def.id, geo,
+			title: tr(def.title), icon: def.icon,
+			minW: def.minW ?? 420, minH: def.minH ?? 240,
+			onnew: () => open('@' + def.id + (this.tab ? '/' + this.tab.id : ''), { fresh: true })
+		});
+
+		this.def = def;
+		this.arg = arg || '';
+		this.tabs = Array.isArray(def.tabs) ? def.tabs.filter((t) => !t.need || t.need()) : [];
+		this.views = {};
+		this.single = null;
+		this._disposed = false;
+
+		const defW = def.width || def.w || 780, defH = def.height || def.h || 500;
+
+		if (this.tabs.length) {
+			this.r.tabs = this.tabs.map((t) => ({ text: tr(t.title), path: '@' + def.id + '/' + t.id, href: '#' + def.id + '/' + t.id }));
+
+			const idx = Math.max(0, this.tabs.findIndex((t) => t.id == this.arg || t.id == this.arg.split('/')[0]));
+
+			this.win.setTabs(this.r.tabs, idx, (n) => this.show(n), (n) => open(this.r.tabs[n].path, { fresh: true }));
+			this.fit(defW, defH);
+			this.show(idx, true);
+		}
+		else {
+			this.win.setTabs([], 0);
+			this.fit(defW, defH);
+			this.mountSingle();
+		}
+	}
+
+	makeCtx(el, tab, view) {
+		const onDispose = (fn) => { if (typeof(fn) == 'function') view.disposers.push(fn); };
+		const onRefresh = (fn) => { if (typeof(fn) == 'function') view.refreshers.push(fn); };
+
+		return {
+			win: this.win,
+			pane: this,
+			body: el,
+			def: this.def,
+			tab: tab || null,
+			arg: this.arg,
+			event: (...a) => sh.event(...a),
+			open: (p, o) => sh.open(p, o),
+			openObject: (d, o) => openObject(d, o),
+			close: (force) => this.close(force),
+			setTab: (idOrIdx) => {
+				const idx = typeof(idOrIdx) == 'number' ? idOrIdx : this.tabs.findIndex((t) => t.id == idOrIdx);
+
+				if (idx >= 0)
+					this.show(idx);
+			},
+			setTitle: (title, icon, obj) => {
+				if (title != null) this.r.title = title;
+				if (icon) this.r.icon = icon;
+				if (obj !== undefined) this.r.obj = obj;
+				this.win.setTitle(title, icon, obj);
+			},
+			onDispose,
+			onDestroy: onDispose,
+			onRefresh,
+			fit: (w, h) => this.fit(w, h)
+		};
+	}
+
+	attachHandle(view, res) {
+		if (res && typeof(res.then) == 'function') {
+			res.then((h) => {
+				if (this._disposed) {
+					try { h?.dispose?.(); } catch (e) {}
+
+					return;
+				}
+
+				if (h instanceof Node && !view.el.contains(h))
+					view.el.appendChild(h);
+				else if (h && typeof(h) == 'object')
+					view.handle = h;
+			}).catch((e) => sh.event(tr('Action failed') + ': ' + clean(e), 'bad'));
+		}
+		else if (res instanceof Node && !view.el.contains(res)) {
+			view.el.appendChild(res);
+		}
+		else if (res && typeof(res) == 'object') {
+			view.handle = res;
+		}
+	}
+
+	makeContainer() {
+		return E('div', { 'class': 'wbcustom', 'style': 'position:absolute;inset:0;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:auto' });
+	}
+
+	mountSingle() {
+		const el = this.makeContainer();
+		const view = this.single = { el, handle: null, disposers: [], refreshers: [] };
+
+		this.win.body.replaceChildren(el);
+
+		const fn = typeof(this.def.custom) == 'function' ? this.def.custom : this.def.render;
+
+		if (typeof(fn) == 'function')
+			this.attachHandle(view, fn(el, this.makeCtx(el, null, view)));
+	}
+
+	view(t) {
+		if (this.views[t.id])
+			return { v: this.views[t.id], fresh: false };
+
+		const el = this.makeContainer();
+		const v = this.views[t.id] = { el, handle: null, disposers: [], refreshers: [] };
+
+		this.win.body.replaceChildren(el);
+
+		const fn = t.render || this.def.render;
+
+		if (typeof(fn) == 'function')
+			this.attachHandle(v, fn(el, this.makeCtx(el, t, v)));
+
+		return { v, fresh: true };
+	}
+
+	show(i, first) {
+		const t = this.tabs[i];
+
+		if (!t)
+			return;
+
+		this.tab = t;
+		this.path = '@' + this.def.id + '/' + t.id;
+		this.r.tab = i;
+		this.win.setTabs(this.r.tabs, i, (n) => this.show(n), (n) => open(this.r.tabs[n].path, { fresh: true }));
+
+		const { v, fresh } = this.view(t);
+
+		if (!fresh) {
+			this.win.body.replaceChildren(v.el);
+			v.handle?.show?.();
+		}
+
+		if (!first) {
+			this.focusIn();
+			sh.raise(this);
+			sh.save();
+		}
+	}
+
+	go(path) {
+		const sub = String(path || '').replace(/^@[^\/]+\/?/, '');
+
+		this.arg = sub;
+
+		if (this.tabs.length) {
+			const i = this.tabs.findIndex((t) => t.id == sub || t.id == sub.split('/')[0]);
+
+			if (i >= 0 && this.tabs[i] !== this.tab)
+				return this.show(i);
+		}
+
+		this.single?.handle?.go?.(path, sub);
+	}
+
+	next(d) {
+		if (this.tabs.length > 1)
+			this.show((this.r.tab + d + this.tabs.length) % this.tabs.length);
+	}
+
+	focusIn() {
+		if (!this.win.el.contains(document.activeElement))
+			this.win.el.focus({ preventScroll: true });
+	}
+
+	reload() {
+		const v = this.tab ? this.views[this.tab.id] : this.single;
+
+		if (!v)
+			return;
+
+		v.handle?.refresh?.();
+		v.refreshers.forEach((fn) => { try { fn(); } catch (e) {} });
+	}
+
+	dispose() {
+		this._disposed = true;
+
+		const drop = (v) => {
+			if (!v)
+				return;
+
+			try { v.handle?.dispose?.(); } catch (e) {}
+			v.disposers.splice(0).forEach((fn) => { try { fn(); } catch (e) {} });
+		};
+
+		for (const k in this.views)
+			drop(this.views[k]);
+
+		drop(this.single);
+	}
 }
 
 /* ------------------------------------------------------------- UCI helpers */
@@ -763,7 +1027,7 @@ function open(path, o) {
 		return true;
 	}
 
-	const w = def.tool ? new ToolWin(def, o?.arg, o?.geo) : new TableWin(def, arg, o?.geo);
+	const w = def.custom ? new CustomWin(def, arg || o?.arg, o?.geo) : def.tool ? new ToolWin(def, o?.arg, o?.geo) : new TableWin(def, arg, o?.geo);
 
 	if (o?.geo?.s)
 		w.setState?.(o.geo.s);
@@ -773,7 +1037,7 @@ function open(path, o) {
 }
 
 const api = {
-	Pane, open, openObject, uciObject, uci, isOn, run, clean,
+	Pane, CustomWin, open, openObject, uciObject, uci, isOn, run, clean,
 	init: (shell) => { sh = shell; },
 	event: (...a) => sh.event(...a),
 	openPage: (p) => sh.open(p),

@@ -9,11 +9,12 @@
 'require winbox.ip as ipm';
 'require winbox.sys as sysm';
 'require winbox.pkg as pkgm';
+'require winbox.term as termm';
 'require winbox.pages as pages';
 
 /* The desktop: main menu, header, MDI workspace, resource panel. */
 
-const wb = wbm.api, data = dm.api, nat = nm.api;
+const wb = wbm.api, data = dm.api, nat = nm.api, term = termm.api;
 const tr = wb.tr;
 const apps = [];             /* z-order, last one is the front window */
 
@@ -22,6 +23,22 @@ let tree = null, el = {}, pending = 0, active = null, switcher = null, workspace
 const callChanges = rpc.declare({ object: 'uci', method: 'changes', expect: { changes: {} } });
 
 /* ------------------------------------------------------------------- pages */
+
+const kidsOf = (n) => pages.kids(n);
+
+function loadMenu() {
+	if (ui.menu?.load)
+		return ui.menu.load();
+
+	return L.Request.get(L.url('admin/menu')).then((res) => {
+		const m = res?.json ? res.json() : null;
+
+		if (!m || typeof(m) != 'object')
+			return { children: {} };
+
+		return m.children ? m : m.admin ? { children: m } : { children: { admin: m } };
+	});
+}
 
 function nodeAt(path) {
 	let n = tree;
@@ -40,21 +57,39 @@ function nodeAt(path) {
 function resolve(path) {
 	const q = path.indexOf('?'), query = q < 0 ? '' : path.slice(q);
 	const segs = (q < 0 ? path : path.slice(0, q)).split('/').filter(Boolean);
+	const base2 = segs.slice(0, 2).join('/'), pnode = segs.length >= 2 ? nodeAt(segs.slice(0, 2)) : null;
+
+	/* keep 2-segment leaf SPA apps (e.g. admin/store/pages/...) inside the same window */
+	if (segs.length >= 3 && pnode && (!kidsOf(pnode).length || base2 == 'admin/store' && segs[2] == 'pages'))
+		return { key: base2, node: pnode, title: pnode.title ? tr(pnode.title) : segs[1], icon: pages.icon(base2), tabs: [], tab: 0, path: segs.join('/') + query };
+
 	let node = nodeAt(segs.slice(0, 3));
 
 	if (!node && segs.length >= 2) {
 		/* unknown pages still open, titled by what the page reports */
-		return { key: segs.slice(0, 3).join('/'), title: segs[segs.length - 1], icon: 'page', tabs: [], tab: 0, path: segs.join('/') + query };
+		const key = segs.slice(0, 3).join('/');
+
+		return { key, title: tr(segs[segs.length - 1]), icon: pages.icon(key), tabs: [], tab: 0, path: segs.join('/') + query };
 	}
 
 	if (segs.length < 3) {
-		const first = node && ui.menu.getChildren(node)[0];
+		const first = node && kidsOf(node)[0];
 
-		return first ? resolve(segs.concat(first.name).join('/')) : null;
+		if (first)
+			return resolve(segs.concat(first.name).join('/') + query);
+
+		if (segs.length == 2 && node) {
+			const base = segs.join('/');
+			const target = base == 'admin/store' ? 'admin/store/pages' : base;
+
+			return { key: base, node, title: node.title ? tr(node.title) : segs[1], icon: pages.icon(base), tabs: [], tab: 0, path: target + query };
+		}
+
+		return null;
 	}
 
 	const key = segs.slice(0, 3).join('/');
-	const tabs = ui.menu.getChildren(node).map((c) => ({ name: c.name, text: _(c.title), href: L.url(key, c.name), path: key + '/' + c.name + query }));
+	const tabs = kidsOf(node).map((c) => ({ name: c.name, text: tr(c.title), href: L.url(key, c.name), path: key + '/' + c.name + query }));
 	let tab = tabs.findIndex((t) => t.name == segs[3]);
 
 	if (tab < 0 && tabs.length) {
@@ -64,8 +99,9 @@ function resolve(path) {
 	}
 
 	const p = segs.length > 3 ? segs.join('/') : tabs.length ? tabs[tab].path.replace(/\?.*$/, '') : key;
+	const winTitle = key == 'admin/system/system' && query == '?luci' ? tr('Language & Style') : node.title ? tr(node.title) : tr(segs[segs.length - 1]);
 
-	return { key, node, title: node.title ? _(node.title) : segs[segs.length - 1], icon: pages.icon(key), tabs, tab: Math.max(0, tab), path: p + query };
+	return { key, node, title: winTitle, icon: pages.icon(key), tabs, tab: Math.max(0, tab), path: p + query };
 }
 
 /* ----------------------------------------------------------------- windows */
@@ -158,7 +194,7 @@ class App extends nat.Pane {
 		this.hbtn?.remove();
 		this.hbtn = null;
 
-		if (!texts.length)
+		if (wb.legacy || !texts.length)
 			return;
 
 		this.hbtn = wb.btn({ icon: 'info', cls: 'flat', title: tr('Help'), click: () => wb.popup({ anchor: this.hbtn, align: 'right', cls: 'form help', content: texts.map((t) => E('p', {}, [ t ])) }) });
@@ -214,22 +250,28 @@ class App extends nat.Pane {
 		}
 		catch (e) { return void this.retry(f); }
 
-		const base = L.env.scriptname + '/';
+		const base = (L.env.scriptname || '').replace(/\/$/, '') + '/';
 
 		this.swap(f);
 
 		if (path.startsWith(base)) {
-			const p = path.slice(base.length), cur = this.path.replace(/\?.*$/, '');
+			const p = path.slice(base.length).replace(/\/+$/, ''), cur = this.path.replace(/\?.*$/, '').replace(/\/+$/, '');
 
 			if (p && p != cur) {
-				const r = resolve(p);
-
-				if (r && r.path.replace(/\?.*$/, '') != cur) {
-					this.r = r;
-					this.path = r.path;
-					this.win.setTitle(r.title, r.icon);
-					this.tabs();
+				if (this.key == 'admin/store' && (p == 'admin/store' || p.startsWith('admin/store/'))) {
+					this.path = p;
 					save();
+				}
+				else {
+					const r = resolve(p);
+
+					if (r && r.path.replace(/\?.*$/, '') != cur) {
+						this.r = r;
+						this.path = r.path;
+						this.win.setTitle(r.title, r.icon);
+						this.tabs();
+						save();
+					}
 				}
 			}
 		}
@@ -259,7 +301,7 @@ class App extends nat.Pane {
 			return;
 
 		if (!this.known && !this.win.expanded) {
-			const l = this.win.limits(), hh = this.win.head.offsetHeight + 1;
+			const l = this.win.limits(), hh = this.win.head.offsetHeight + (wb.legacy && !this.win.tabsEl.hidden ? this.win.tabsEl.offsetHeight : 0) + 1;
 
 			this.win.setSize(Math.min(Math.max(info.w + 2, this.win.headWidth()), l.w - 40), wb.clamp(info.h + hh, 220, l.h - 40));
 			this.known = true;
@@ -283,6 +325,22 @@ class App extends nat.Pane {
 		this.next?.remove();
 		dim(false, this);
 	}
+}
+
+/* Native ttyd WebSocket terminal window (zero iframe) */
+class TermWin extends nat.Pane {
+	constructor(geo) {
+		super({ key: '@terminal', path: '@terminal', geokey: '@terminal', geo, title: tr('New Terminal'), icon: 'terminal', minW: 420, minH: 240, onnew: () => open('@terminal', { fresh: true }) });
+		this.fit(760, 440);
+
+		const cfgPath = [ 'admin/system/ttyd/config', 'admin/services/ttyd/config' ].find((p) => nodeAt(p.split('/')));
+
+		this.inst = term.open(this.win, { openConfig: cfgPath ? () => open(cfgPath + '?luci') : null });
+	}
+
+	focusIn() { this.inst?.focus?.(); }
+	sync() { this.inst?.fit?.(); }
+	dispose() { this.inst?.destroy?.(); }
 }
 
 function push(app) {
@@ -330,6 +388,12 @@ function raise(app) {
 
 /* open(path, { fresh }) activates an existing window unless a new one is requested */
 function open(path, o) {
+	if (path == '@terminal' || (!/\?luci$/.test(path) && /^admin\/(?:system|services)\/ttyd(?:\/ttyd)?$/.test(path))) {
+		push(new TermWin(o?.geo));
+
+		return true;
+	}
+
 	const n = path[0] == '@' ? path : !/\?luci$/.test(path) && nat.replaces(path);
 
 	if (n)
@@ -350,13 +414,16 @@ function open(path, o) {
 
 	raise(app);
 
-	if (path.split('/').filter(Boolean).length > 3 && app.path != r.path)
+	if (path.replace(/\?.*$/, '').split('/').filter(Boolean).length > r.key.split('/').length && app.path != r.path)
 		app.go(r.path);
 
 	return true;
 }
 
 function count() {
+	if (!el.wins)
+		return;
+
 	el.wins.hidden = !apps.length;
 	el.wins.querySelector('.tx').textContent = apps.length;
 }
@@ -549,71 +616,65 @@ function openSub(item, entry) {
 	closeSub();
 	item.classList.add('act');
 
-	const box = E('div', { 'class': 'wbsub' }, entry.items.map((e) => wb.btn({ text: e.title, cls: 'flat left', click: () => { clicked = false; closeSub(); open(e.path); } })));
+	const raw = typeof(entry.items) == 'function' ? entry.items() : entry.items;
+	const nodes = raw.filter(Boolean).map((e) => {
+		if (e == '-')
+			return E('div', { 'class': 'hl' });
+
+		const btn = wb.btn({
+			icon: null,
+			text: e.title, cls: 'flat left',
+			click: () => { clicked = false; closeSub(); e.click ? e.click() : open(e.path); }
+		});
+
+		if (e.disabled)
+			btn.disabled = true;
+
+		if (e.active)
+			btn.style.fontWeight = '700';
+
+		return btn;
+	});
+	const box = E('div', { 'class': 'wbsub' }, nodes);
 
 	sub = wb.popup({ anchor: item, align: 'sub', cls: 'edge', focus: false, content: box, onclose: () => { item.classList.remove('act'); sub = null; } });
 
-	const rows = Math.max(1, Math.floor((innerHeight - 34) / (box.firstChild.offsetHeight || 24)));
+	const rows = Math.max(1, Math.floor((innerHeight - 34) / (box.firstChild?.offsetHeight || 24)));
 
-	box.style.gridTemplateRows = 'repeat(%d, auto)'.format(Math.min(rows, entry.items.length));
+	box.style.gridTemplateRows = 'repeat(%d, auto)'.format(Math.min(rows, Math.max(1, nodes.length)));
 	sub.item = item;
 	sub.place();
 }
 
 function buildMenu() {
 	const scr = E('div', { 'class': 'scr' }), top = E('div', { 'class': 'fd t' }), bot = E('div', { 'class': 'fd b' });
-	const shut = wb.store('menu.shut') || {};
 	const fade = () => {
 		top.classList.toggle('on', scr.scrollTop > 0);
 		bot.classList.toggle('on', scr.scrollTop + scr.clientHeight < scr.scrollHeight - 1);
 	};
 
-	const entries = pages.menu(tree);
-	const sections = [ ...new Set(entries.map((e) => e.section).filter(Boolean)) ];
-	const useSections = sections.length > 1;
-	let lastSec = null, secEls = {};
-
-	entries.forEach((e) => {
-		if (useSections && e.section && e.section != lastSec) {
-			lastSec = e.section;
-			secEls[lastSec] = [];
-
-			const key = lastSec;
-			const hd = E('button', { 'type': 'button', 'class': 'ms' + (shut[key] ? ' shut' : '') }, [ E('span', {}, [ tr(key) ]), wb.icon('chevs', 's12') ]);
-
-			hd.addEventListener('click', () => {
-				shut[key] = !shut[key];
-				wb.store('menu.shut', shut);
-				hd.classList.toggle('shut', !!shut[key]);
-				secEls[key].forEach((n) => { n.hidden = !!shut[key]; });
-				fade();
-			});
-			scr.appendChild(hd);
-		}
-
-		const b = E('button', { 'type': 'button', 'class': 'mi' + (e.items ? ' sub' : '') }, [ wb.icon(e.icon, 'two'), E('span', { 'class': 'tx' }, [ e.title ]) ]);
+	const addItem = (e, extraCls) => {
+		const hasSub = !!e.items;
+		const b = E('button', { 'type': 'button', 'class': 'mi' + (hasSub ? ' sub' : '') + (extraCls ? ' ' + extraCls : '') }, [ wb.icon(e.icon, 'two'), E('span', { 'class': 'tx' }, [ e.title ]) ]);
 
 		wb.tip(b, () => el.app.classList.contains('collapsed') ? e.title : null);
 
-		if (e.items) {
-			const i = wb.icon('chevs');
+		if (hasSub) {
+			const i = wb.legacy ? wb.icon(wb.hasIcon('subarrow') ? 'subarrow' : 'playf', 's12 tri') : wb.icon('chevs');
 
 			i.classList.add('ind');
+			if (wb.legacy)
+				i.style.transform = 'none';
 			b.appendChild(i);
 		}
 
-		if (useSections && lastSec) {
-			secEls[lastSec].push(b);
-			b.hidden = !!shut[lastSec];
-		}
-
 		b.addEventListener('click', () => {
-			if (!e.items) {
+			if (!hasSub) {
 				clicked = false;
 				closeSub();
 				wb.closePopups();
 
-				return open(e.path);
+				return e.click ? e.click() : open(e.path);
 			}
 
 			if (sub?.item === b) {
@@ -633,17 +694,54 @@ function buildMenu() {
 				if (sub && sub.item !== b && b.matches(':hover'))
 					closeSub();
 
-				if (clicked && e.items && !sub && b.matches(':hover'))
+				if (clicked && hasSub && !sub && b.matches(':hover'))
 					openSub(b, e);
 			}, sub ? 130 : 0);
 		});
 
 		scr.appendChild(b);
-	});
+	};
 
-	scr.addEventListener('scroll', fade);
-	new ResizeObserver(fade).observe(scr);
-	el.menu.replaceChildren(scr, top, bot);
+	pages.menu(tree).forEach((e) => addItem(e));
+
+	if (wb.legacy) {
+		scr.appendChild(E('div', { 'class': 'mi-sep' }));
+		addItem({
+			title: tr('Windows'),
+			icon: 'windows',
+			items: () => {
+				const list = apps.map((a) => ({
+					title: [ a.r.title, a.r.obj || (a.r.tabs?.length > 1 ? a.r.tabs[a.r.tab]?.text : '') ].filter(Boolean).join(' - '),
+					active: a === active,
+					click: () => raise(a)
+				}));
+
+				if (list.length)
+					list.push('-');
+
+				list.push({ title: tr('Close All Windows'), disabled: !apps.length, click: closeAll });
+
+				return list;
+			}
+		}, 'wins');
+		addItem({
+			title: tr('New WinBox'),
+			icon: 'newapp',
+			click: () => window.open(L.url(), '_blank', 'popup,width=1200,height=700')
+		}, 'newapp');
+		addItem({
+			title: tr('Exit'),
+			icon: 'logout',
+			click: logout
+		}, 'exit');
+		el.menu.replaceChildren(E('div', { 'class': 'wbl-banner' }, [ E('span', {}, [ 'OpenWrt WinBox' ]) ]), scr);
+	}
+	else {
+		scr.addEventListener('scroll', fade);
+		new ResizeObserver(fade).observe(scr);
+		el.menu.replaceChildren(scr, top, bot);
+	}
+
 	document.addEventListener('pointerdown', (ev) => { if (!ev.target.closest('#wb-menu, .wbsub')) clicked = false; });
 }
 
@@ -652,7 +750,12 @@ function menuSearch() {
 	if (menuSearch.pop)
 		return menuSearch.pop.close();
 
-	const input = E('input', { 'type': 'text', 'class': 'wbf', 'autofocus': true, 'style': 'margin:8px 8px 4px;width:calc(100% - 16px)', 'spellcheck': 'false' });
+	const input = E('input', { 'type': 'text', 'class': 'wbf', 'autofocus': true, 'style': 'width:100%;padding-left:calc(24 * var(--s))', 'spellcheck': 'false' });
+	const findIc = wb.icon('find', 's12');
+
+	findIc.setAttribute('style', 'position:absolute;left:calc(8 * var(--s));top:50%;transform:translateY(-50%);pointer-events:none');
+
+	const inpWrap = E('div', { 'class': 'wb-search-wrap', 'style': 'position:relative;margin:8px 8px 4px;width:calc(100% - 16px);display:flex;align-items:center' }, [ findIc, input ]);
 	const list = E('div', { 'style': 'padding-bottom:8px' });
 	const all = pages.search(tree);
 	let hits = [], cur = 0;
@@ -682,10 +785,18 @@ function menuSearch() {
 		}
 	});
 	draw();
-	el.search.classList.add('on');
+
+	const anchored = el.search?.isConnected;
+
+	if (anchored)
+		el.search.classList.add('on');
+
 	el.veil.hidden = false;
 
-	const pop = menuSearch.pop = wb.popup({ anchor: el.search, minWidth: 300, content: [ input, E('div', { 'style': 'padding:0 8px 4px;color:var(--poplight)' }, [ tr('Results:') ]), list ], onclose: () => { menuSearch.pop = null; el.veil.hidden = true; } });
+	const pop = menuSearch.pop = wb.popup(Object.assign(
+		anchored ? { anchor: el.search } : { x: 160, y: 48 },
+		{ minWidth: 300, content: [ inpWrap, E('div', { 'style': 'padding:0 8px 4px;color:var(--poplight)' }, [ tr('Results:') ]), list ], onclose: () => { menuSearch.pop = null; el.veil.hidden = true; } }
+	));
 }
 
 /* ---------------------------------------------------------- opened windows */
@@ -739,7 +850,7 @@ function windowList(hidden, dir) {
 		keyed: hidden,
 		move(d) { peek((cur + d + order.length) % order.length); },
 		commit() { const a = order[cur]; self.pop.close(); a && raise(a); },
-		pop: wb.popup({ anchor: el.wins, content: box, onclose: () => {
+		pop: wb.popup(Object.assign(el.wins?.isConnected ? { anchor: el.wins } : { x: 160, y: 48 }, { content: box, onclose: () => {
 			switcher = null;
 			el.veil.hidden = true;
 
@@ -747,7 +858,7 @@ function windowList(hidden, dir) {
 
 			active = null;
 			f && raise(f);
-		} })
+		} }))
 	};
 
 	if (hidden) {
@@ -778,7 +889,8 @@ function setUpdates(n) {
 
 function refreshChanges() {
 	return callChanges().then((c) => {
-		ui.changes.changes = c;
+		if (ui.changes)
+			ui.changes.changes = c;
 		setPending(Object.keys(c || {}).reduce((n, k) => n + c[k].length, 0));
 
 		return c || {};
@@ -792,14 +904,41 @@ async function applyStaged() {
 	if (!Object.keys(c).length)
 		return;
 
+	let luciLangChg = null;
+
+	for (const chg of (c.luci || [])) {
+		if (chg[1] == 'main' && chg[2] == 'lang') {
+			if (chg[0] == 'set')
+				luciLangChg = chg[3] || 'auto';
+			else if (chg[0] == 'remove')
+				luciLangChg = 'auto';
+		}
+	}
+
+	let ok = true;
+
 	try {
 		await data.flush(Object.keys(c));
 	}
 	catch (e) {
+		ok = false;
 		event(tr('Action failed') + ': ' + nat.clean(e), 'bad');
 	}
 
 	await refreshChanges();
+
+	if (ok && luciLangChg != null) {
+		const nextWb = wb.i18n.fromLuciLang(luciLangChg);
+
+		wb.set('lang', nextWb);
+		try {
+			sessionStorage.removeItem(LANG_PENDING_KEY);
+			sessionStorage.setItem(LANG_SYNC_KEY, luciLangChg);
+		}
+		catch (e) {}
+		try { ui.menu?.flushCache?.(); } catch (e) {}
+		location.reload();
+	}
 }
 
 function changesPopup() {
@@ -809,7 +948,7 @@ function changesPopup() {
 		E('div', { 'style': 'display:flex;gap:4px;margin-top:4px' }, [
 			wb.btn({ text: tr('Apply'), cls: 'green', click: () => { pop.close(); applyStaged(); } }),
 			wb.btn({ text: tr('Revert'), click: async () => { pop.close(); await L.Request.request(L.url('admin/uci/revert'), { method: 'post', query: { sid: L.env.sessionid, token: L.env.token } }); await refreshChanges(); apps.forEach((a) => a.frame && a.reload()); } }),
-			wb.btn({ icon: 'newobj', cls: 'flat', title: tr('Review changes'), click: () => { pop.close(); refreshChanges().then(() => ui.changes.displayChanges()); } })
+			wb.btn({ icon: 'newobj', cls: 'flat', title: tr('Review changes'), click: () => { pop.close(); refreshChanges().then(() => ui.changes?.displayChanges?.()); } })
 		])
 	]) });
 }
@@ -905,7 +1044,89 @@ const RES_ITEMS = [
 	[ 'cpu', 'CPU' ], [ 'temp', 'Temperature' ], [ 'up', 'Uptime' ], [ 'time', 'Date' ]
 ];
 
+const LEGACY_DASH_DEFAULTS = { time: true, date: true, cpu: true, mem: true, up: true, hdd: false, temp: false };
+
+const LEGACY_DASH_ITEMS = [
+	[ 'time', 'Add Time' ], [ 'date', 'Add Date' ], [ 'cpu', 'Add CPU' ],
+	[ 'mem', 'Add Memory' ], [ 'up', 'Add Uptime' ], [ 'hdd', 'Add HDD' ], [ 'temp', 'Add Temperature' ]
+];
+
+function legacyDashState() {
+	return Object.assign({}, LEGACY_DASH_DEFAULTS, wb.store('legacy.dash') || {});
+}
+
+function toggleLegacyDash(k) {
+	const next = legacyDashState();
+
+	next[k] = !next[k];
+	wb.store('legacy.dash', next);
+	syncResItems();
+}
+
+function updateLedMeter() {
+	if (!el.ledFill)
+		return;
+
+	let bps = 0;
+
+	for (const k in data.rates) {
+		if (k == 'lo')
+			continue;
+
+		const r = data.rates[k];
+
+		if (r)
+			bps += (r.tx || 0) + (r.rx || 0);
+	}
+
+	const pct = bps > 0 ? wb.clamp(Math.round(Math.log10(Math.max(1, bps / 100)) / 7 * 100), 6, 100) : 0;
+
+	el.ledFill.style.height = pct + '%';
+	el.ledMeter.title = tr('Traffic') + ': ' + data.fmt.bps(bps);
+}
+
 function resources() {
+	if (wb.legacy) {
+		const dashItem = (key, label, path, cls) => {
+			const val = E('span', { 'class': 'tx' });
+			const box = E('span', { 'class': 'val wb-dash-val' }, [ val ]);
+			const w = E('span', { 'class': 'wb-dash-item ' + (cls || ''), 'data-rk': key, 'click': () => open(path) }, [
+				label ? E('span', { 'class': 'lbl' }, [ tr(label) + ':' ]) : '',
+				box
+			]);
+
+			wb.tip(w, () => [ E('b', {}, [ tr(label || 'Router') ]), w.full || val.textContent ]);
+			w.set = (t, full) => { if (val.textContent != t) val.textContent = t; w.full = full; };
+			el.dash.appendChild(w);
+
+			return w;
+		};
+
+		el.rid = E('span', { 'hidden': true });
+		el.rid.set = () => {};
+		el.rmodel = E('span', { 'class': 'sel', 'data-rk': 'model', 'hidden': true });
+		el.rcpu = dashItem('cpu', 'CPU', '@processes', 'cpu');
+		el.rmem = dashItem('mem', 'Memory', '@resources');
+		el.rhdd = dashItem('hdd', 'HDD', '@disks');
+		el.rtemp = dashItem('temp', 'Temp', '@health');
+		el.rtemp.hidden = true;
+		el.rup = dashItem('up', 'Uptime', '@resources');
+		el.rtime = dashItem('time', 'Time', '@clock');
+		el.rdate = dashItem('date', 'Date', '@clock');
+
+		el.dash.addEventListener('contextmenu', (ev) => {
+			ev.preventDefault();
+			const ld = legacyDashState();
+
+			wb.menu(ev.clientX, ev.clientY, LEGACY_DASH_ITEMS.map(([ k, lbl ]) => ({
+				text: (ld[k] ? '✓ ' : '   ') + tr(lbl),
+				click: () => toggleLegacyDash(k)
+			})));
+		});
+
+		return;
+	}
+
 	const item = (key, icon, name, path, cls) => {
 		const b = wb.btn({ icon, text: '', icls: 'two', cls: 'flat ' + (cls || ''), click: () => open(path) });
 
@@ -941,9 +1162,22 @@ function resources() {
 }
 
 function syncResItems() {
+	if (wb.legacy) {
+		const ld = legacyDashState();
+
+		[ el.rcpu, el.rmem, el.rhdd, el.rup, el.rtime, el.rdate ].forEach((n) => {
+			if (n) n.hidden = !ld[n.dataset.rk];
+		});
+
+		if (el.rtemp)
+			el.rtemp.hidden = !ld.temp || !el.hasTemp;
+
+		return;
+	}
+
 	const ri = wb.settings.resItems || {};
 
-	[ el.rid, el.rmodel, el.rmem, el.rhdd, el.rcpu, el.rup, el.rtime ].forEach((n) => {
+	[ el.rid, el.rmodel, el.rmem, el.rhdd, el.rcpu, el.rup, el.rtime, el.rdate ].forEach((n) => {
 		if (n) n.hidden = ri[n.dataset.rk] === false;
 	});
 
@@ -967,7 +1201,14 @@ function showClock() {
 
 	const t = (Date.now() - clock.at) / 1000, d = new Date((clock.time + t) * 1000), u = Math.floor(clock.up + t);
 
-	el.rtime.set('%d-%s-%s %s:%s:%s'.format(d.getUTCFullYear(), p2(d.getUTCMonth() + 1), p2(d.getUTCDate()), p2(d.getUTCHours()), p2(d.getUTCMinutes()), p2(d.getUTCSeconds())));
+	if (wb.legacy) {
+		el.rtime.set('%s:%s:%s'.format(p2(d.getUTCHours()), p2(d.getUTCMinutes()), p2(d.getUTCSeconds())));
+		el.rdate?.set('%d-%s-%s'.format(d.getUTCFullYear(), p2(d.getUTCMonth() + 1), p2(d.getUTCDate())));
+	}
+	else {
+		el.rtime.set('%d-%s-%s %s:%s:%s'.format(d.getUTCFullYear(), p2(d.getUTCMonth() + 1), p2(d.getUTCDate()), p2(d.getUTCHours()), p2(d.getUTCMinutes()), p2(d.getUTCSeconds())));
+	}
+
 	el.rup.set('%dd %s:%s:%s'.format(Math.floor(u / 86400), p2(Math.floor(u / 3600) % 24), p2(Math.floor(u / 60) % 60), p2(u % 60)));
 }
 
@@ -976,7 +1217,7 @@ function showRes() {
 
 	if (err) {
 		/* the router answers but rejects the session */
-		if (/denied|expired/i.test(err.message))
+		if (data.code(err) == 6 || /denied|expired/i.test(err.message))
 			return expired();
 
 		if (++fails >= 3)
@@ -989,15 +1230,17 @@ function showRes() {
 	offline(false);
 
 	const m = i.memory, free = m.available || (m.free + (m.buffered || 0) + (m.cached || 0));
+	const memFull = '%s/%s/%s'.format(mib(free), mib(m.total - free), mib(m.total));
 
 	clock = { time: i.localtime, up: i.uptime, at: Date.now() };
 	showClock();
-	el.rmem.set('%s/%s/%s'.format(mib(free), mib(m.total - free), mib(m.total)));
+	el.rmem.set(wb.legacy ? mib(free) : memFull, memFull);
 
 	if (i.root && i.root.total) {
 		const hf = (i.root.avail ?? i.root.free ?? 0) * 1024, ht = i.root.total * 1024;
+		const hddFull = data.fmt.bytes(hf) + '/' + data.fmt.bytes(ht);
 
-		el.rhdd.set(data.fmt.bytes(hf) + '/' + data.fmt.bytes(ht));
+		el.rhdd.set(wb.legacy ? data.fmt.bytes(hf) : hddFull, hddFull);
 	}
 
 	el.rcpu.set(stat ? stat.load + '%' : (i.load[0] / 65536).toFixed(2), i.load.map((x) => (x / 65536).toFixed(2)).join(', '));
@@ -1085,6 +1328,145 @@ function offline(on) {
 
 /* ---------------------------------------------------------------- settings */
 
+const LANG_SYNC_KEY = 'winbox.lang.synced';
+const LANG_PENDING_KEY = 'winbox.lang.pending';
+const normUciLang = (s) => String(s || '').trim().toLowerCase().replace(/-/g, '_');
+
+let langSyncing = null;
+
+async function syncLuciLang(wbLangCode, { reload = false, fresh = false } = {}) {
+	if (langSyncing)
+		return langSyncing;
+
+	langSyncing = (async () => {
+		let synced = false;
+
+		try { sessionStorage.removeItem(LANG_PENDING_KEY); } catch (e) {}
+
+		try {
+			await (fresh ? data.refresh('uci:luci') : data.load('uci:luci'));
+
+			const mainSec = data.section('luci', 'main');
+
+			if (mainSec) {
+				const installedLangs = data.section('luci', 'languages') || {};
+				const currentNorm = normUciLang(mainSec.lang || 'auto') || 'auto';
+				const wantLuci = wb.i18n.toLuciLang(wbLangCode, installedLangs);
+				const wantNorm = normUciLang(wantLuci) || 'auto';
+
+				if (currentNorm !== wantNorm) {
+					await data.ubus.uciSet('luci', 'main', { lang: wantLuci });
+
+					try {
+						await data.ubus.uciApply(0, false);
+					}
+					catch (e) {
+						if (data.code(e) != 5)
+							throw e;
+					}
+
+					synced = true;
+
+					if (!reload)
+						await data.refresh('uci:luci').catch(() => {});
+				}
+
+				try { sessionStorage.setItem(LANG_SYNC_KEY, wantLuci); } catch (e) {}
+			}
+		}
+		catch (e) {}
+
+		if (synced || reload) {
+			try { ui.menu?.flushCache?.(); } catch (e) {}
+		}
+
+		if (reload)
+			location.reload();
+
+		return synced;
+	})().finally(() => { langSyncing = null; });
+
+	return langSyncing;
+}
+
+async function checkBootLangSync() {
+	const wbLang = wb.settings.lang || 'auto';
+	let pendingLang = null;
+
+	try {
+		pendingLang = sessionStorage.getItem(LANG_PENDING_KEY);
+		if (pendingLang != null)
+			sessionStorage.removeItem(LANG_PENDING_KEY);
+	}
+	catch (e) {}
+
+	if (wbLang == 'auto' && pendingLang == null) {
+		try { sessionStorage.removeItem(LANG_SYNC_KEY); } catch (e) {}
+
+		return false;
+	}
+
+	try {
+		await data.load('uci:luci');
+
+		const mainSec = data.section('luci', 'main');
+
+		if (!mainSec)
+			return false;
+
+		const installedLangs = data.section('luci', 'languages') || {};
+		const targetWb = wbLang != 'auto' ? wbLang : pendingLang;
+		const wantLuci = wb.i18n.toLuciLang(targetWb, installedLangs);
+		const wantNorm = normUciLang(wantLuci) || 'auto';
+		const currentNorm = normUciLang(mainSec.lang || 'auto') || 'auto';
+		const docNorm = normUciLang(document.documentElement.lang || '');
+		const docMatches = !docNorm || wantNorm == 'auto' || docNorm === wantNorm || (wantNorm == 'en' && docNorm.startsWith('en_'));
+
+		if (currentNorm === wantNorm && docMatches) {
+			try { sessionStorage.removeItem(LANG_SYNC_KEY); } catch (e) {}
+
+			return false;
+		}
+
+		let prevGuard = null;
+
+		try { prevGuard = sessionStorage.getItem(LANG_SYNC_KEY); } catch (e) {}
+
+		if (prevGuard === wantLuci)
+			return false;
+
+		try {
+			sessionStorage.setItem(LANG_SYNC_KEY, wantLuci);
+		}
+		catch (e) {
+			return false;
+		}
+
+		if (currentNorm !== wantNorm) {
+			await data.ubus.uciSet('luci', 'main', { lang: wantLuci });
+
+			try {
+				await data.ubus.uciApply(0, false);
+			}
+			catch (e) {
+				if (data.code(e) != 5)
+					throw e;
+			}
+		}
+
+		try { ui.menu?.flushCache?.(); } catch (e) {}
+
+		/* Keep saved workspace intact if reloading before restore() has populated apps */
+		restoring = true;
+		location.reload();
+
+		return true;
+	}
+	catch (e) {
+		return false;
+	}
+}
+
 function settingsPopup() {
 	const S = wb.settings, h = (t) => E('div', { 'class': 'h' }, [ tr(t) ]), m = (t) => E('span', { 'class': 'm' }, [ tr(t) ]);
 	const sw = (key, title, text) => [ h(title), E('div', { 'class': 'r' }, [ wb.toggle('', S[key], (v) => wb.set(key, v)), m(text) ]) ];
@@ -1112,7 +1494,11 @@ function settingsPopup() {
 	const rh = num('tableRowPadding', 0, 20, 40);
 	const font = wb.combo({ width: 150, value: S.fontName, editable: true, items: [ 'Inter', 'system-ui', 'Segoe UI', 'Roboto', 'Noto Sans', 'Microsoft YaHei UI', 'PingFang SC' ].map((f) => ({ value: f, text: f })), onchange: (v) => wb.set('fontName', v.trim() || 'Inter') });
 	const langItems = [ { value: 'auto', text: tr('Auto') } ].concat(wb.i18n.locales().map((l) => ({ value: l.code, text: l.nativeName, desc: l.code })));
-	const langSel = wb.combo({ width: 170, value: S.lang || 'auto', items: langItems, onchange: (v) => { wb.set('lang', v); location.reload(); } });
+	const langSel = wb.combo({ width: 170, value: S.lang || 'auto', items: langItems, onchange: async (v) => {
+		el.setpop?.close?.();
+		wb.set('lang', v);
+		await syncLuciLang(v, { reload: true, fresh: true });
+	} });
 
 	el.setpop = wb.popup({ x: innerWidth, y: 6, cls: 'form', content: E('div', { 'class': 'wbset' }, [
 		E('div', { 'class': 'sh' }, [ tr('Table & forms') ]),
@@ -1141,7 +1527,13 @@ function settingsPopup() {
 					const f = await wb.pickFile('.json');
 
 					if (!f) return;
-					try { const c = wb.i18n.importPack(JSON.parse(await f.text())); wb.set('lang', c); location.reload(); }
+					try {
+						const c = wb.i18n.importPack(JSON.parse(await f.text()));
+
+						el.setpop?.close?.();
+						wb.set('lang', c);
+						await syncLuciLang(c, { reload: true, fresh: true });
+					}
 					catch (e) { event(tr('Action failed') + ': ' + nat.clean(e), 'bad'); }
 				} }),
 				wb.btn({ icon: 'export', cls: 'flat edge', title: tr('Export language template'), click: () => {
@@ -1160,10 +1552,28 @@ function settingsPopup() {
 					const f = await wb.pickFile('.json');
 
 					if (!f) return;
-					try { wb.importSettings(JSON.parse(await f.text())); el.setpop.close(); event(tr('Settings imported'), 'ok'); }
+					try {
+						const prevLang = wb.settings.lang || 'auto';
+
+						wb.importSettings(JSON.parse(await f.text()));
+						el.setpop.close();
+
+						if ((wb.settings.lang || 'auto') != prevLang)
+							await syncLuciLang(wb.settings.lang || 'auto', { reload: true, fresh: true });
+						else
+							event(tr('Settings imported'), 'ok');
+					}
 					catch (e) { event(tr('Action failed'), 'bad'); }
 				} }),
-				wb.btn({ icon: 'reset', text: tr('Reset'), click: () => { wb.resetSettings(); el.setpop.close(); } })
+				wb.btn({ icon: 'reset', text: tr('Reset'), click: async () => {
+					const prevLang = wb.settings.lang || 'auto';
+
+					wb.resetSettings();
+					el.setpop.close();
+
+					if ((wb.settings.lang || 'auto') != prevLang)
+						await syncLuciLang(wb.settings.lang || 'auto', { reload: true, fresh: true });
+				} })
 			])
 		])
 	]) });
@@ -1229,7 +1639,7 @@ function about() {
 
 	wb.dialog({ title: tr('About'), buttons: [ { text: tr('Close'), focus: true } ], body: E('div', { 'style': 'width:calc(440 * var(--f));max-width:100%;display:flex;flex-direction:column;gap:14px' }, [
 		E('div', { 'style': 'display:flex;gap:12px;align-items:center' }, [ E('span', { 'style': 'width:64px;height:64px' }, [ mark() ]), E('div', {}, [ E('b', {}, [ 'OpenWrt WinBox' ]), E('div', {}, [ b.release?.description || '' ]), E('div', { 'style': 'color:var(--fade)' }, [ b.model || '' ]) ]) ]),
-		E('div', {}, [ tr('A WinBox 4 style desktop for OpenWrt.') ]),
+		E('div', {}, [ tr(wb.legacy ? 'A WinBox 3.43 style desktop for OpenWrt.' : 'A WinBox 4 style desktop for OpenWrt.') ]),
 		E('div', {}, [ link('Documentation', 'https://openwrt.org/docs/start'), link('Forum', 'https://forum.openwrt.org/'), link('LuCI', 'https://github.com/openwrt/luci') ])
 	]) });
 }
@@ -1245,9 +1655,14 @@ function mark() {
 
 function settingsMenu() {
 	const it = (t, fn) => wb.btn({ text: tr(t), cls: 'flat left', click: () => { pop.close(); fn(); } });
-	const pop = wb.popup({ anchor: el.set, align: 'right', minWidth: 150, content: E('div', { 'style': 'display:flex;flex-direction:column;gap:4px;padding:4px' }, [
-		it('Settings', settingsPopup), it('Shortcuts', shortcutsPopup), E('div', { 'class': 'hl', 'style': 'margin:0 -4px' }), it('About', about), it('Quit', logout)
-	]) });
+	const rows = [ it('Settings', settingsPopup), it('Shortcuts', shortcutsPopup) ];
+
+	if (hasWinboxLegacy)
+		rows.push(E('div', { 'class': 'hl', 'style': 'margin:0 -4px' }), it('Switch to WinBox Legacy', () => switchWinboxEdition('winbox-legacy', 'Switch to WinBox Legacy')));
+
+	rows.push(E('div', { 'class': 'hl', 'style': 'margin:0 -4px' }), it('About', about), it('Quit', logout));
+
+	const pop = wb.popup({ anchor: el.set, align: 'right', minWidth: 150, content: E('div', { 'style': 'display:flex;flex-direction:column;gap:4px;padding:4px' }, rows) });
 }
 
 async function logout() {
@@ -1258,7 +1673,7 @@ async function logout() {
 /* --------------------------------------------------------------- shortcuts */
 
 function zoom(d) {
-	const v = d ? (k) => wb.clamp(wb.settings[k] + d, 8, 30) : () => 12;
+	const v = d ? (k) => wb.clamp(wb.settings[k] + d, 8, 30) : (k) => wb.defaults[k];
 
 	wb.set('uiSize', v('uiSize'));
 	wb.set('spacingSize', v('spacingSize'));
@@ -1288,8 +1703,8 @@ function shortcut(ev) {
 		if (k == 'tab') return tabStep(ev.shiftKey ? -1 : 1), true;
 	}
 
-	if (k == 'f5' && !ctrl) return active?.reload(), !!active;
-	if (k == 'escape' && !document.body.classList.contains('modal-overlay-active')) return active?.close(), true;
+	if (k == 'f5' && !ctrl) return active instanceof TermWin ? false : (active?.reload(), !!active);
+	if (k == 'escape' && !document.body.classList.contains('modal-overlay-active')) return active instanceof TermWin ? false : (active?.close(), true);
 
 	return false;
 }
@@ -1297,6 +1712,215 @@ function shortcut(ev) {
 function keyup(ev) {
 	if (ev.key == 'Alt' && switcher?.keyed)
 		switcher.commit();
+}
+
+/* -------------------------------------------------------- legacy chrome */
+
+let hasWinbox4 = false, hasWinboxLegacy = false;
+
+function probeSiblingThemes() {
+	data.load('uci:luci').then(() => {
+		const themes = data.section('luci', 'themes') || {};
+		const vals = Object.values(themes).map((v) => String(v || ''));
+
+		hasWinbox4 = vals.some((v) => /\/winbox\/?$/.test(v));
+		hasWinboxLegacy = vals.some((v) => /\/winbox-legacy\/?$/.test(v));
+	}).catch(() => {});
+}
+
+async function switchWinboxEdition(dir, label) {
+	const base = (L.env.resource || '/luci-static/resources').replace(/\/resources\/?$/, '');
+	const media = base + '/' + dir;
+
+	try {
+		await data.ubus.uciSet('luci', 'main', { mediaurlbase: media });
+
+		try {
+			await data.ubus.uciApply(0, false);
+		}
+		catch (e) {
+			if (data.code(e) != 5)
+				throw e;
+		}
+
+		try { ui.menu?.flushCache?.(); } catch (e) {}
+		location.reload();
+	}
+	catch (e) {
+		event(tr('Action failed') + ': ' + nat.clean(e), 'bad');
+	}
+}
+
+function buildLegacyMenubar() {
+	let activeMenu = null;
+
+	const closeBar = () => {
+		if (activeMenu) {
+			const prev = activeMenu;
+
+			activeMenu = null;
+			prev.btn.classList.remove('on');
+			prev.pop.close();
+		}
+	};
+
+	const openLangMenu = (anchor) => {
+		const cur = wb.settings.lang || 'auto';
+		const r = anchor.getBoundingClientRect();
+		const langs = [ { code: 'auto', label: tr('Auto') } ].concat(
+			wb.i18n.locales().map((l) => ({ code: l.code, label: l.nativeName + ' (' + l.code + ')' }))
+		);
+
+		wb.menu(r.left, r.bottom, langs.map((l) => ({
+			text: (cur == l.code ? '✓ ' : '   ') + l.label,
+			click: async () => { wb.set('lang', l.code); await syncLuciLang(l.code, { reload: true, fresh: true }); }
+		})));
+	};
+
+	const itemsFor = (kind, btn) => {
+		if (kind == 'session') {
+			const list = [
+				{ text: tr('New'), click: () => closeAll().then(() => setWorkspace('<none>', true)) },
+				{ text: tr('Save'), click: () => {
+					if (workspace[0] == '<')
+						return newWorkspace();
+
+					const l = wb.store('wslist') || {};
+
+					l[workspace] = snapshot();
+					wb.store('wslist', l);
+					event(tr('Workspace') + ': ' + workspace, 'ok');
+				} },
+				{ text: tr('Save As...'), click: newWorkspace },
+				{ text: tr('Rename...'), enabled: workspace[0] != '<', click: () => renameWorkspace(workspace) },
+				{ text: tr('Export'), click: exportWorkspace },
+				{ text: tr('Import'), click: importWorkspace },
+				'-',
+				{ text: tr('Close All Windows'), enabled: apps.length > 0, click: closeAll }
+			];
+
+			if (hasWinbox4)
+				list.push('-', { text: tr('Switch to WinBox 4'), click: () => switchWinboxEdition('winbox', 'Switch to WinBox 4') });
+
+			list.push('-', { text: tr('Disconnect'), click: logout }, { text: tr('Exit'), click: logout });
+
+			return list;
+		}
+
+		if (kind == 'settings') {
+			const S = wb.settings;
+
+			return [
+				{ text: (S.inlineComments ? '✓ ' : '   ') + tr('Inline Comments'), click: () => wb.set('inlineComments', !S.inlineComments) },
+				{ text: (S.hidePasswords ? '✓ ' : '   ') + tr('Hide passwords'), click: () => wb.set('hidePasswords', !S.hidePasswords) },
+				{ text: (S.confirmTableRemove ? '✓ ' : '   ') + tr('Confirm Item Removal'), click: () => wb.set('confirmTableRemove', !S.confirmTableRemove) },
+				{ text: (S.confirmCloseDirty ? '✓ ' : '   ') + tr('Confirm Close Modified'), click: () => wb.set('confirmCloseDirty', !S.confirmCloseDirty) },
+				'-',
+				{ text: tr('Language') + ' ▸', click: () => openLangMenu(btn) },
+				'-',
+				{ text: tr('Zoom In'), shortcut: 'Ctrl+=', click: () => zoom(1) },
+				{ text: tr('Zoom Out'), shortcut: 'Ctrl+-', click: () => zoom(-1) },
+				{ text: tr('Zoom Reset'), shortcut: 'Ctrl+0', click: () => zoom(0) },
+				'-',
+				{ text: tr('Keyboard Shortcuts'), click: shortcutsPopup },
+				{ text: tr('About'), click: about }
+			];
+		}
+
+		const ld = legacyDashState();
+
+		return LEGACY_DASH_ITEMS.map(([ k, lbl ]) => ({
+			text: (ld[k] ? '✓ ' : '   ') + tr(lbl),
+			click: () => toggleLegacyDash(k)
+		}));
+	};
+
+	const openMenu = (kind, btn) => {
+		if (activeMenu?.kind == kind && activeMenu.pop.opened)
+			return closeBar();
+
+		closeBar();
+		btn.classList.add('on');
+
+		const r = btn.getBoundingClientRect();
+		const pop = wb.menu(r.left, r.bottom, itemsFor(kind, btn));
+		const origClose = pop.close.bind(pop);
+
+		pop.close = () => {
+			origClose();
+			btn.classList.remove('on');
+			if (activeMenu?.pop === pop)
+				activeMenu = null;
+		};
+		activeMenu = { kind, btn, pop };
+	};
+
+	const mk = (kind, label) => {
+		const btn = E('button', { 'type': 'button', 'class': 'mb' }, [ tr(label) ]);
+
+		btn.addEventListener('pointerdown', (ev) => { ev.stopPropagation(); openMenu(kind, btn); });
+		btn.addEventListener('pointerenter', () => {
+			if (activeMenu?.pop?.opened && activeMenu.kind != kind)
+				openMenu(kind, btn);
+		});
+
+		return btn;
+	};
+
+	return E('div', { 'class': 'wb-mbar' }, [
+		mk('session', 'Session'),
+		mk('settings', 'Settings'),
+		mk('dashboard', 'Dashboard')
+	]);
+}
+
+/* ----------------------------------------------------------- addon loader */
+
+async function loadAddons() {
+	const found = new Set();
+
+	await Promise.all([
+		fetch(L.resource('winbox/addons.json'), { cache: 'no-cache' })
+			.then((r) => r.ok ? r.json() : [])
+			.then((arr) => {
+				if (Array.isArray(arr))
+					arr.forEach((n) => {
+						const name = String(n || '').replace(/\.js$/i, '').trim();
+
+						if (/^[\w-]+$/.test(name))
+							found.add(name);
+					});
+			})
+			.catch(() => {}),
+		data.ubus.fileList('/www/luci-static/resources/winbox/addons')
+			.then((res) => {
+				const entries = Array.isArray(res) ? res : (res?.entries || []);
+
+				entries.forEach((e) => {
+					if (e && e.type != 'directory' && typeof(e.name) == 'string' && /\.js$/i.test(e.name)) {
+						const name = e.name.replace(/\.js$/i, '');
+
+						if (/^[\w-]+$/.test(name))
+							found.add(name);
+					}
+				});
+			})
+			.catch(() => {})
+	]);
+
+	const names = Array.from(found).sort();
+	const results = await Promise.allSettled(names.map((n) => L.require('winbox.addons.' + n)));
+	const loaded = [];
+
+	results.forEach((r, i) => {
+		if (r.status == 'fulfilled')
+			loaded.push(names[i]);
+	});
+
+	if (window.WB)
+		window.WB.addons = { loaded };
+
+	return loaded;
 }
 
 /* ------------------------------------------------------------------- build */
@@ -1336,25 +1960,50 @@ function build() {
 	el.redo.disabled = !data.redoable();
 
 	el.safe = wb.toggle(tr('Safe Mode'), !!data.safeState()?.active, (on) => toggleSafe(on), 'safe');
+
 	el.safeCnt = E('span', { 'class': 'safe-cnt', 'hidden': true, 'click': safePopup });
 	wb.tip(el.safe, () => tr(el.safe.on ? 'Safe Mode active: changes roll back on disconnect; turn off to commit.' : 'Enable Safe Mode to guard changes with automatic rollback.'));
 	wb.tip(el.safeCnt, tr('Manage Safe Mode session'));
 
-	el.out = b({ icon: 'logout', icls: 'two', cls: 'flat p3', title: tr('Disconnect'), click: logout });
+	el.out = b({ icon: 'logout', icls: 'two2', cls: 'flat p3', title: tr('Disconnect'), click: logout });
 	el.newapp = b({ icon: 'newapp', cls: 'flat p3', title: tr('Open new WinBox window'), click: () => window.open(L.url(), '_blank', 'popup,width=1200,height=700') });
 	el.set = b({ icon: 'system', cls: 'flat p3', title: tr('Settings'), click: settingsMenu });
 
-	el.hdr = E('header', { 'id': 'wb-hdr' }, [
-		b({ icon: 'menu', cls: 'flat burger', title: tr('Menu'), click: () => el.app.classList.toggle('menu') }),
-		el.sideBtn,
-		E('span', { 'class': 'ws' }, [ tr('Workspace:') ]), el.ws, el.wins, el.search, E('span', { 'class': 'sp' }),
-		el.busy, el.update, el.changes, vl(), el.undo, el.redo,
-		E('span', { 'class': 'safe-wrap' }, [ el.safe, el.safeCnt ]),
-		el.out, vl(), el.newapp, el.set
-	]);
-	el.ws.classList.add('ws');
+	probeSiblingThemes();
+	if (wb.legacy) {
+		el.mbar = buildLegacyMenubar();
+		el.dash = E('div', { 'class': 'wb-dash' });
+		el.ledFill = E('i', { 'class': 'fill', 'style': 'height:0%' });
+		el.ledMeter = E('div', { 'class': 'wbl-led-meter', 'title': tr('Traffic') }, [ el.ledFill ]);
+		el.tbar = E('div', { 'class': 'wb-tbar' }, [
+			b({ icon: 'menu', cls: 'flat burger', title: tr('Menu'), click: () => el.app.classList.toggle('menu') }),
+			E('span', { 'class': 'safe-wrap' }, [ el.safe, el.safeCnt ]),
+			vl(), el.undo, el.redo, vl(),
+			E('span', { 'class': 'ws' }, [ tr('Session:') ]), el.ws,
+			el.busy, el.update, el.changes,
+			E('span', { 'class': 'sp' }),
+			el.dash,
+			el.ledMeter
+		]);
+		el.hdr = E('header', { 'id': 'wb-hdr', 'class': 'legacy' }, [ el.mbar, el.tbar ]);
+		el.ws.classList.add('ws');
+		el.res.hidden = true;
+		el.res.style.display = 'none';
+		el.app = E('div', { 'id': 'wb-app', 'class': 'legacy' }, [ el.hdr, E('aside', { 'id': 'wb-left' }, [ el.menu ]), el.mdi, el.res ]);
+	}
+	else {
+		el.hdr = E('header', { 'id': 'wb-hdr' }, [
+			b({ icon: 'menu', cls: 'flat burger', title: tr('Menu'), click: () => el.app.classList.toggle('menu') }),
+			el.sideBtn,
+			E('span', { 'class': 'ws' }, [ tr('Workspace:') ]), el.ws, el.wins, el.search, E('span', { 'class': 'sp' }),
+			el.busy, el.update, el.changes, vl(), E('span', { 'class': 'wb-ur', 'style': 'display:inline-flex;gap:0' }, [ el.undo, el.redo ]),
+			E('span', { 'class': 'safe-wrap' }, [ el.safe, el.safeCnt ]),
+			el.out, vl(), el.newapp, el.set
+		]);
+		el.ws.classList.add('ws');
+		el.app = E('div', { 'id': 'wb-app' }, [ E('aside', { 'id': 'wb-left' }, [ el.logo, el.menu ]), el.hdr, el.mdi, el.res ]);
+	}
 
-	el.app = E('div', { 'id': 'wb-app' }, [ E('aside', { 'id': 'wb-left' }, [ el.logo, el.menu ]), el.hdr, el.mdi, el.res ]);
 	document.body.prepend(el.app, el.dim);
 
 	el.mdi.addEventListener('contextmenu', (ev) => {
@@ -1380,9 +2029,9 @@ function build() {
 			resButtons.forEach((n) => { n.style.minWidth = ''; });
 		}
 
-		el.app.classList.toggle('collapsed', !!wb.settings.menuCollapsed);
-		el.res.hidden = !wb.settings.resourcePanel;
-		el.res.style.display = wb.settings.resourcePanel ? '' : 'none';
+		el.app.classList.toggle('collapsed', !wb.legacy && !!wb.settings.menuCollapsed);
+		el.res.hidden = wb.legacy || !wb.settings.resourcePanel;
+		el.res.style.display = (!wb.legacy && wb.settings.resourcePanel) ? '' : 'none';
 		syncResItems();
 	};
 
@@ -1415,39 +2064,55 @@ function build() {
 
 return baseclass.extend({
 	__init__() {
-		build();
-		resources();
-		syncResItems();
+		const boot = () => {
+			build();
+			resources();
+			syncResItems();
 
-		const hash = decodeURIComponent(location.hash.slice(1)), first = data.resume().then(() => data.load('board', 'protos', 'uci:wireless', 'uci:network', 'uci:firewall', 'uci:dhcp', 'uci:system', 'leds', 'ifdump', 'netdev', 'sensors')).catch(() => {});
+			const hash = decodeURIComponent(location.hash.slice(1));
+			const resumed = data.resume().catch(() => {});
+			const first = resumed.then(() => data.load('board', 'protos', 'uci:wireless', 'uci:network', 'uci:firewall', 'uci:dhcp', 'uci:system', 'leds', 'ifdump', 'netdev', 'sensors')).catch(() => {});
+			const langSync = resumed.then(() => checkBootLangSync()).catch(() => false);
 
-		Promise.all([ ui.menu.load(), first ]).then(([ t ]) => {
-			const board = data.get('board') || {};
+			Promise.all([ loadMenu(), first, loadAddons(), langSync ]).then(([ t, , , reloading ]) => {
+				if (reloading)
+					return;
 
-			tree = t;
-			el.board = board;
-			el.host = board.hostname || 'OpenWrt';
-			el.rid.set(el.host);
-			el.rmodel.textContent = [ board.model, board.release?.version ].filter(Boolean).join(' / ');
-			buildMenu();
+				const board = data.get('board') || {};
 
-			const want = hash ? '@' + hash : (L.env.requestpath || []).join('/'), fresh = !wb.store('ws') && workspace == '<own>';
+				tree = t;
+				el.board = board;
+				el.host = board.hostname || 'OpenWrt';
+				el.rid.set(el.host);
+				el.rmodel.textContent = [ board.model, board.release?.version ].filter(Boolean).join(' / ');
+				buildMenu();
 
-			return restore(workspace).then(() => {
-				if (hash ? /^@\w/.test(want) && !/^@\w+\/.*:/.test(want) : want.split('/').length > 2)
-					open(want);
-				else if (fresh && !apps.length)
-					open('@interfaces');
-			}).then(() => window.WB.ready());
-		}).catch((e) => { event(String(e.message || e), 'bad'); window.WB.retry(); });
+				const want = hash ? '@' + hash : (L.env.requestpath || []).join('/'), fresh = !wb.store('ws') && workspace == '<own>';
+				const wantNode = !hash && want ? nodeAt(want.split('/')) : null;
 
-		/* a changed host name shows up everywhere */
-		data.watch([ 'board' ], () => { const n = data.get('board')?.hostname; if (n && n != el.host) { el.host = n; el.rid.set(n); } });
-		data.watch([ 'info', 'stat', 'sensors' ], showRes);
-		refreshChanges();
-		setInterval(showClock, 1000);
+				return restore(workspace).then(() => {
+					if (hash ? /^@\w/.test(want) && !/^@\w+\/.*:/.test(want) : want.split('/').length > 2 || (want.split('/').length == 2 && wantNode && !kidsOf(wantNode).length))
+						open(want);
+					else if (fresh && !apps.length)
+						open('@interfaces');
+				}).then(() => window.WB.ready());
+			}).catch((e) => { event(String(e.message || e), 'bad'); window.WB.retry(); });
 
-		if (window.WB.nopw)
-			event(tr('There is no password set on this router.'), '', { text: tr('Set password'), click: () => open('@password') });
+			/* a changed host name shows up everywhere */
+			data.watch([ 'board' ], () => { const n = data.get('board')?.hostname; if (n && n != el.host) { el.host = n; el.rid.set(n); } });
+			data.watch([ 'info', 'stat', 'sensors' ], showRes);
+			if (wb.legacy)
+				data.watch([ 'netdev' ], updateLedMeter);
+			refreshChanges();
+			setInterval(showClock, 1000);
+
+			if (window.WB.nopw)
+				event(tr('There is no password set on this router.'), '', { text: tr('Set password'), click: () => open('@password') });
+		};
+
+		if (wb.legacy)
+			L.require('winbox.icons_legacy').catch(() => {}).then(boot);
+		else
+			boot();
 	}
 });

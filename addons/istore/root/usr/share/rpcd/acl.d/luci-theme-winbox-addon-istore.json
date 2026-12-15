@@ -1,0 +1,25 @@
+{
+	"luci-theme-winbox-addon-istore": {
+		"description": "Grant access to iStore configuration and feature detection for the WinBox native iStore addon",
+		"read": {
+			"ubus": {
+				"file": [ "stat" ],
+				"uci": [ "get" ]
+			},
+			"file": {
+				"/etc/apk/arch": [ "stat", "list", "read" ],
+				"/usr/libexec/istore/backup": [ "stat", "list" ],
+				"/ext_overlay": [ "stat", "list" ],
+				"/usr/bin/dockerd": [ "stat", "list" ],
+				"/usr/bin/docker": [ "stat", "list" ]
+			},
+			"uci": [ "istore" ]
+		},
+		"write": {
+			"ubus": {
+				"uci": [ "apply", "confirm", "set" ]
+			},
+			"uci": [ "istore" ]
+		}
+	}
+}

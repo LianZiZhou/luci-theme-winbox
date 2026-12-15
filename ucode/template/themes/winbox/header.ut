@@ -6,8 +6,8 @@
 {%
 	import { getuid, getspnam } from 'luci.core';
 
-	const boardinfo = ubus.call('system', 'board');
-	const ver = '2.0.0';
+	const boardinfo = ubus.call('system', 'board') ?? {};
+	const ver = '2.0.1';
 	const desktop = !blank_page && ctx.authsession;
 
 	http.prepare_content('text/html; charset=UTF-8');
@@ -22,8 +22,8 @@
 		<meta name="darkreader-lock">
 		<link rel="stylesheet" href="{{ media }}/cascade.css?v={{ ver }}">
 		<link rel="icon" href="{{ media }}/logo.svg" sizes="any">
-		{% if (node?.css): %}
-		<link rel="stylesheet" href="{{ resource }}/{{ node.css }}">
+		{% if (node?.css || dispatched?.css): %}
+		<link rel="stylesheet" href="{{ resource }}/{{ node?.css || dispatched?.css }}">
 		{% endif %}
 		{% if (css): %}
 		<style title="text/css">{{ css }}</style>
@@ -51,7 +51,12 @@
 						setTimeout(function() { location.reload(); }, 600 * (n + 1));
 				};
 				WB.ready = function() { try { sessionStorage.removeItem('winbox.try.' + (window.name || 'top')); } catch (e) {} };
-				WB.start = function(name) { L.require(name).then(name == 'winbox.shell' ? null : WB.ready, WB.retry); };
+				WB.start = function(name) {
+					if (window.L && L.require)
+						L.require(name).then(name == 'winbox.shell' ? null : WB.ready, WB.retry);
+					else
+						WB.retry();
+				};
 
 				{% if (desktop): %}
 				if (WB.frame) {
@@ -72,17 +77,29 @@
 				 */
 				r.className = 'wb-shell';
 				window.addEventListener('DOMContentLoaded', function(ev) {
-					var src = null, init = null;
+					var tpl = d.getElementById('wb-page'), src = null, init = null;
+
+					if (tpl) {
+						tpl.content.querySelectorAll('script').forEach(function(n) {
+							if (/\/luci\.js(\?|$)/.test(n.getAttribute('src') || ''))
+								src = n.getAttribute('src');
+							else if (!n.getAttribute('src') && /^\s*(?:(?:var|let|const|window\.)\s*)?L\s*=\s*new\s+LuCI\s*\(/m.test(n.textContent))
+								init = n.textContent;
+						});
+					}
+
+					if (!src || !init) {
+						r.className = 'wb-public';
+						if (tpl) {
+							var body = d.body || r.appendChild(d.createElement('body'));
+							body.appendChild(d.importNode(tpl.content, true));
+							tpl.remove();
+						}
+						return;
+					}
 
 					/* LuCI's own listeners run on the second event, once L exists */
 					ev.stopImmediatePropagation();
-
-					d.getElementById('wb-page').content.querySelectorAll('script').forEach(function(n) {
-						if (/\/luci\.js(\?|$)/.test(n.getAttribute('src') || ''))
-							src = n.getAttribute('src');
-						else if (/^\s*L\s*=\s*new LuCI\(/.test(n.textContent))
-							init = n.textContent;
-					});
 
 					/* a busy router may refuse single requests, try again before giving up */
 					(function load(n) {
@@ -115,10 +132,11 @@
 		</script>
 	</head>
 
-	<body class="lang_{{ dispatcher.lang }} {{ entityencode(striptags(node?.title ?? ''), true) }}" data-page="{{ entityencode(join('-', ctx.request_path), true) }}">
+	<body class="lang_{{ dispatcher.lang }} {{ entityencode(striptags(node?.title ?? ''), true) }}" data-page="{{ entityencode(join('-', length(ctx.path) ? ctx.path : (ctx.request_path ?? [])), true) }}">
 		{% if (!blank_page): %}
 		<div id="wb-client">
 			<div id="indicators"></div>
+			<div id="modemenu" style="display:none"></div>
 			<div id="tabmenu" style="display:none"></div>
 			<div id="maincontent" class="container">
 				<noscript>

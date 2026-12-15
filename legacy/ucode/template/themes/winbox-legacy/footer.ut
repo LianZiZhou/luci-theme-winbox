@@ -1,0 +1,12 @@
+{#
+ luci-theme-winbox-legacy - WinBox 3.43 classic desktop for LuCI
+ Licensed to the public under the Apache License 2.0.
+-#}
+
+		{% if (!blank_page): %}
+			</div>
+		</div>
+		<script>if (window.WB && WB.frame) WB.start('winbox.frame')</script>
+		{% endif %}
+	</body>
+</html>

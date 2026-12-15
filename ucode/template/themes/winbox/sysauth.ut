@@ -5,20 +5,34 @@
 
 {% include('header', { blank_page: true }) %}
 
+{%
+	const cred_err = !!(fuser && !auth_plugin);
+	const status_err = cred_err || !!auth_plugin;
+-%}
+
 <div class="wbl-top"><span id="wbl-brand"></span><span id="wbl-set"></span></div>
 <div class="wbl">
 	<form class="wbl-form" method="post" action="{{ entityencode(http.getenv('REQUEST_URI') || dispatcher.build_url(), true) }}" id="wbl-form">
 		<div class="wbl-logo" id="wbl-logo"></div>
 		<div class="wbl-grid">
-			<div class="st{{ fuser ? ' err' : '' }}" id="wbl-status" data-error="{{ fuser ? 1 : 0 }}">{{ fuser ? _('Invalid username and/or password! Please try again.') : '' }}</div>
+			<div class="st{{ status_err ? ' err' : '' }}" id="wbl-status" data-error="{{ cred_err ? 1 : 0 }}"{% if (auth_plugin): %} data-auth-plugin="1"{% endif %}{% if (auth_message): %} data-auth-msg="1"{% endif %}>{% if (cred_err): %}{{ _('Invalid username and/or password! Please try again.') }}{% if (auth_message): %} {{ entityencode(auth_message) }}{% endif %}{% elif (auth_message): %}{{ entityencode(auth_message) }}{% endif %}</div>
 			<label for="wbl-host" data-t="Connect to">Connect to</label>
 			<input class="wbf" id="wbl-host" type="text" spellcheck="false" autocomplete="off" />
 			<label for="luci_username" data-t="Login">{{ _('Username') }}</label>
-			<input class="wbf half" name="luci_username" id="luci_username" type="text" autocomplete="username" value="{{ entityencode(duser, true) }}" />
+			<input class="wbf half" name="luci_username" id="luci_username" type="text" autocomplete="username" value="{{ entityencode(duser ?? '', true) }}" />
 			<label for="luci_password" data-t="Password">{{ _('Password') }}</label>
 			<div class="wbl-pw" id="wbl-pw">
 				<input class="wbf" name="luci_password" id="luci_password" type="password" autocomplete="current-password" autofocus />
 			</div>
+			{% if (auth_fields && length(auth_fields)): %}
+				{% for (let field in auth_fields): %}
+			<label for="{{ entityencode(field.name, true) }}">{{ entityencode(_(field.label ?? field.name)) }}</label>
+			<input class="wbf" data-auth-field="1" name="{{ entityencode(field.name, true) }}" id="{{ entityencode(field.name, true) }}" type="{{ entityencode(field.type ?? 'text', true) }}"{% if (field.placeholder): %} placeholder="{{ entityencode(field.placeholder, true) }}"{% endif %}{% if (field.inputmode): %} inputmode="{{ entityencode(field.inputmode, true) }}"{% endif %}{% if (field.pattern): %} pattern="{{ entityencode(field.pattern, true) }}"{% endif %}{% if (field.maxlength): %} maxlength="{{ entityencode('' + field.maxlength, true) }}"{% endif %}{% if (field.autocomplete): %} autocomplete="{{ entityencode(field.autocomplete, true) }}"{% endif %}{% if (field.required): %} required{% endif %} />
+				{% endfor %}
+			{% endif %}
+			{% if (auth_html): %}
+			<div class="auth-plugin" style="grid-column:1/-1">{{ auth_html }}</div>
+			{% endif %}
 			<label for="wbl-group" data-t="Group">Group</label>
 			<input class="wbf half" id="wbl-group" type="text" spellcheck="false" autocomplete="off" />
 			<label data-t="Workspace">Workspace</label>
@@ -29,8 +43,46 @@
 			</div>
 		</div>
 	</form>
+	{% if (auth_assets): %}
+		{% for (let asset in auth_assets): %}
+			{% if (asset.type == 'script' && asset.src): %}
+	<script src="{{ entityencode(asset.src, true) }}"></script>
+			{% endif %}
+		{% endfor %}
+	{% endif %}
 	<div class="wbl-side"><div class="hd"><div class="wbtabs"><button type="button" class="on" data-t="Saved">Saved</button></div></div></div>
 </div>
-<script>L.require('winbox.login')</script>
+<script>
+	(function() {
+		var k = 'wb.samesite.retry';
+
+		if (location.protocol === 'https:' && document.referrer) {
+			try {
+				var ref = new URL(document.referrer);
+
+				if (ref.protocol === 'http:' && ref.hostname === location.hostname) {
+					if (!sessionStorage.getItem(k)) {
+						sessionStorage.setItem(k, '1');
+						location.replace(location.href);
+
+						return;
+					}
+				}
+				else {
+					sessionStorage.removeItem(k);
+				}
+			}
+			catch (e) {}
+		}
+		else {
+			try { sessionStorage.removeItem(k); } catch (e) {}
+		}
+
+		if (window.WB && WB.start)
+			WB.start('winbox.login');
+		else if (window.L && L.require)
+			L.require('winbox.login');
+	})();
+</script>
 
 {% include('footer', { blank_page: true }) %}

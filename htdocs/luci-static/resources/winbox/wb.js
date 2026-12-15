@@ -6,17 +6,20 @@
 /* Shared toolkit of the shell and the page frames: settings, popups, menus, tooltips, inputs, QR. */
 
 const KEY = 'winbox.settings';
+const LEGACY = !!(window.WB && window.WB.legacy);
 
 const DEFAULTS = {
-	themeMode: 0,             /* 0 auto, 1 dark, 2 light */
+	themeMode: LEGACY ? 2 : 0, /* 0 auto, 1 dark, 2 light */
 	lang: 'auto',             /* 'auto' | 'en' | 'zh-CN' | 'zh-TW' | 'fr' | 'es' | 'ru' | custom */
-	uiSize: 12, spacingSize: 12,
-	fontWeight: 380, accFontWeightDiff: 50, letterSpacing: 0, fontName: 'Inter',
+	uiSize: LEGACY ? 11 : 12, spacingSize: LEGACY ? 11 : 12,
+	fontWeight: 380, accFontWeightDiff: 50, letterSpacing: 0, fontName: LEGACY ? 'Tahoma' : 'Inter',
 	hidePasswords: true, confirmTableRemove: true, confirmCloseDirty: true,
-	tableToolsInToolbar: 0, hasTableColumnSeparator: true, tableRowPadding: 3,
+	tableToolsInToolbar: LEGACY ? 1 : 0, hasTableColumnSeparator: true, tableRowPadding: LEGACY ? 2 : 3,
 	inlineComments: false,    /* false = WinBox ;;; comment row above item, true = Comment column */
 	resourcePanel: true, menuCollapsed: false,
-	resItems: { id: true, model: true, mem: true, hdd: true, cpu: true, temp: true, up: true, time: true }
+	resItems: LEGACY
+		? { id: true, model: true, mem: true, hdd: true, cpu: true, temp: true, up: true, time: true, date: true }
+		: { id: true, model: true, mem: true, hdd: true, cpu: true, temp: true, up: true, time: true }
 };
 
 let settings = load();
@@ -44,9 +47,14 @@ function applySettings() {
 	const fs = s.uiSize, sc = s.spacingSize / 12, f = fs / 12;
 	const even = (n) => { const r = Math.round(n * f); return r + (r % 2); };
 	const weight = (n) => Math.min(n + s.accFontWeightDiff, 800);
+	const lh = Math.round(fs * .96875) + Math.round(fs * .2412);
+	const swh = (lh + 2) - ((lh + 2) % 2), swo = Math.floor(swh / 5), swk = swh - swo * 2;
+	const swso = Math.floor(swh / 6), swsk = swh - swso * 2;
 	const vars = {
-		'--fs': fs + 'px', '--lh': (Math.round(fs * .96875) + Math.round(fs * .2412)) + 'px',
+		'--fs': fs + 'px', '--lh': lh + 'px',
 		'--f': f + 'px', '--s': sc + 'px', '--i12': even(12) + 'px', '--i20': even(20) + 'px',
+		'--swh': swh + 'px', '--swo': swo + 'px', '--swk': swk + 'px',
+		'--swso': swso + 'px', '--swsk': swsk + 'px',
 		'--w': s.fontWeight, '--w4': weight(400), '--w5': weight(500), '--w6': weight(600), '--w7': weight(700), '--w8': weight(800),
 		'--ls': s.letterSpacing + 'px', '--rowpad': Math.round(s.tableRowPadding * sc) + 'px'
 	};
@@ -54,14 +62,25 @@ function applySettings() {
 	for (const k in vars)
 		st.setProperty(k, vars[k]);
 
-	if (s.fontName && s.fontName != 'Inter')
-		st.setProperty('--font', '"%s", "WB Inter", system-ui, sans-serif'.replace('%s', s.fontName.replace(/["\\;{}]/g, '')));
-	else
-		st.removeProperty('--font');
+	if (LEGACY) {
+		if (s.fontName && s.fontName != 'Tahoma' && s.fontName != 'Inter')
+			st.setProperty('--font', '"%s", Tahoma, "Microsoft Sans Serif", system-ui, sans-serif'.replace('%s', s.fontName.replace(/["\\;{}]/g, '')));
+		else
+			st.removeProperty('--font');
 
-	const dark = s.themeMode == 1 || (s.themeMode == 0 && matchMedia('(prefers-color-scheme: dark)').matches);
+		document.documentElement.setAttribute('data-darkmode', 'false');
+		document.documentElement.setAttribute('data-legacy', 'true');
+	}
+	else {
+		if (s.fontName && s.fontName != 'Inter')
+			st.setProperty('--font', '"%s", "WB Inter", system-ui, sans-serif'.replace('%s', s.fontName.replace(/["\\;{}]/g, '')));
+		else
+			st.removeProperty('--font');
 
-	document.documentElement.setAttribute('data-darkmode', dark);
+		const dark = s.themeMode == 1 || (s.themeMode == 0 && matchMedia('(prefers-color-scheme: dark)').matches);
+
+		document.documentElement.setAttribute('data-darkmode', dark);
+	}
 }
 
 const changed = () => { applySettings(); watchers.slice().forEach((fn) => fn(settings)); };
@@ -694,7 +713,8 @@ function slider(min, max, step, value, oninput, cls) {
  */
 function combo(o) {
 	const input = E('input', { 'type': 'text', 'class': 'wbx', 'readonly': o.editable ? null : true, 'spellcheck': 'false', 'autocomplete': 'off', 'placeholder': o.placeholder || null });
-	const el = E('div', { 'class': 'wbcombo ' + (o.cls || ''), 'style': o.width ? 'width:calc(%d * var(--f))'.format(o.width) : null }, [ input, o.editable ? E('span', { 'class': 'vl' }) : '', icons.icon('chevs') ]);
+	const drop = LEGACY ? icons.icon('chevs') : E('span', { 'class': 'drop' }, [ icons.icon('chevs') ]);
+	const el = E('div', { 'class': 'wbcombo' + (o.editable ? ' edit' : '') + (o.cls ? ' ' + o.cls : ''), 'style': o.width ? 'width:calc(%d * var(--f))'.format(o.width) : null }, [ input, o.editable ? E('span', { 'class': 'vl' }) : '', drop ]);
 	let pop = null, focus = -1, list = [];
 
 	el.input = input;
@@ -702,7 +722,7 @@ function combo(o) {
 	el.value = o.value;
 
 	const cur = () => el.items.find((i) => i.value === el.value);
-	const sync = () => { input.value = cur()?.text ?? (o.editable ? (el.value ?? '') : ''); };
+	const sync = () => { input.value = cur()?.text ?? (el.value != null && el.value !== '' ? String(el.value) : ''); };
 
 	el.set = (v) => { el.value = v; sync(); };
 	el.setItems = (items, v) => { el.items = items; if (v !== undefined) el.value = v; sync(); };
@@ -777,7 +797,10 @@ function combo(o) {
 		mark();
 	};
 
-	el.addEventListener('click', () => {
+	el.addEventListener('click', (ev) => {
+		if (o.editable && ev.target === input)
+			return;
+
 		input.focus();
 		pop ? pop.close() : open();
 
@@ -941,6 +964,7 @@ function saveSettings() {
 }
 
 const api = {
+	legacy: LEGACY, icons,
 	tr, i18n, clamp, btn, radio, toggle, slider, combo, dialog, popup, menu, tip, showTip, hideTip, closePopups,
 	copyText, downloadText, pickFile, qrSvg, qrMatrix,
 	icon: (n, c) => icons.icon(n, c),

@@ -1,0 +1,14 @@
+#!/bin/sh
+
+changed=0
+
+if [ "$(uci -q get luci.themes.WinBoxLegacy)" != "/luci-static/winbox-legacy" ]; then
+	uci set luci.themes.WinBoxLegacy=/luci-static/winbox-legacy
+	changed=1
+fi
+
+if [ "$changed" = 1 ]; then
+	uci commit luci
+fi
+
+exit 0

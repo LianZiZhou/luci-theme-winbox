@@ -1,0 +1,63 @@
+{
+	"luci-theme-winbox-addon-ponwrt": {
+		"description": "Grant access to native WinBox windows for PonWrt (Airoha AN7581/AN7583 PON and IPTV)",
+		"read": {
+			"cgi-io": [ "download", "exec" ],
+			"ubus": {
+				"file": [ "exec", "list", "read", "stat" ],
+				"network.device": [ "status" ],
+				"network.interface": [ "dump" ],
+				"uci": [ "changes", "get" ]
+			},
+			"file": {
+				"/usr/sbin/ponctl": [ "stat" ],
+				"/usr/sbin/ponctl list": [ "exec" ],
+				"/usr/sbin/ponctl --device * status": [ "exec" ],
+				"/usr/sbin/ponctl --device * status --json": [ "exec" ],
+				"/usr/sbin/ponctl --device * data-path show": [ "exec" ],
+				"/usr/sbin/ponctl --device * identity show": [ "exec" ],
+				"/usr/sbin/ponctl --device * mode show": [ "exec" ],
+				"/usr/sbin/ponctl --device * control": [ "exec" ],
+				"/usr/bin/pondctl": [ "stat" ],
+				"/usr/bin/pondctl status --line *": [ "exec" ],
+				"/usr/bin/pondctl datapath --line *": [ "exec" ],
+				"/usr/bin/pondctl events --line *": [ "exec" ],
+				"/usr/bin/pondctl events --line * --after *": [ "exec" ],
+				"/usr/libexec/airoha-pon-data list": [ "exec" ],
+				"/usr/libexec/pon-board-identity list": [ "exec" ],
+				"/usr/libexec/pon-board-identity read *": [ "exec" ],
+				"/usr/libexec/airoha-pon-debug status": [ "exec" ],
+				"/tmp/pon-debug.tar.gz": [ "read", "stat" ],
+				"/tmp/pon-board-data.*": [ "list", "read", "stat" ],
+				"/tmp/pon-board-identity.*": [ "list", "read", "stat" ],
+				"/sys/kernel/debug/airoha-xpon-*": [ "list", "read", "stat" ],
+				"/sys/kernel/debug/airoha-xpon-*/*": [ "read", "stat" ]
+			},
+			"uci": [
+				"airoha-pon-debug",
+				"iptv",
+				"network",
+				"pon"
+			]
+		},
+		"write": {
+			"cgi-io": [ "upload" ],
+			"ubus": {
+				"file": [ "exec", "write" ],
+				"uci": [ "add", "apply", "commit", "confirm", "delete", "order", "set" ]
+			},
+			"file": {
+				"/tmp/pon-board-data.bin": [ "write" ],
+				"/usr/libexec/airoha-pon-data write *": [ "exec" ],
+				"/usr/libexec/pon-board-identity write *": [ "exec" ],
+				"/usr/libexec/airoha-pon-debug collect": [ "exec" ],
+				"/usr/libexec/airoha-pon-debug restart": [ "exec" ]
+			},
+			"uci": [
+				"airoha-pon-debug",
+				"iptv",
+				"pon"
+			]
+		}
+	}
+}

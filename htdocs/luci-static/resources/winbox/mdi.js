@@ -33,23 +33,39 @@ class Win {
 		this.gtEl = E('span', { 'class': 'gt', 'hidden': true }, [ '>' ]);
 		this.objEl = E('span', { 'class': 'ob', 'hidden': true });
 		this.tabsEl = E('div', { 'class': 'wbtabs win', 'hidden': true });
-		this.iconEl = E('span', { 'style': 'display:contents' });
-		this.newBtn = o.onnew ? wb.btn({ icon: 'newwin', cls: 'flat', title: wb.tr('Open new internal window'), click: () => o.onnew() }) : '';
-		this.expBtn = this.resizable ? wb.btn({ icon: 'max', cls: 'flat', title: () => wb.tr(this.expanded ? 'Restore' : 'Expand'), click: () => this.toggle() }) : '';
-		this.closeBtn = wb.btn({ icon: 'close', cls: 'flat', title: wb.tr('Close'), click: () => this.close() });
+		this.iconEl = wb.legacy ? null : E('span', { 'style': 'display:contents' });
+		this.newBtn = !wb.legacy && o.onnew ? wb.btn({ icon: 'newwin', cls: 'flat', title: wb.tr('Open new internal window'), click: () => o.onnew() }) : '';
+		this.expIcon = 'max';
+		this.expBtn = this.resizable
+			? (wb.legacy
+				? wb.btn({ cls: 'flat ico wbl-cap-max', title: () => wb.tr(this.expanded ? 'Restore' : 'Expand'), click: () => this.toggle() })
+				: wb.btn({ icon: 'max', cls: 'flat', title: () => wb.tr(this.expanded ? 'Restore' : 'Expand'), click: () => this.toggle() }))
+			: '';
+		this.closeBtn = wb.legacy
+			? wb.btn({ cls: 'flat ico wbl-cap-cls', title: wb.tr('Close'), click: () => this.close() })
+			: wb.btn({ icon: 'close', cls: 'flat', title: wb.tr('Close'), click: () => this.close() });
 
-		const bar = [ this.iconEl, this.titleEl, this.gtEl, this.objEl, this.tabsEl, E('span', { 'class': 'sp' }), this.newBtn, this.expBtn, this.closeBtn ];
+		if (wb.legacy) {
+			this.expBtn && this.expBtn.setAttribute('aria-label', wb.tr('Expand'));
+			this.closeBtn.setAttribute('aria-label', wb.tr('Close'));
+		}
+
+		const bar = wb.legacy
+			? [ this.titleEl, this.objEl, E('span', { 'class': 'sp' }), this.expBtn, this.closeBtn ]
+			: [ this.iconEl, this.titleEl, this.gtEl, this.objEl, this.tabsEl, E('span', { 'class': 'sp' }), this.newBtn, this.expBtn, this.closeBtn ];
 
 		if (o.el) {
 			/* wrap an existing dialog: its <h4> becomes the title bar */
 			this.el = o.el;
 			this.head = o.el.querySelector(':scope > h4');
 			this.head.replaceChildren(...bar.filter((n) => n));
+			if (wb.legacy)
+				this.head.after(this.tabsEl);
 		}
 		else {
 			this.head = E('div', { 'class': 'hd' }, [ E('div', { 'class': 'in' }, bar) ]);
 			this.body = E('div', { 'class': 'ct' });
-			this.el = E('div', { 'class': 'wbw', 'role': 'dialog' }, [ this.head, this.body ]);
+			this.el = E('div', { 'class': 'wbw', 'role': 'dialog' }, wb.legacy ? [ this.head, this.tabsEl, this.body ] : [ this.head, this.body ]);
 			this.host.appendChild(this.el);
 		}
 
@@ -65,12 +81,20 @@ class Win {
 		if (title != null)
 			this.titleEl.textContent = title;
 
-		if (icon)
+		if (icon && this.iconEl)
 			this.iconEl.replaceChildren(wb.icon(icon, 'two2'));
 
-		this.gtEl.hidden = this.objEl.hidden = !obj;
-		this.objEl.textContent = obj || '';
-		this.el.setAttribute('aria-label', [ title, obj ].filter(Boolean).join(' > '));
+		if (wb.legacy) {
+			this.gtEl.hidden = true;
+			this.objEl.hidden = !obj;
+			this.objEl.textContent = obj ? ' - ' + obj : '';
+			this.el.setAttribute('aria-label', [ title, obj ].filter(Boolean).join(' - '));
+		}
+		else {
+			this.gtEl.hidden = this.objEl.hidden = !obj;
+			this.objEl.textContent = obj || '';
+			this.el.setAttribute('aria-label', [ title, obj ].filter(Boolean).join(' > '));
+		}
 	}
 
 	/* tabs: [{ text, href }], active index */
@@ -81,8 +105,40 @@ class Win {
 		this.tabsEl.hidden = !(tabs && tabs.length > 1);
 		this.newBtn && (this.newBtn.hidden = !this.tabsEl.hidden);
 
-		if (this.tabsEl.hidden)
-			return this.tabsEl.replaceChildren();
+		if (this.tabsEl.hidden) {
+			this.tabMore = null;
+			this.tabsEl.replaceChildren();
+			if (wb.legacy)
+				this.o.onlayout?.(this);
+
+			return;
+		}
+
+		const tabLinks = tabs.map((t, i) => E('a', {
+			'href': t.href, 'class': i == active ? 'on' : '', 'title': t.text,
+			'click': (ev) => { if (!ev.ctrlKey && !ev.metaKey) { ev.preventDefault(); onselect(i); } }
+		}, [ t.text ]));
+
+		if (wb.legacy) {
+			const more = this.tabMore = E('button', {
+				'type': 'button', 'class': 'drop more', 'hidden': true,
+				'style': 'margin-left:auto;width:auto;min-width:18px;padding:0 4px',
+				'title': wb.tr('More'),
+				'click': () => {
+					const pop = wb.popup({ anchor: more, align: 'right', cls: 'list', content: tabs.map((t, i) =>
+						E('div', { 'class': 'itm' + (i == this.tab ? ' sel' : ''), 'click': () => { pop.close(); onselect(i); } }, [ t.text ])
+					) });
+				}
+			}, [ '...' ]);
+
+			this.tabsEl.replaceChildren(...tabLinks, more);
+			this.syncTabsOverflow();
+			this.o.onlayout?.(this);
+
+			return;
+		}
+
+		this.tabMore = null;
 
 		const drop = E('button', { 'type': 'button', 'class': 'drop', 'click': () => {
 			const pop = wb.popup({ anchor: drop, cls: 'list', content: tabs.map((t, i) => {
@@ -95,10 +151,54 @@ class Win {
 			}) });
 		} }, [ wb.icon('chevs') ]);
 
-		this.tabsEl.replaceChildren(drop, ...tabs.map((t, i) => E('a', {
-			'href': t.href, 'class': i == active ? 'on' : '', 'title': t.text,
-			'click': (ev) => { if (!ev.ctrlKey && !ev.metaKey) { ev.preventDefault(); onselect(i); } }
-		}, [ t.text ])));
+		this.tabsEl.replaceChildren(drop, ...tabLinks);
+	}
+
+	syncTabsOverflow() {
+		if (!wb.legacy || !this.tabMore || this.tabsEl.hidden)
+			return;
+
+		const tabs = [].filter.call(this.tabsEl.children, (n) => n.localName == 'a');
+
+		if (!tabs.length) {
+			this.tabMore.hidden = true;
+
+			return;
+		}
+
+		const avail = this.tabsEl.clientWidth - 8;
+
+		if (avail <= 0)
+			return;
+
+		this.tabMore.hidden = true;
+		tabs.forEach((a) => { a.hidden = false; a.style.flexShrink = '0'; });
+
+		const widths = tabs.map((a) => a.offsetWidth + 1);
+		const total = widths.reduce((s, w) => s + w, 0);
+
+		tabs.forEach((a) => { a.style.flexShrink = ''; });
+
+		if (total <= avail)
+			return;
+
+		this.tabMore.hidden = false;
+
+		const moreW = this.tabMore.offsetWidth || 20;
+		let budget = avail - moreW - 2;
+
+		if (tabs[this.tab])
+			budget -= widths[this.tab];
+
+		tabs.forEach((a, i) => {
+			if (i === this.tab)
+				return;
+
+			if (budget >= widths[i])
+				budget -= widths[i];
+			else
+				a.hidden = true;
+		});
 	}
 
 	selectNext(dir) {
@@ -128,7 +228,7 @@ class Win {
 
 	/* area inside title bar and 1px frame, in workspace coordinates */
 	client() {
-		const r = this.rect(), hh = this.head.offsetHeight;
+		const r = this.rect(), hh = this.head.offsetHeight + (wb.legacy && !this.tabsEl.hidden ? this.tabsEl.offsetHeight : 0);
 
 		return { x: r.x + 1, y: r.y + hh, w: r.w - 2, h: r.h - hh - 1 };
 	}
@@ -141,6 +241,23 @@ class Win {
 		s.width = r.w + 'px';
 		s.height = r.h + 'px';
 		this.el.classList.toggle('max', this.expanded);
+
+		if (this.expBtn) {
+			if (wb.legacy) {
+				this.expBtn.classList.toggle('rest', this.expanded);
+				this.expBtn.setAttribute('aria-label', wb.tr(this.expanded ? 'Restore' : 'Expand'));
+			}
+			else {
+				const want = this.expanded ? 'restore' : 'max';
+
+				if (this.expIcon != want) {
+					this.expIcon = want;
+					this.expBtn.querySelector('.ic')?.replaceWith(wb.icon(want));
+				}
+			}
+		}
+
+		this.syncTabsOverflow();
 		this.o.onlayout?.(this);
 	}
 
@@ -165,7 +282,26 @@ class Win {
 
 		bar.style.width = old;
 
-		return w + 2;
+		let tw = 0;
+
+		if (wb.legacy && !this.tabsEl.hidden) {
+			const to = this.tabsEl.style.width;
+			const hidden = [];
+
+			[].forEach.call(this.tabsEl.children, (n) => {
+				if (n.localName == 'a' && n.hidden) { hidden.push(n); n.hidden = false; }
+			});
+			if (this.tabMore)
+				this.tabMore.hidden = true;
+
+			this.tabsEl.style.width = 'max-content';
+			tw = this.tabsEl.offsetWidth;
+			this.tabsEl.style.width = to;
+			hidden.forEach((n) => { n.hidden = true; });
+			this.syncTabsOverflow();
+		}
+
+		return Math.max(w, tw) + 2;
 	}
 
 	setSize(w, h) {
@@ -179,7 +315,6 @@ class Win {
 			return;
 
 		this.expanded = v ?? !this.expanded;
-		this.expBtn.querySelector('.ic').replaceWith(wb.icon(this.expanded ? 'restore' : 'max'));
 		this.layout();
 		this.o.onchange?.(this);
 	}

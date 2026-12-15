@@ -15,9 +15,16 @@ const tr = wb.tr;
 L.env.rpctimeout = Math.min(L.env.rpctimeout || 20, 12);
 
 const call = (object, method, params, expect) => rpc.declare({ object, method, params, expect, reject: true });
+const optCall = (object, method, params, expect) => rpc.declare({ object, method, params, expect: expect || { '': {} }, reject: false });
 
 /* error texts are translated, the ubus status code is not: 4 not found, 5 no data, 6 denied */
 const code = (e) => +(/ubus code (\d+)/.exec(e?.message)?.[1] ?? -1);
+
+const rawRcList = call('rc', 'list');
+const rawRcInit = call('rc', 'init', [ 'name', 'action' ]);
+const luciInitList = call('luci', 'getInitList', [ 'name' ]);
+const luciInitAction = call('luci', 'setInitAction', [ 'name', 'action' ]);
+let rcMode = null;
 
 const ubus = {
 	uciGet: call('uci', 'get', [ 'config' ], { values: {} }),
@@ -42,12 +49,63 @@ const ubus = {
 	timezones: call('luci', 'getTimezones'),
 	setLocaltime: call('luci', 'setLocaltime', [ 'localtime' ]),
 	setPassword: call('luci', 'setPassword', [ 'username', 'password' ], { result: false }),
+	getTempInfo: optCall('luci', 'getTempInfo'),
+	getCPUInfo: optCall('luci', 'getCPUInfo'),
+	getCPUBench: optCall('luci', 'getCPUBench'),
+	getCPUUsage: optCall('luci', 'getCPUUsage'),
+	getOnlineUsers: optCall('luci', 'getOnlineUsers'),
 	assoc: call('iwinfo', 'assoclist', [ 'device' ], { results: [] }),
 	scan: call('iwinfo', 'scan', [ 'device' ], { results: [] }),
 	freqs: call('iwinfo', 'freqlist', [ 'device' ], { results: [] }),
 	countries: call('iwinfo', 'countrylist', [ 'device' ], { results: [] }),
-	rcList: call('rc', 'list'),
-	rcInit: call('rc', 'init', [ 'name', 'action' ]),
+	luciInitList,
+	luciInitAction,
+	rcList: async () => {
+		if (rcMode !== 'luci') {
+			try {
+				const r = await rawRcList();
+
+				rcMode = 'rc';
+
+				return r;
+			}
+			catch (e) {
+				if (rcMode == 'rc' || (code(e) != 4 && !/not found/i.test(String(e?.message || e))))
+					throw e;
+
+				rcMode = 'luci';
+			}
+		}
+
+		const r = await luciInitList(), out = {};
+
+		for (const n in r || {}) {
+			const s = r[n] || {};
+
+			out[n] = { start: s.start ?? s.index, stop: s.stop, enabled: !!s.enabled, running: s.running ?? null };
+		}
+
+		return out;
+	},
+	rcInit: async (name, action) => {
+		if (rcMode !== 'luci') {
+			try {
+				const r = await rawRcInit(name, action);
+
+				rcMode = 'rc';
+
+				return r;
+			}
+			catch (e) {
+				if (rcMode == 'rc' || (code(e) != 4 && !/not found/i.test(String(e?.message || e))))
+					throw e;
+
+				rcMode = 'luci';
+			}
+		}
+
+		return luciInitAction(name, action);
+	},
 	log: call('log', 'read', [ 'lines', 'stream', 'oneshot' ], { log: [] }),
 	info: call('system', 'info'),
 	board: call('system', 'board'),
@@ -59,6 +117,15 @@ const ubus = {
 	fileRead: call('file', 'read', [ 'path', 'base64' ], { data: '' })
 };
 
+function fetchTimeout(url, opts, ms) {
+	if (!ms || typeof(AbortController) != 'function')
+		return fetch(url, opts);
+
+	const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), ms);
+
+	return fetch(url, Object.assign({}, opts, { signal: ctrl.signal })).finally(() => clearTimeout(t));
+}
+
 async function exec(cmd, args) {
 	const r = await fs.exec(cmd, args);
 
@@ -68,7 +135,445 @@ async function exec(cmd, args) {
 	return r.stdout || '';
 }
 
-const ipj = (fam, ...args) => exec('/sbin/ip', [ fam, '-j' ].concat(args)).then((s) => JSON.parse(s.trim() || '[]'));
+/* ------------------------------------------- iproute2 (-j) / BusyBox / proc */
+
+let ipJson = null;
+
+function parseNeigh(text) {
+	const out = [];
+
+	for (const line of String(text || '').split('\n')) {
+		const p = line.trim().split(/\s+/);
+
+		if (p.length < 3)
+			continue;
+
+		const row = { dst: p[0], dev: '', state: [] };
+
+		for (let i = 1; i < p.length; i++) {
+			if (p[i] == 'dev' && p[i + 1])
+				row.dev = p[++i];
+			else if (p[i] == 'lladdr' && p[i + 1])
+				row.lladdr = p[++i];
+			else if (/^(REACHABLE|STALE|DELAY|PROBE|FAILED|INCOMPLETE|PERMANENT|NOARP|NONE)$/i.test(p[i]))
+				row.state.push(p[i].toUpperCase());
+			else if (/^(ref|used|probes|nud|vlan|vni|dst)$/.test(p[i]))
+				i++;
+		}
+
+		if (row.dst && (row.dev || row.lladdr || row.state.length))
+			out.push(row);
+	}
+
+	return out;
+}
+
+function parseProcArp(text) {
+	const out = [];
+
+	for (const line of String(text || '').split('\n').slice(1)) {
+		const p = line.trim().split(/\s+/);
+
+		if (p.length < 6)
+			continue;
+
+		const flags = parseInt(p[2], 16) || 0, mac = p[3];
+		const st = (flags & 4) ? 'PERMANENT' : (flags & 2) ? 'REACHABLE' : 'INCOMPLETE';
+		const row = { dst: p[0], dev: p[5], state: [ st ] };
+
+		if (mac && mac != '00:00:00:00:00:00')
+			row.lladdr = mac;
+
+		out.push(row);
+	}
+
+	return out;
+}
+
+const RTYPES = /^(unicast|local|broadcast|multicast|unreachable|prohibit|blackhole|anycast|throw|nat|xresolve)$/;
+
+function parseRoutes(text) {
+	const out = [];
+
+	for (const line of String(text || '').split('\n')) {
+		if (!line.trim() || /^\s+nexthop\b/.test(line))
+			continue;
+
+		const p = line.trim().split(/\s+/);
+		let i = 0;
+		const row = { table: 'main', flags: [] };
+
+		if (RTYPES.test(p[i]))
+			row.type = p[i++];
+
+		if (!p[i])
+			continue;
+
+		row.dst = p[i++];
+
+		for (; i < p.length; i++) {
+			const k = p[i];
+
+			if (k == 'via' && p[i + 1]) {
+				if ((p[i + 1] == 'inet' || p[i + 1] == 'inet6') && p[i + 2])
+					i++;
+
+				row.gateway = p[++i];
+			}
+			else if (k == 'dev' && p[i + 1]) row.dev = p[++i];
+			else if (k == 'proto' && p[i + 1]) row.protocol = p[++i];
+			else if (k == 'scope' && p[i + 1]) row.scope = p[++i];
+			else if (k == 'src' && p[i + 1]) row.prefsrc = p[++i];
+			else if (k == 'metric' && p[i + 1]) row.metric = +p[++i] || 0;
+			else if (k == 'table' && p[i + 1]) row.table = p[++i];
+			else if (k == 'from' && p[i + 1]) row.from = p[++i];
+			else if (/^(dead|linkdown|onlink|pervasive|offload|notify)$/.test(k)) row.flags.push(k);
+			else if (/^(mtu|advmss|hoplimit|pref|expires|error|weight|realm|cwnd|initcwnd|initrwnd|rtt|rttvar|rto_min|window|ssthresh|quickack|congctl|features)$/.test(k)) i++;
+		}
+
+		if (row.dst)
+			out.push(row);
+	}
+
+	return out;
+}
+
+function parseProcRoute(text) {
+	const lines = String(text || '').split('\n').slice(1).map((l) => l.trim().split(/\s+/)).filter((p) => p.length >= 8);
+	const hexIp = (h, be) => (be ? [ 0, 2, 4, 6 ] : [ 6, 4, 2, 0 ]).map((o) => parseInt(h.slice(o, o + 2), 16)).join('.');
+	const isMask = (ip) => { const n = ip4(ip); return n != null && /^1*0*$/.test(n.toString(2).padStart(32, '0')); };
+	let leVotes = 0, beVotes = 0;
+
+	for (const p of lines) {
+		if (!/^[0-9a-f]{8}$/i.test(p[7]) || /^0{8}$|^f{8}$/i.test(p[7]))
+			continue;
+
+		if (isMask(hexIp(p[7], false))) leVotes++;
+		if (isMask(hexIp(p[7], true))) beVotes++;
+	}
+
+	const be = beVotes > leVotes, out = [];
+
+	for (const p of lines) {
+		const flags = parseInt(p[3], 16) || 0;
+
+		if (!(flags & 1))
+			continue;
+
+		const dstIp = hexIp(p[1], be), gwIp = hexIp(p[2], be), bits = maskbits(hexIp(p[7], be)) ?? 0;
+		const row = {
+			dst: dstIp == '0.0.0.0' && bits === 0 ? 'default' : bits === 32 ? dstIp : dstIp + '/' + bits,
+			dev: p[0],
+			metric: +p[6] || 0,
+			table: 'main',
+			flags: []
+		};
+
+		if ((flags & 2) && gwIp != '0.0.0.0')
+			row.gateway = gwIp;
+
+		out.push(row);
+	}
+
+	return out;
+}
+
+function hexIp6(h) {
+	const g = [];
+
+	for (let i = 0; i < 32; i += 4)
+		g.push(parseInt(h.slice(i, i + 4), 16).toString(16));
+
+	let bestStart = -1, bestLen = 1, curStart = -1, curLen = 0;
+
+	for (let i = 0; i < 8; i++) {
+		if (g[i] == '0') {
+			if (curStart < 0) curStart = i;
+			curLen++;
+			if (curLen > bestLen) { bestStart = curStart; bestLen = curLen; }
+		}
+		else {
+			curStart = -1;
+			curLen = 0;
+		}
+	}
+
+	if (bestStart >= 0)
+		return g.slice(0, bestStart).join(':') + '::' + g.slice(bestStart + bestLen).join(':');
+
+	return g.join(':');
+}
+
+function parseProcRoute6(text) {
+	const out = [];
+
+	for (const line of String(text || '').split('\n')) {
+		const p = line.trim().split(/\s+/);
+
+		if (p.length < 10 || p[0].length != 32)
+			continue;
+
+		const flags = parseInt(p[8], 16) || 0;
+
+		if (!(flags & 1) || (flags & 0x80000000))
+			continue;
+
+		const dstIp = hexIp6(p[0]), plen = parseInt(p[1], 16) || 0, gwIp = hexIp6(p[4]);
+		const row = {
+			dst: dstIp == '::' && plen === 0 ? 'default' : plen === 128 ? dstIp : dstIp + '/' + plen,
+			dev: p[9],
+			metric: parseInt(p[5], 16) || 0,
+			table: /^ff/i.test(p[0]) && plen === 8 ? 'local' : 'main',
+			flags: []
+		};
+
+		if (flags & 0x00200000) row.type = 'unreachable';
+		if ((flags & 2) && gwIp != '::') row.gateway = gwIp;
+
+		out.push(row);
+	}
+
+	return out;
+}
+
+function parseRules(text) {
+	const out = [];
+
+	for (const line of String(text || '').split('\n')) {
+		const m = /^\s*(\d+):\s+(.*)$/.exec(line);
+
+		if (!m)
+			continue;
+
+		const p = m[2].trim().split(/\s+/);
+		const row = { priority: +m[1] };
+
+		for (let i = 0; i < p.length; i++) {
+			const k = p[i];
+
+			if (k == 'from' && p[i + 1]) row.src = p[++i];
+			else if (k == 'to' && p[i + 1]) row.dst = p[++i];
+			else if (k == 'iif' && p[i + 1]) row.iif = p[++i];
+			else if (k == 'oif' && p[i + 1]) row.oif = p[++i];
+			else if (k == 'fwmark' && p[i + 1]) row.fwmark = p[++i];
+			else if ((k == 'lookup' || k == 'table') && p[i + 1]) row.table = p[++i];
+			else if (/^(unreachable|prohibit|blackhole|throw|nat)$/.test(k)) row.action = k;
+			else if (/^(goto|suppress_prefixlength|suppress_ifgroup|tos|dsfield|ipproto|sport|dport|uidrange|tun_id|realms)$/.test(k)) i++;
+		}
+
+		out.push(row);
+	}
+
+	return out;
+}
+
+async function ipCmd(fam, args, parse, fallback) {
+	if (ipJson !== false) {
+		try {
+			const r = await fs.exec('/sbin/ip', [ fam, '-j' ].concat(args));
+			const s = (r.stdout || '').trim();
+
+			if (!r.code && s.startsWith('[')) {
+				const parsed = JSON.parse(s);
+
+				if (Array.isArray(parsed)) {
+					ipJson = true;
+
+					return parsed;
+				}
+			}
+
+			if (!/address family not supported/i.test(r.stderr || ''))
+				ipJson = false;
+		}
+		catch (e) {
+			ipJson = false;
+		}
+	}
+
+	try {
+		const r = await fs.exec('/sbin/ip', [ fam ].concat(args));
+
+		if (!r.code)
+			return parse(r.stdout || '');
+
+		if (args[0] == 'route' && args.includes('table')) {
+			const r2 = await fs.exec('/sbin/ip', [ fam, 'route', 'show' ]);
+
+			if (!r2.code)
+				return parse(r2.stdout || '');
+		}
+	}
+	catch (e) {}
+
+	return fallback ? fallback() : [];
+}
+
+/* ------------------------------------------- firewall backend (fw4 / fw3) */
+
+let fwMode = null, fwProbe = null;
+
+function fwType() {
+	if (fwMode)
+		return fwMode;
+
+	if (L.hasSystemFeature?.('firewall4'))
+		return (fwMode = 'fw4');
+
+	if (L.hasSystemFeature?.('firewall'))
+		return (fwMode = 'fw3');
+
+	return null;
+}
+
+async function fwBackend() {
+	const sync = fwType();
+
+	if (sync)
+		return sync;
+
+	if (!fwProbe)
+		fwProbe = (async () => {
+			const [ hasNft, hasIpt ] = await Promise.all([
+				fs.stat('/usr/sbin/nft').then(() => true, () => false),
+				fs.stat('/usr/sbin/iptables').then(() => true, () => false)
+			]);
+
+			if (hasNft) {
+				const r = await fs.exec('/usr/sbin/nft', [ '--terse', '--json', 'list', 'ruleset' ]).catch(() => null);
+				const out = (r && !r.code && r.stdout) ? r.stdout.trim() : '';
+
+				if (out.startsWith('{') && (!hasIpt || /"fw4"|!fw4:/.test(out)))
+					return (fwMode = 'fw4');
+			}
+
+			if (hasIpt)
+				return (fwMode = 'fw3');
+
+			if (hasNft)
+				return (fwMode = 'fw4');
+
+			return (fwMode = 'none');
+		})();
+
+	return fwProbe;
+}
+
+async function resetFwCounters() {
+	const bk = await fwBackend();
+
+	if (bk == 'fw4') {
+		try {
+			await exec('/usr/sbin/nft', [ 'reset', 'rules' ]);
+		}
+		catch (e) {
+			try {
+				await exec('/usr/sbin/nft', [ 'reset', 'counters' ]);
+			}
+			catch (e2) {
+				throw new Error(tr('Kernel/nftables version does not support rule counter reset'));
+			}
+		}
+
+		return;
+	}
+
+	if (bk == 'fw3') {
+		const res = await Promise.all([
+			exec('/usr/sbin/iptables', [ '-Z' ]).then(() => true, () => false),
+			exec('/usr/sbin/iptables', [ '-t', 'nat', '-Z' ]).then(() => true, () => false),
+			exec('/usr/sbin/iptables', [ '-t', 'mangle', '-Z' ]).then(() => true, () => false),
+			exec('/usr/sbin/ip6tables', [ '-Z' ]).then(() => true, () => false),
+			exec('/usr/sbin/ip6tables', [ '-t', 'nat', '-Z' ]).then(() => true, () => false),
+			exec('/usr/sbin/ip6tables', [ '-t', 'mangle', '-Z' ]).then(() => true, () => false)
+		]);
+
+		if (!res.some(Boolean))
+			throw new Error(tr('Failed to reset firewall counters'));
+
+		return;
+	}
+
+	throw new Error(tr('No supported firewall backend detected'));
+}
+
+/* ----------------------------------------------------- syslog CLI fallback */
+
+const LOG_FAC = { kern: 0, kernel: 0, user: 1, mail: 2, daemon: 3, auth: 4, syslog: 5, lpr: 6, news: 7, uucp: 8, cron: 9, authpriv: 10, ftp: 11, ntp: 12, audit: 13, alert: 14, clock: 15, local0: 16, local1: 17, local2: 18, local3: 19, local4: 20, local5: 21, local6: 22, local7: 23 };
+const LOG_SEV = { emerg: 0, emergency: 0, panic: 0, alert: 1, crit: 2, critical: 2, err: 3, error: 3, warn: 4, warning: 4, notice: 5, info: 6, debug: 7 };
+const LOG_MON = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
+
+function parseLogread(text) {
+	const out = [], nowYear = new Date().getFullYear();
+	let id = 1;
+
+	for (const rawLine of String(text || '').split('\n')) {
+		const line = rawLine.trim();
+
+		if (!line)
+			continue;
+
+		let ts = Date.now(), rest = line;
+		let m = /^[A-Z][a-z]{2}\s+([A-Z][a-z]{2})\s+(\d{1,2})\s+(\d\d):(\d\d):(\d\d)\s+(\d{4})\s+(.*)$/.exec(line);
+
+		if (m) {
+			ts = new Date(+m[6], LOG_MON[m[1]] ?? 0, +m[2], +m[3], +m[4], +m[5]).getTime();
+			rest = m[7];
+		}
+		else {
+			m = /^([A-Z][a-z]{2})\s+(\d{1,2})\s+(\d\d):(\d\d):(\d\d)\s+(.*)$/.exec(line);
+			if (m) {
+				ts = new Date(nowYear, LOG_MON[m[1]] ?? 0, +m[2], +m[3], +m[4], +m[5]).getTime();
+				rest = m[6];
+			}
+		}
+
+		let fac = 1, sev = 6;
+		const f1 = /^([a-z0-9]+)\.([a-z]+)\s+(.*)$/i.exec(rest);
+		const f2 = (!f1 || !(f1[1].toLowerCase() in LOG_FAC) || !(f1[2].toLowerCase() in LOG_SEV)) && /^[^\s:]+\s+([a-z0-9]+)\.([a-z]+)\s+(.*)$/i.exec(rest);
+		const fm = (f1 && (f1[1].toLowerCase() in LOG_FAC) && (f1[2].toLowerCase() in LOG_SEV)) ? f1 : (f2 && (f2[1].toLowerCase() in LOG_FAC) && (f2[2].toLowerCase() in LOG_SEV)) ? f2 : null;
+
+		if (fm) {
+			fac = LOG_FAC[fm[1].toLowerCase()];
+			sev = LOG_SEV[fm[2].toLowerCase()];
+			rest = fm[3];
+		}
+
+		const isKern = fac === 0 && /^kernel:\s*/.test(rest);
+		const msg = isKern ? rest.replace(/^kernel:\s*/, '') : rest;
+
+		out.push({ id: id++, time: ts, priority: (fac << 3) | sev, source: isKern ? 0 : 1, msg });
+	}
+
+	return out.slice(-2000);
+}
+
+let logMode = null;
+let tempInfoMode = null;
+let wgAvailable = null;
+
+function parseTempInfo(text) {
+	const out = [];
+
+	if (!text)
+		return out;
+
+	const parts = String(text).trim().split(/[,;\n|]+|\s+\/\s+/);
+
+	parts.forEach((part, idx) => {
+		const m = /^(?:(.*?)\s*[:=]\s*)?(-?\d+(?:\.\d+)?)\s*°?\s*C?\b/i.exec(part.trim());
+
+		if (!m)
+			return;
+
+		const c = +m[2];
+
+		if (!isNaN(c) && c > -50 && c < 200)
+			out.push({ id: 'ti_' + idx, name: (m[1] || '').trim() || tr('Temperature'), kind: 'temperature', value: c.toFixed(1) + ' °C', raw: c });
+	});
+
+	return out;
+}
 
 /* ------------------------------------------------------------------ sources */
 
@@ -103,8 +608,11 @@ const SOURCES = {
 	netdev: [ () => ubus.netdev().then((l) => {
 		const now = Date.now();
 
-		for (const n in l)
-			l[n].rate = measure(n, now, { tx: l[n].stats.tx_bytes, rx: l[n].stats.rx_bytes, txp: l[n].stats.tx_packets, rxp: l[n].stats.rx_packets });
+		for (const n in l) {
+			const st = l[n]?.stats || {};
+
+			l[n].rate = measure(n, now, { tx: st.tx_bytes || 0, rx: st.rx_bytes || 0, txp: st.tx_packets || 0, rxp: st.rx_packets || 0 });
+		}
 
 		return l;
 	}), 1000 ],
@@ -125,19 +633,26 @@ const SOURCES = {
 	hints: [ () => ubus.hints(), 8000 ],
 	boardjson: [ () => ubus.boardjson(), 60000 ],
 	conntrack: [ async () => {
-		const raw = await fs.read('/proc/net/nf_conntrack').catch(() => '');
+		const raw = (await fs.read('/proc/net/nf_conntrack').catch(() => '')) || (await fs.read('/proc/net/ip_conntrack').catch(() => ''));
 
 		if (raw) {
-			const out = [];
+			const truncated = raw.length >= 65000;
+			const lines = raw.split('\n');
 
-			raw.split('\n').forEach((line) => {
+			if (truncated && !raw.endsWith('\n'))
+				lines.pop();
+
+			const out = [], seen = new Set();
+
+			lines.forEach((line) => {
 				const p = line.trim().split(/\s+/);
 
-				if (p.length < 7)
+				if (p.length < 5)
 					return;
 
-				const l3 = p[0], l4 = p[2], timeout = +p[4] || 0;
-				let i = 5, st = '';
+				const hasL3 = p[0] == 'ipv4' || p[0] == 'ipv6';
+				const l3 = hasL3 ? p[0] : 'ipv4', l4 = hasL3 ? p[2] : p[0], timeout = +(hasL3 ? p[4] : p[2]) || 0;
+				let i = hasL3 ? 5 : 3, st = '';
 
 				if (l4 == 'tcp' && /^[A-Z_]+$/.test(p[i] || ''))
 					st = p[i++];
@@ -167,8 +682,8 @@ const SOURCES = {
 					}
 				}
 
-				if (kv.src && kv.dst)
-					out.push({
+				if (kv.src && kv.dst) {
+					const row = {
 						layer3: l3, layer4: l4, state: st, timeout,
 						src: kv.src, dst: kv.dst, sport: kv.sport || '', dport: kv.dport || '',
 						rsrc: kv.r_src || '', rdst: kv.r_dst || '', rsport: kv.r_sport || '', rdport: kv.r_dport || '',
@@ -177,14 +692,32 @@ const SOURCES = {
 						opackets: firstPkts || 0, rpackets: replyPkts || 0,
 						packets: (firstPkts || 0) + (replyPkts || 0),
 						flags
-					});
+					};
+
+					seen.add([ l4, row.src, row.sport, row.dst, row.dport ].join('|'));
+					out.push(row);
+				}
 			});
 
-			if (out.length)
+			if (out.length) {
+				if (truncated) {
+					const extra = await ubus.conntrack().catch(() => []);
+
+					for (const c of extra || []) {
+						const k = [ c.layer4, c.src, c.sport || '', c.dst, c.dport || '' ].join('|');
+
+						if (!seen.has(k)) {
+							seen.add(k);
+							out.push(c);
+						}
+					}
+				}
+
 				return out;
+			}
 		}
 
-		return ubus.conntrack();
+		return ubus.conntrack().catch(() => []);
 	}, 2000 ],
 	ctstat: [ async () => ({
 		count: +(await fs.read('/proc/sys/net/netfilter/nf_conntrack_count').catch(() => '0')).trim() || 0,
@@ -194,59 +727,111 @@ const SOURCES = {
 		const list = [];
 		let maxTemp = null;
 		const rd = (p) => fs.read(p).then((s) => s.trim()).catch(() => '');
+		const toTemp = (raw) => raw > 200 || raw < -100 ? raw / 1000 : raw;
 
-		/* thermal zones */
-		const tz = await ubus.fileList('/sys/class/thermal').catch(() => []);
+		const [ tz, hm ] = await Promise.all([
+			ubus.fileList('/sys/class/thermal').catch(() => []),
+			ubus.fileList('/sys/class/hwmon').catch(() => [])
+		]);
 
-		for (const e of tz.filter((x) => /^thermal_zone\d+$/.test(x.name))) {
+		/* thermal zones (parallel) */
+		const tzRes = await Promise.all(tz.filter((x) => /^thermal_zone\d+$/.test(x.name)).map(async (e) => {
 			const base = '/sys/class/thermal/' + e.name;
-			const raw = +(await rd(base + '/temp'));
+			const [ rawStr, typeStr ] = await Promise.all([ rd(base + '/temp'), rd(base + '/type') ]);
+			const raw = +rawStr;
 
-			if (!isNaN(raw) && raw > -50000 && raw < 200000 && raw !== 0) {
-				const c = raw > 1000 ? raw / 1000 : raw, name = (await rd(base + '/type')) || e.name;
+			if (!rawStr || isNaN(raw) || raw <= -50000 || raw >= 200000 || raw === 0)
+				return null;
 
-				list.push({ id: e.name, name, kind: 'temperature', value: c.toFixed(1) + ' °C', raw: c });
-				if (maxTemp == null || c > maxTemp) maxTemp = c;
-			}
-		}
+			const c = toTemp(raw);
 
-		/* hwmon sensors (temperatures, fans, voltages) */
-		const hm = await ubus.fileList('/sys/class/hwmon').catch(() => []);
+			return { id: e.name, name: typeStr || e.name, kind: 'temperature', value: c.toFixed(1) + ' °C', raw: c };
+		}));
 
-		for (const e of hm.filter((x) => /^hwmon\d+$/.test(x.name))) {
-			const base = '/sys/class/hwmon/' + e.name;
-			const chip = (await rd(base + '/name')) || e.name;
-			const entries = await ubus.fileList(base).catch(() => []);
+		tzRes.filter(Boolean).forEach((item) => {
+			list.push(item);
+			if (maxTemp == null || item.raw > maxTemp) maxTemp = item.raw;
+		});
 
-			for (const f of entries) {
-				const m = /^(temp|fan|in)(\d+)_input$/.exec(f.name);
+		/* hwmon sensors: scan both hwmonN and hwmonN/device in parallel */
+		const hmRes = await Promise.all(hm.filter((x) => /^hwmon\d+$/.test(x.name)).map(async (e) => {
+			const base = '/sys/class/hwmon/' + e.name, devBase = base + '/device';
+			const [ n1, n2, e1, e2 ] = await Promise.all([
+				rd(base + '/name'),
+				rd(devBase + '/name'),
+				ubus.fileList(base).catch(() => []),
+				ubus.fileList(devBase).catch(() => [])
+			]);
+			const chip = n1 || n2 || e.name;
+			const files = new Map();
 
-				if (!m)
-					continue;
+			(e2 || []).forEach((f) => { if (/^(temp|fan|in)(\d+)_input$/.test(f.name)) files.set(f.name, devBase); });
+			(e1 || []).forEach((f) => { if (/^(temp|fan|in)(\d+)_input$/.test(f.name)) files.set(f.name, base); });
 
-				const raw = +(await rd(base + '/' + f.name));
+			return Promise.all([ ...files.entries() ].map(async ([ fname, dir ]) => {
+				const m = /^(temp|fan|in)(\d+)_input$/.exec(fname);
+				const [ rawStr, lbl ] = await Promise.all([ rd(dir + '/' + fname), rd(dir + '/' + m[1] + m[2] + '_label') ]);
+				const raw = +rawStr;
 
-				if (isNaN(raw))
-					continue;
+				if (!rawStr || isNaN(raw))
+					return null;
 
-				const lbl = await rd(base + '/' + m[1] + m[2] + '_label');
 				const name = chip + (lbl ? ' / ' + lbl : ' ' + m[1] + m[2]);
 
-				if (m[1] == 'temp' && raw > 0 && raw < 200000) {
-					const c = raw > 1000 ? raw / 1000 : raw;
+				if (m[1] == 'temp' && raw > -50000 && raw < 200000 && raw !== 0) {
+					const c = toTemp(raw);
 
-					if (!list.some((x) => x.kind == 'temperature' && Math.abs(x.raw - c) < 0.05 && x.name == chip)) {
-						list.push({ id: e.name + '_' + f.name, name, kind: 'temperature', value: c.toFixed(1) + ' °C', raw: c });
-						if (maxTemp == null || c > maxTemp) maxTemp = c;
-					}
+					return { id: e.name + '_' + fname, chip, name, kind: 'temperature', value: c.toFixed(1) + ' °C', raw: c };
 				}
-				else if (m[1] == 'fan') {
-					list.push({ id: e.name + '_' + f.name, name, kind: 'fan', value: raw + ' RPM', raw });
+
+				if (m[1] == 'fan')
+					return { id: e.name + '_' + fname, name, kind: 'fan', value: raw + ' RPM', raw };
+
+				if (m[1] == 'in' && raw > 0)
+					return { id: e.name + '_' + fname, name, kind: 'voltage', value: (raw / 1000).toFixed(2) + ' V', raw: raw / 1000 };
+
+				return null;
+			}));
+		}));
+
+		[].concat(...hmRes).filter(Boolean).forEach((item) => {
+			if (item.kind == 'temperature') {
+				if (list.some((x) => x.kind == 'temperature' && Math.abs(x.raw - item.raw) < 0.05 && x.name == item.chip))
+					return;
+
+				if (maxTemp == null || item.raw > maxTemp)
+					maxTemp = item.raw;
+			}
+
+			list.push({ id: item.id, name: item.name, kind: item.kind, value: item.value, raw: item.raw });
+		});
+
+		/* ImmortalWrt / LEDE autocore fallback when sysfs yields no sensors */
+		if (!list.length && tempInfoMode !== 'none') {
+			let text = '';
+
+			if (tempInfoMode == null || tempInfoMode == 'ubus') {
+				const r = await ubus.getTempInfo().catch(() => null);
+
+				text = typeof(r) == 'string' ? r : (r?.result || r?.tempinfo || '');
+				if (text)
+					tempInfoMode = 'ubus';
+			}
+
+			if (!text && tempInfoMode !== 'ubus') {
+				if (tempInfoMode == 'cli' || await fs.stat('/sbin/tempinfo').then(() => true, () => false)) {
+					tempInfoMode = 'cli';
+					text = await exec('/sbin/tempinfo', []).catch(() => '');
 				}
-				else if (m[1] == 'in' && raw > 0) {
-					list.push({ id: e.name + '_' + f.name, name, kind: 'voltage', value: (raw / 1000).toFixed(2) + ' V', raw: raw / 1000 });
+				else {
+					tempInfoMode = 'none';
 				}
 			}
+
+			parseTempInfo(text).forEach((item) => {
+				list.push(item);
+				if (maxTemp == null || item.raw > maxTemp) maxTemp = item.raw;
+			});
 		}
 
 		return { list, maxTemp };
@@ -257,13 +842,33 @@ const SOURCES = {
 	rc: [ () => ubus.rcList(), 6000 ],
 	info: [ () => ubus.info(), 2000 ],
 	board: [ () => ubus.board(), 60000 ],
-	wg: [ () => ubus.wg(), 2000 ],
-	neigh4: [ () => ipj('-4', 'neigh', 'show'), 3000 ],
-	neigh6: [ () => ipj('-6', 'neigh', 'show'), 3000 ],
-	route4: [ () => ipj('-4', 'route', 'show', 'table', 'all'), 3000 ],
-	route6: [ () => ipj('-6', 'route', 'show', 'table', 'all'), 3000 ],
-	rule4: [ () => ipj('-4', 'rule', 'show'), 5000 ],
-	rule6: [ () => ipj('-6', 'rule', 'show'), 5000 ],
+	wg: [ async () => {
+		if (wgAvailable === false)
+			return {};
+
+		try {
+			const r = await ubus.wg();
+
+			wgAvailable = true;
+
+			return r || {};
+		}
+		catch (e) {
+			if (code(e) == 4 || /not found/i.test(String(e?.message || e))) {
+				wgAvailable = false;
+
+				return {};
+			}
+
+			throw e;
+		}
+	}, 2000 ],
+	neigh4: [ () => ipCmd('-4', [ 'neigh', 'show' ], parseNeigh, () => fs.read('/proc/net/arp').then(parseProcArp).catch(() => [])), 3000 ],
+	neigh6: [ () => ipCmd('-6', [ 'neigh', 'show' ], parseNeigh), 3000 ],
+	route4: [ () => ipCmd('-4', [ 'route', 'show', 'table', 'all' ], parseRoutes, () => fs.read('/proc/net/route').then(parseProcRoute).catch(() => [])), 3000 ],
+	route6: [ () => ipCmd('-6', [ 'route', 'show', 'table', 'all' ], parseRoutes, () => fs.read('/proc/net/ipv6_route').then(parseProcRoute6).catch(() => [])), 3000 ],
+	rule4: [ () => ipCmd('-4', [ 'rule', 'show' ], parseRules), 5000 ],
+	rule6: [ () => ipCmd('-6', [ 'rule', 'show' ], parseRules), 5000 ],
 	cron: [ () => fs.read('/etc/crontabs/root').catch(() => ''), 5000 ],
 	/* CPU load in percent, total and per core */
 	stat: [ () => fs.read('/proc/stat').then((s) => {
@@ -285,42 +890,84 @@ const SOURCES = {
 
 		return out;
 	}), 2000 ],
-	/* firewall counters by rule name */
-	nft: [ () => exec('/usr/sbin/nft', [ '--terse', '--json', 'list', 'ruleset' ]).then((s) => {
-		const out = {}, now = Date.now();
+	/* firewall counters by rule name (fw4 nftables or fw3 iptables/ip6tables) */
+	nft: [ async () => {
+		const bk = await fwBackend(), out = {}, now = Date.now();
 
-		(JSON.parse(s).nftables || []).forEach(({ rule }) => {
-			const m = /^!fw4: (.*)$/.exec(rule?.comment || '');
+		if (bk == 'fw4') {
+			const s = await exec('/usr/sbin/nft', [ '--terse', '--json', 'list', 'ruleset' ]);
 
-			rule?.expr?.forEach((e) => {
-				if (m && e.counter) {
-					const c = out[m[1]] = out[m[1]] || { bytes: 0, packets: 0 };
+			(JSON.parse(s).nftables || []).forEach(({ rule }) => {
+				const m = /^!fw4: (.*)$/.exec(rule?.comment || '');
 
-					c.bytes += e.counter.bytes;
-					c.packets += e.counter.packets;
-				}
+				rule?.expr?.forEach((e) => {
+					if (m && e.counter) {
+						const c = out[m[1]] = out[m[1]] || { bytes: 0, packets: 0 };
+
+						c.bytes += e.counter.bytes;
+						c.packets += e.counter.packets;
+					}
+				});
 			});
-		});
+		}
+		else if (bk == 'fw3') {
+			const tables = await Promise.all([
+				exec('/usr/sbin/iptables', [ '-t', 'filter', '-L', '-v', '-n', '-x' ]).catch(() => ''),
+				exec('/usr/sbin/iptables', [ '-t', 'nat', '-L', '-v', '-n', '-x' ]).catch(() => ''),
+				exec('/usr/sbin/iptables', [ '-t', 'mangle', '-L', '-v', '-n', '-x' ]).catch(() => ''),
+				exec('/usr/sbin/ip6tables', [ '-t', 'filter', '-L', '-v', '-n', '-x' ]).catch(() => ''),
+				exec('/usr/sbin/ip6tables', [ '-t', 'nat', '-L', '-v', '-n', '-x' ]).catch(() => ''),
+				exec('/usr/sbin/ip6tables', [ '-t', 'mangle', '-L', '-v', '-n', '-x' ]).catch(() => '')
+			]);
+
+			for (const txt of tables) {
+				for (const line of String(txt || '').split('\n')) {
+					const m = /^\s*(\d+)\s+(\d+)\s+.*?\/\*\s*!fw3:\s*(.*?)\s*\*\//.exec(line);
+
+					if (!m || !m[3])
+						continue;
+
+					const c = out[m[3]] = out[m[3]] || { bytes: 0, packets: 0 };
+
+					c.packets += +m[1];
+					c.bytes += +m[2];
+				}
+			}
+		}
 
 		for (const n in out)
 			out[n].rate = measure('nft:' + n, now, { tx: out[n].bytes, rx: 0, txp: out[n].packets, rxp: 0 });
 
 		return out;
-	}), 3000 ],
-	/* new entries are merged by id, so only the tail is transferred */
+	}, 3000 ],
+	/* new entries are merged by id, so only the tail is transferred; falls back to /sbin/logread */
 	log: [ async () => {
-		const old = state.log?.value || [], last = old.length ? old[old.length - 1].id : -1;
-		let l = await ubus.log(old.length ? 60 : 1000, false, true);
+		if (logMode !== 'cli') {
+			try {
+				const old = state.log?.value || [], last = old.length ? old[old.length - 1].id : -1;
+				let l = await ubus.log(old.length ? 60 : 1000, false, true);
 
-		if (old.length && l.length && l[0].id > last + 1)
-			l = await ubus.log(1000, false, true);
+				logMode = 'ubus';
 
-		if (old.length && l.length && l[l.length - 1].id < last)
-			return l;
+				if (old.length && l.length && l[0].id > last + 1)
+					l = await ubus.log(1000, false, true);
 
-		l = l.filter((x) => x.id > last);
+				if (old.length && l.length && l[l.length - 1].id < last)
+					return l;
 
-		return l.length ? old.concat(l).slice(-2000) : old;
+				l = l.filter((x) => x.id > last);
+
+				return l.length ? old.concat(l).slice(-2000) : old;
+			}
+			catch (e) {
+				if (logMode == 'ubus')
+					throw e;
+
+				logMode = 'cli';
+			}
+		}
+
+		return parseLogread(await exec('/sbin/logread', []));
 	}, 1500 ]
 };
 
@@ -329,7 +976,7 @@ const watchers = new Set();
 let timer = null;
 
 function source(name) {
-	return name.startsWith('uci:') ? [ () => ubus.uciGet(name.slice(4)).catch((e) => { if (code(e) == 4) return {}; throw e; }), 5000 ] : SOURCES[name];
+	return name.startsWith('uci:') ? [ () => ubus.uciGet(name.slice(4)).catch((e) => { if (code(e) == 4 || code(e) == 5) return {}; throw e; }), 5000 ] : SOURCES[name];
 }
 
 let generation = 0;
@@ -409,10 +1056,10 @@ function watch(names, fn, need) {
 const stalled = (name) => state[name]?.busy ? Date.now() - state[name].since : 0;
 
 /* ubus call that gives up early: resolves to the status code, or -1 when the router does not answer */
-const quick = (object, method, last) => fetch(L.env.ubuspath || '/ubus/', {
+const quick = (object, method, last) => fetchTimeout(L.env.ubuspath || '/ubus', {
 	method: 'post', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'call', params: [ L.env.sessionid, object, method, {} ] }),
-	keepalive: !!last, signal: last ? null : AbortSignal.timeout(3000)
-}).then((r) => r.json()).then((r) => r.result?.[0] ?? 99, () => -1);
+	keepalive: !!last
+}, last ? 0 : 3000).then((r) => r.json()).then((r) => r.result?.[0] ?? 99, () => -1);
 
 /* sign of life that does not wait for hanging requests; on success everything is fetched anew */
 async function probe() {
@@ -952,7 +1599,7 @@ function hostName(key) {
 const flush = (cfgs) => serial(() => perform({ run: async () => {} }, cfgs, () => {}));
 
 const api = {
-	ubus, exec, watch, get, resume: () => quick('uci', 'confirm'), stalled, probe, restoring: () => deadline, refresh, sections, section, commit, commitFile, step, flush, fmt, rates, list, empty, same, sleep, hostName,
+	ubus, exec, fetchTimeout, fwBackend, fwType, resetFwCounters, watch, get, resume: () => quick('uci', 'confirm'), stalled, probe, restoring: () => deadline, refresh, sections, section, commit, commitFile, step, flush, fmt, rates, list, empty, same, sleep, hostName,
 	ip4, ip4s, maskbits, network4,
 	code, error: (name) => state[name]?.error,
 	undoable: () => at > 0, redoable: () => at < history.length,

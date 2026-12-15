@@ -1,0 +1,71 @@
+<%#
+ luci-theme-winbox - WinBox 4 style desktop for LuCI
+ Licensed to the public under the Apache License 2.0.
+-%>
+
+<%
+	local fs = require "nixio.fs"
+	local uL = rawget(_G, "L")
+	if uL ~= nil and fs.access("/usr/share/ucode/luci/template/themes/winbox/footer.ut") then
+		local ok, inc = pcall(function() return uL.include end)
+		if ok and inc ~= nil then
+			inc("themes/winbox/footer", { blank_page = blank_page })
+			return
+		end
+	end
+
+	local http = require "luci.http"
+	local res_url = resource or "/luci-static/resources"
+	local docroot = (http.getenv and http.getenv("DOCUMENT_ROOT")) or "/www"
+	local has_luci_js = fs.access(docroot .. res_url .. "/luci.js") or fs.access("/www/luci-static/resources/luci.js")
+-%>
+<% if has_luci_js then -%>
+		<% if not blank_page then %>
+			</div>
+		</div>
+		<script>if (window.WB && WB.frame) WB.start('winbox.frame')</script>
+		<% end %>
+	</body>
+</html>
+<% else -%>
+		<% if not blank_page then
+			local sys = require "luci.sys"
+			local util = require "luci.util"
+			local ok_b, boardinfo = pcall(util.ubus, "system", "board")
+			if not ok_b or type(boardinfo) ~= "table" then
+				boardinfo = {}
+			end
+			local ok_v, lver = pcall(require, "luci.version")
+			if not ok_v or type(lver) ~= "table" then
+				lver = {}
+			end
+			local hostname = boardinfo.hostname or (sys.hostname and sys.hostname()) or "?"
+			local model = boardinfo.model or ""
+			local fw_parts = {}
+			if lver.distname and #lver.distname > 0 then
+				fw_parts[#fw_parts + 1] = lver.distname .. (lver.distversion and #lver.distversion > 0 and (" " .. lver.distversion) or "")
+			end
+			if lver.luciname and #lver.luciname > 0 then
+				fw_parts[#fw_parts + 1] = lver.luciname .. (lver.luciversion and #lver.luciversion > 0 and (" (" .. lver.luciversion .. ")") or "")
+			end
+			local fwver = table.concat(fw_parts, " / ")
+
+			local function esc(s)
+				if pcdata then return pcdata(tostring(s or "")) end
+				return (tostring(s or ""):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub('"', "&quot;"):gsub("'", "&#39;"))
+			end
+		-%>
+				</div>
+			</div>
+			<footer class="wbc-foot" id="wbc-res">
+				<span class="id"><%= esc(hostname) %></span>
+				<% if #model > 0 then %><span class="sep">&middot;</span><span><%= esc(model) %></span><% end %>
+				<% if #fwver > 0 then %><span class="sep">&middot;</span><span class="dim"><%= esc(fwver) %></span><% end %>
+				<span class="sp"></span>
+				<span class="dim">WinBox</span>
+			</footer>
+		</div>
+		<% end %>
+	</body>
+</html>
+<% end -%>

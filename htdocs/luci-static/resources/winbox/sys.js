@@ -20,10 +20,71 @@ const free = () => M().available || (M().free || 0) + (M().buffered || 0) + (M()
 const pct = (a, b) => b ? 100 * a / b : 0;
 const root = () => { const r = R().root || {}; return [ (r.avail ?? r.free ?? 0) * 1024, (r.total || 0) * 1024 ]; };
 
+function fmtBuildDate(bd) {
+	if (bd == null || bd === '')
+		return '';
+
+	const s = String(bd).trim();
+
+	if (/^\d+$/.test(s)) {
+		const n = +s;
+
+		return fmt.date(n > 1e12 ? n : n * 1000);
+	}
+
+	return s;
+}
+
+const pickStr = (r, ...keys) => {
+	if (r == null)
+		return '';
+
+	if (typeof(r) == 'string' || typeof(r) == 'number')
+		return String(r).trim();
+
+	for (const k of keys)
+		if (r[k] != null && String(r[k]).trim())
+			return String(r[k]).trim();
+
+	return '';
+};
+
+const autocoreAvail = { cpuinfo: null, cpubench: null, onlineusers: null };
+
+data.define('autocore', async () => {
+	const u = data.ubus || {};
+	const probe = (key, fn) => {
+		if (autocoreAvail[key] === false || typeof(fn) != 'function')
+			return Promise.resolve({});
+
+		return Promise.resolve().then(() => fn()).then((r) => {
+			autocoreAvail[key] = true;
+
+			return r || {};
+		}).catch(() => {
+			if (autocoreAvail[key] === null)
+				autocoreAvail[key] = false;
+
+			return {};
+		});
+	};
+	const [ ci, cb, ou ] = await Promise.all([
+		probe('cpuinfo', u.getCPUInfo),
+		probe('cpubench', u.getCPUBench),
+		probe('onlineusers', u.getOnlineUsers)
+	]);
+
+	return {
+		cpuinfo: pickStr(ci, 'cpuinfo', 'result'),
+		cpubench: pickStr(cb, 'cpubench', 'result'),
+		onlineusers: pickStr(ou, 'onlineusers', 'result')
+	};
+}, 10000);
+
 const resources = {
-	id: 'resources', title: 'Resources', icon: 'resources', pages: { 'admin/status/overview': '' }, src: [ 'info', 'board', 'stat', 'sensors' ],
+	id: 'resources', title: 'Resources', icon: 'resources', pages: { 'admin/status/overview': '' }, src: [ 'info', 'board', 'stat', 'sensors', 'autocore' ],
 	object: () => ({
-		kind: 'resources', title: 'Resources', icon: 'resources', ro: true, read: () => ({}), src: [ 'info', 'board', 'stat', 'sensors' ],
+		kind: 'resources', title: 'Resources', icon: 'resources', ro: true, read: () => ({}), src: [ 'info', 'board', 'stat', 'sensors', 'autocore' ],
 		actions: [ { text: 'Reboot', click: () => nat.open('@reboot') } ],
 		config: [
 			{ text: 'Processes', click: () => nat.open('@processes') },
@@ -36,10 +97,20 @@ const resources = {
 				{ label: 'Uptime', live: () => fmt.time(R().uptime) },
 				{ label: 'Free Memory', type: 'bar', live: () => [ fmt.bytes(free()), pct(free(), M().total) ] }, { label: 'Total Memory', live: () => fmt.bytes(M().total) },
 				{ label: 'Free HDD Space', type: 'bar', live: () => [ fmt.bytes(root()[0]), pct(...root()) ] }, { label: 'Total HDD Size', live: () => fmt.bytes(root()[1]) },
-				{ label: 'CPU', live: () => B().system }, { label: 'CPU Count', live: () => get('stat')?.cores.length }, { label: 'CPU Load', type: 'bar', live: () => [ (get('stat')?.load ?? 0) + ' %', get('stat')?.load ] }, { label: 'Load Average', live: () => (R().load || []).map((x) => (x / 65536).toFixed(2)).join('  ') },
+				{ label: 'CPU', live: () => B().system },
+				{ label: 'CPU Info', live: () => get('autocore')?.cpuinfo || '', show: () => !!get('autocore')?.cpuinfo },
+				{ label: 'CPU Count', live: () => get('stat')?.cores?.length },
+				{ label: 'CPU Load', type: 'bar', live: () => [ (get('stat')?.load ?? 0) + ' %', get('stat')?.load ] },
+				{ label: 'Load Average', live: () => (R().load || []).map((x) => (x / 65536).toFixed(2)).join('  ') },
 				{ label: 'Temperature', live: () => get('sensors')?.maxTemp != null ? get('sensors').maxTemp.toFixed(1) + ' °C' : '', show: () => get('sensors')?.maxTemp != null },
+				{ label: 'Benchmark', live: () => get('autocore')?.cpubench || '', show: () => !!get('autocore')?.cpubench },
+				{ label: 'Online Users', live: () => get('autocore')?.onlineusers || '', show: () => !!get('autocore')?.onlineusers },
 				{ type: 'sep' },
-				{ label: 'Board Name', live: () => B().model }, { label: 'Architecture', live: () => B().release?.target }, { label: 'Version', live: () => (B().release?.version || '') + ' (' + (B().release?.revision || '') + ')' }, { label: 'Kernel Version', live: () => B().kernel }, { label: 'Build Time', live: () => B().release?.builddate ? fmt.date(B().release.builddate * 1000) : '' }
+				{ label: 'Board Name', live: () => B().model },
+				{ label: 'Architecture', live: () => B().release?.target },
+				{ label: 'Version', live: () => (B().release?.version || '') + (B().release?.revision ? ' (' + B().release.revision + ')' : '') },
+				{ label: 'Kernel Version', live: () => B().kernel },
+				{ label: 'Build Time', live: () => fmtBuildDate(B().release?.builddate) }
 			] },
 			{ title: 'CPU', fields: [
 				{ type: 'table', cols: [ { id: 'c', text: 'CPU' }, { id: 'l', text: 'Load' } ], live: () => (get('stat')?.cores || []).map((l, i) => ({ id: 'c' + i, cells: { c: { t: 'cpu' + i, icon: 'cpu', icls: 'cyan' }, l: { t: l + ' %', pct: l } } })) },
@@ -106,17 +177,21 @@ const logging = {
 
 const password = {
 	id: 'password', title: 'Password', icon: 'admin', pages: { 'admin/system/admin': '' },
-	object: () => ({
-		kind: 'password', title: 'Password', icon: 'admin', only: true, ok: 'Change Password', focus: true, read: () => ({ p1: '', p2: '' }),
-		config: [ { text: 'SSH Keys', click: () => nat.open('@sshkeys') }, { text: 'IP Services', click: () => nat.open('@services') } ],
-		tabs: [ { title: 'General', fields: [ { label: 'User', live: () => 'root' }, { id: 'p1', label: 'New Password', type: 'secret', req: true }, { id: 'p2', label: 'Confirm Password', type: 'secret', req: true, valid: (v, all) => v == all.p1 ? null : tr('the passwords do not match') } ] } ],
-		save: async (v) => {
-			if (!await data.ubus.setPassword('root', v.p1))
-				throw new Error(tr('The password could not be changed'));
+	object: () => {
+		const user = () => L.env.username || 'root';
 
-			nat.event(tr('Password changed'), 'ok');
-		}
-	})
+		return {
+			kind: 'password', title: 'Password', icon: 'admin', only: true, ok: 'Change Password', focus: true, read: () => ({ p1: '', p2: '' }),
+			config: [ { text: 'SSH Keys', click: () => nat.open('@sshkeys') }, { text: 'IP Services', click: () => nat.open('@services') } ],
+			tabs: [ { title: 'General', fields: [ { label: 'User', live: user }, { id: 'p1', label: 'New Password', type: 'secret', req: true }, { id: 'p2', label: 'Confirm Password', type: 'secret', req: true, valid: (v, all) => v == all.p1 ? null : tr('the passwords do not match') } ] } ],
+			save: async (v) => {
+				if (!await data.ubus.setPassword(user(), v.p1))
+					throw new Error(tr('The password could not be changed'));
+
+				nat.event(tr('Password changed'), 'ok');
+			}
+		};
+	}
 };
 
 /* ---------------------------------------------------------- files as tables */
@@ -139,19 +214,54 @@ const sshkeys = {
 	} ]
 };
 
-const CRE = /^(#\s*)?((?:[\d*\/,-]+|[a-z]{3}(?:[-,][a-z]{3})*)\s+(?:[\d*\/,-]+)\s+(?:[\d*\/,-]+)\s+(?:[\d*\/,-]+|[a-z]{3}(?:[-,][a-z]{3})*)\s+(?:[\d*\/,-]+|[a-z]{3}(?:[-,][a-z]{3})*)|@\w+)\s+(.+)$/i;
+const CRON_SPECIAL = [ '@reboot', '@yearly', '@annually', '@monthly', '@weekly', '@daily', '@midnight', '@hourly' ];
+const CRE = /^(#\s*)?((?:[\d*\/,-]+|[a-z]{3}(?:[-,][a-z]{3})*)\s+(?:[\d*\/,-]+)\s+(?:[\d*\/,-]+)\s+(?:[\d*\/,-]+|[a-z]{3}(?:[-,][a-z]{3})*)\s+(?:[\d*\/,-]+|[a-z]{3}(?:[-,][a-z]{3})*)|@(?:reboot|yearly|annually|monthly|weekly|daily|midnight|hourly))\s+(.+)$/i;
 const saveCron = (label, l) => putFile(label, CRON, l, { src: 'cron', reload: [ '/etc/init.d/cron', 'reload' ] });
 const cronValid = (max) => (v) => /^(\*|[\d,-]+|[a-z]{3}([-,][a-z]{3})*)(\/\d+)?$/i.test(v) && !(v.match(/\d+/g) || []).some((n) => +n > max) ? null : tr('*, number, range or */step');
 
 function cronObject(line, copy) {
-	const m = CRE.exec(line || '') || [], at = /^@/.test(m[2] || '') ? null : (m[2] || '').split(/\s+/), isNew = !line || copy;
+	const parseLine = () => {
+		const mm = CRE.exec(line || '') || [];
+		const rawSpec = /^@\w+$/i.test(mm[2] || '') ? mm[2] : '';
+		const spec = rawSpec ? (CRON_SPECIAL.find((s) => s == rawSpec.toLowerCase()) || rawSpec) : '';
+		const at = spec ? null : (mm[2] || '').split(/\s+/);
+
+		return { mm, spec, at };
+	};
+	const init = parseLine(), isNew = !line || copy;
+	const isCustom = (v) => !v.sched;
+	const schedItems = (v) => {
+		const items = [ { value: '', text: tr('Custom') } ].concat(CRON_SPECIAL.map((s) => ({ value: s, text: s })));
+
+		if (v.sched && !CRON_SPECIAL.includes(v.sched))
+			items.push({ value: v.sched, text: v.sched });
+
+		return items;
+	};
 
 	return {
-		kind: 'cron', title: 'Scheduler', icon: 'cron', name: m[3]?.slice(0, 40), isNew, toggle: true, src: [ 'cron' ], gone: () => !lines(get('cron')).includes(line),
-		read: () => ({ '.on': !m[1], min: at?.[0] || '0', hour: at?.[1] || '*', day: at?.[2] || '*', mon: at?.[3] || '*', wday: at?.[4] || '*', cmd: m[3] || '' }),
-		tabs: [ { title: 'General', fields: [ { id: 'min', label: 'Minute', req: true, valid: cronValid(59) }, { id: 'hour', label: 'Hour', req: true, valid: cronValid(23) }, { id: 'day', label: 'Day', req: true, valid: cronValid(31) }, { id: 'mon', label: 'Month', req: true, valid: cronValid(12) }, { id: 'wday', label: 'Week Day', req: true, valid: cronValid(7), help: '0 and 7 are Sunday' }, { id: 'cmd', label: 'On Event', type: 'area', rows: 3, req: true } ] } ],
-		copy: () => cronObject(line, true), remove: () => saveCron(tr('remove') + ': ' + tr('Scheduler') + (m[3] ? ' ' + m[3].slice(0, 40) : ''), lines(get('cron')).filter((l) => l != line)),
-		save: (v) => { const n = (v['.on'] ? '' : '# ') + [ v.min, v.hour, v.day, v.mon, v.wday ].join(' ') + ' ' + v.cmd.trim().replace(/\s*\n\s*/g, '; '), l = lines(get('cron')); return saveCron(tr(isNew ? 'add' : 'change') + ': ' + tr('Scheduler') + ' ' + v.cmd.trim().slice(0, 40), isNew ? l.concat(n) : l.map((x) => x == line ? n : x)).then(() => { line = n; }); }
+		kind: 'cron', title: 'Scheduler', icon: 'cron', name: init.mm[3]?.slice(0, 40), isNew, toggle: true, src: [ 'cron' ], gone: () => !lines(get('cron')).includes(line),
+		read: () => {
+			const { mm, spec, at } = parseLine();
+
+			return { '.on': !mm[1], sched: spec, min: at?.[0] || '0', hour: at?.[1] || '*', day: at?.[2] || '*', mon: at?.[3] || '*', wday: at?.[4] || '*', cmd: mm[3] || '' };
+		},
+		tabs: [ { title: 'General', fields: [
+			{ id: 'sched', label: 'Schedule', type: 'combo', items: schedItems },
+			{ id: 'min', label: 'Minute', req: true, valid: cronValid(59), show: isCustom },
+			{ id: 'hour', label: 'Hour', req: true, valid: cronValid(23), show: isCustom },
+			{ id: 'day', label: 'Day', req: true, valid: cronValid(31), show: isCustom },
+			{ id: 'mon', label: 'Month', req: true, valid: cronValid(12), show: isCustom },
+			{ id: 'wday', label: 'Week Day', req: true, valid: cronValid(7), help: '0 and 7 are Sunday', show: isCustom },
+			{ id: 'cmd', label: 'On Event', type: 'area', rows: 3, req: true }
+		] } ],
+		copy: () => cronObject(line, true), remove: () => { const cur = parseLine().mm[3]; return saveCron(tr('remove') + ': ' + tr('Scheduler') + (cur ? ' ' + cur.slice(0, 40) : ''), lines(get('cron')).filter((l) => l != line)); },
+		save: (v) => {
+			const expr = v.sched ? v.sched.trim() : [ v.min, v.hour, v.day, v.mon, v.wday ].join(' ');
+			const n = (v['.on'] ? '' : '# ') + expr + ' ' + v.cmd.trim().replace(/\s*\n\s*/g, '; '), l = lines(get('cron'));
+
+			return saveCron(tr(isNew ? 'add' : 'change') + ': ' + tr('Scheduler') + ' ' + v.cmd.trim().slice(0, 40), isNew ? l.concat(n) : l.map((x) => x == line ? n : x)).then(() => { line = n; });
+		}
 	};
 }
 
@@ -179,13 +289,44 @@ const startup = {
 	} ]
 };
 
-const kill = (rows, sig) => nat.run(async () => { for (const r of rows) await fs.exec('/bin/kill', [ '-' + sig, r.id ]); await data.refresh('procs'); });
+const kill = (rows, sig) => nat.run(async () => { for (const r of rows) await fs.exec('/bin/kill', [ '-' + sig, String(r.id) ]); await data.refresh('procs'); });
+
+function fmtCpu(v) {
+	if (v == null || v === '')
+		return '';
+
+	if (typeof(v) == 'number')
+		return isNaN(v) ? '' : v + ' %';
+
+	const s = String(v).trim();
+
+	return !s ? '' : s.includes('%') ? s.replace(/\s*%/, ' %') : s + ' %';
+}
+
+function parseVsz(v) {
+	if (typeof(v) == 'number')
+		return isNaN(v) ? 0 : Math.max(0, v) * 1024;
+
+	const m = /^\s*([\d.]+)\s*([kmgt])?b?\s*$/i.exec(String(v ?? ''));
+
+	if (!m)
+		return 0;
+
+	const n = parseFloat(m[1]), u = (m[2] || 'k').toLowerCase();
+	const mul = u == 't' ? 1024 ** 4 : u == 'g' ? 1024 ** 3 : u == 'm' ? 1024 ** 2 : 1024;
+
+	return isNaN(n) ? 0 : Math.round(n * mul);
+}
 
 const processes = {
 	id: 'processes', title: 'Processes', icon: 'cpu', pages: { 'admin/status/processes': 'processes' },
 	tabs: [ {
 		id: 'processes', title: 'Processes', src: [ 'procs' ], cols: [ { id: 'cmd', text: 'Command', max: 420 }, { id: 'cpu', text: 'CPU', align: 'right' }, { id: 'mem', text: 'Memory', align: 'right' }, { id: 'pid', text: 'PID', align: 'right' }, { id: 'u', text: 'User' } ],
-		rows: () => (get('procs') || []).map((p) => ({ id: p.PID, name: p.COMMAND.split(' ')[0], v: { cmd: { t: p.COMMAND, icon: 'cpu', icls: /^\[/.test(p.COMMAND) ? 'fade' : 'green' }, cpu: p['%CPU'].replace('%', ' %'), mem: { t: fmt.bytes(p.VSZ * 1024) }, pid: p.PID, u: p.USER } })),
+		rows: () => (get('procs') || []).map((p) => {
+			const cmd = String(p.COMMAND || ''), bytes = parseVsz(p.VSZ), pid = String(p.PID ?? '');
+
+			return { id: pid, name: cmd.split(' ')[0], v: { cmd: { t: cmd, icon: 'cpu', icls: /^\[/.test(cmd) ? 'fade' : 'green' }, cpu: fmtCpu(p['%CPU']), mem: { t: fmt.bytes(bytes), k: String(1e15 + bytes) }, pid, u: p.USER || '' } };
+		}),
 		actions: (rows) => [ { text: 'Terminate', enabled: rows.length > 0, click: () => kill(rows, 15) }, { text: 'Kill', enabled: rows.length > 0, click: () => kill(rows, 9) }, { text: 'Reload', enabled: rows.length > 0, click: () => kill(rows, 1) } ]
 	} ]
 };
@@ -294,7 +435,7 @@ async function resetConfig() {
 }
 
 const backup = {
-	id: 'backup', title: 'Backup & Flash', icon: 'backup', pages: { 'admin/system/flash': '' }, src: [ 'board' ],
+	id: 'backup', title: 'Backup & Flash', icon: 'backup', pages: { 'admin/system/flash': '', 'admin/system/flashops': '' }, src: [ 'board' ],
 	object: () => ({
 		kind: 'backup', title: 'Backup & Flash', icon: 'backup', ro: true, read: () => ({}), src: [ 'board' ],
 		actions: [
@@ -313,12 +454,14 @@ const backup = {
 			{ label: 'Backup', type: 'button', text: 'Download Backup', click: downloadBackup },
 			{ label: 'Restore', type: 'button', text: 'Restore Backup', click: () => nat.run(restoreBackup) },
 			{ label: 'Factory Defaults', type: 'button', text: 'Reset Configuration', click: () => nat.run(resetConfig) },
-			{ label: 'Firmware', type: 'button', text: 'Flash Firmware', click: () => nat.openPage('admin/system/flash?luci') }
+			{ label: 'Firmware', type: 'button', text: 'Flash Firmware', click: () => nat.openPage((nat.hasPage('admin/system/flash') ? 'admin/system/flash' : nat.hasPage('admin/system/flashops') ? 'admin/system/flashops' : 'admin/system/flash') + '?luci') }
 		] } ]
 	})
 };
 
 /* ------------------------------------------------------------------- files */
+
+const rmFile = (p) => (typeof(fs.remove) == 'function' ? fs.remove(p) : Promise.reject()).catch(() => data.exec('/bin/rm', [ '-rf', p ]));
 
 async function upload(files, dir) {
 	for (const f of files) {
@@ -420,7 +563,7 @@ const files = {
 		status: () => cwd, alwaysConfirm: true, drop: (fl) => nat.run(() => upload(fl, cwd)),
 		rows: () => (cwd == '/' ? [] : [ { id: '..', name: '..', fixed: true, dir: true, path: cwd.replace(/\/[^\/]*$/, '') || '/', v: { n: { t: '..', icon: 'folder', icls: 'fade', k: '\u0000' } } } ]).concat((get('files') || []).map((e) => ({ id: e.name, name: e.name, dir: e.type == 'directory', path: joinPath(cwd, e.name), size: e.size, mode: e.mode, v: { n: { t: e.name, icon: e.type == 'directory' ? 'folder' : 'file', icls: e.type == 'directory' ? 'cyan' : '', k: (e.type == 'directory' ? '0' : '1') + e.name.toLowerCase() }, t: tr(e.type == 'directory' ? 'directory' : e.type == 'symlink' ? 'link' : /\.([a-z0-9]+)$/i.test(e.name) ? '.' + /\.([a-z0-9]+)$/i.exec(e.name)[1] + ' file' : 'file'), s: e.type == 'file' ? fmt.bytes(e.size) : '', m: e.mtime ? fmt.date(e.mtime * 1000) : '', p: (e.mode & 0o777).toString(8) } })).sort((a, b) => (b.dir - a.dir) || (a.id < b.id ? -1 : 1))),
 		open: (r) => { nat.run(() => r.dir ? enter(r.path) : editFile(r)); },
-		remove: async (rows) => { for (const r of rows) await fs.remove(r.path).catch(() => data.exec('/bin/rm', [ '-rf', r.path ])); await data.refresh('files'); },
+		remove: async (rows) => { for (const r of rows) await rmFile(r.path); await data.refresh('files'); },
 		actions: (rows) => [
 			{ text: 'Upload', click: pick },
 			{ text: 'Download', enabled: rows.length > 0 && rows.every((r) => r.id != '..'), click: () => nat.run(async () => { for (let i = 0; i < rows.length; i++) { if (i) await data.sleep(400); await downItem(rows[i]); } }) },
@@ -440,13 +583,72 @@ const files = {
 
 const FAC = [ 'kernel', 'user', 'mail', 'daemon', 'auth', 'syslog', 'lpr', 'news', 'uucp', 'cron', 'auth', 'ftp', 'ntp', 'audit', 'alert', 'clock', 'local0', 'local1', 'local2', 'local3', 'local4', 'local5', 'local6', 'local7' ];
 const SEV = [ 'emergency', 'alert', 'critical', 'error', 'warning', 'notice', 'info', 'debug' ];
+const SEV_MAP = { emerg: 0, emergency: 0, alert: 1, crit: 2, critical: 2, err: 3, error: 3, warn: 4, warning: 4, notice: 5, info: 6, debug: 7 };
+const FAC_MAP = Object.assign({ kern: 0, authpriv: 10 }, Object.fromEntries(FAC.map((f, i) => [ f, i ])));
 
-const logEntries = () => (get('log') || []).map((l) => {
-	const s = l.priority & 7, fac = FAC[l.priority >> 3] || 'user';
-	const m = /^([\w.\/-]+)(?:\[\d+\])?:\s+(.*)$/.exec(l.msg), k = /^\[\s*\d+\.\d+\]\s*(.*)$/.exec(l.msg);
-	const time = fmt.date(l.time), topics = fac + ', ' + SEV[s], proc = m && l.source ? m[1] : '', msg = k ? k[1] : m && l.source ? m[2] : l.msg;
+function parseLogPrio(l) {
+	const p = l.priority;
 
-	return { id: 'l' + l.id, sev: s, fac, time, topics, proc, msg, cls: s <= 3 ? 'bad' : s == 4 ? 'warn' : '', v: { t: time, p: topics, w: proc, m: msg } };
+	if (typeof(p) == 'number' && !isNaN(p))
+		return [ p & 7, FAC[p >> 3] || 'user' ];
+
+	if (typeof(p) == 'string' && p.trim()) {
+		const t = p.trim().toLowerCase();
+
+		if (/^\d+$/.test(t)) {
+			const n = +t;
+
+			return [ n & 7, FAC[n >> 3] || 'user' ];
+		}
+
+		const parts = t.split(/[.,\s]+/).filter(Boolean);
+
+		if (parts.length >= 2) {
+			const fi = FAC_MAP[parts[0]], si = SEV_MAP[parts[1]];
+
+			return [ si ?? 6, fi != null ? FAC[fi] : parts[0] ];
+		}
+
+		if (t in SEV_MAP)
+			return [ SEV_MAP[t], l.facility || 'user' ];
+
+		if (t in FAC_MAP)
+			return [ 6, FAC[FAC_MAP[t]] ];
+	}
+
+	const sev = typeof(l.severity) == 'number' ? (l.severity & 7) : (SEV_MAP[String(l.severity || '').toLowerCase()] ?? 6);
+	const facRaw = String(l.facility || '').toLowerCase();
+	const fac = facRaw ? (facRaw in FAC_MAP ? FAC[FAC_MAP[facRaw]] : facRaw) : 'user';
+
+	return [ sev, fac ];
+}
+
+const logEntries = () => (get('log') || []).map((l, idx) => {
+	const [ s, fac ] = parseLogPrio(l);
+	const rawMsg = String(l.msg ?? '');
+	const isKlog = l.source === 0 || l.source === 'klog' || l.source === 'kernel' || (l.source == null && fac == 'kernel');
+	let k = /^\[\s*\d+\.\d+\]\s*(.*)$/.exec(rawMsg);
+	const m = !k && /^([\w.\/-]+)(?:\[\d+\])?:\s+(.*)$/.exec(rawMsg);
+	let proc = '', msg = rawMsg;
+
+	if (k) {
+		msg = k[1];
+	}
+	else if (m && m[1] == 'kernel' && (k = /^\[\s*\d+\.\d+\]\s*(.*)$/.exec(m[2]))) {
+		msg = k[1];
+	}
+	else if (m && !isKlog) {
+		proc = m[1];
+		msg = m[2];
+	}
+	else if (typeof(l.source) == 'string' && l.source && !/^(syslog|klog|kernel)$/i.test(l.source)) {
+		proc = l.source;
+	}
+
+	const time = typeof(l.time) == 'number' ? fmt.date(l.time > 0 && l.time < 1e12 ? l.time * 1000 : l.time) : (l.time ? String(l.time) : '');
+	const topics = fac + ', ' + (SEV[s] || 'info');
+
+	return { id: 'l' + (l.id ?? idx), sev: s, fac, time, topics, proc, msg, cls: s <= 3 ? 'bad' : s == 4 ? 'warn' : '', v: { t: time, p: topics, w: proc, m: msg } };
 });
 
 const logLine = (r) => [ r.time, '[' + r.topics + ']', r.proc ? r.proc + ':' : '', r.msg ].filter(Boolean).join(' ');
@@ -495,7 +697,8 @@ const log = {
 /* ------------------------------------------------------------------- tools */
 
 const FAM = [ { value: '', text: tr('auto') }, { value: '-4', text: 'IPv4' }, { value: '-6', text: 'IPv6' } ];
-const bin = async (...paths) => { for (const p of paths) { try { const s = await fs.stat(p); if (s) return p; } catch (e) {} } return paths[0]; };
+const findBin = async (...paths) => { for (const p of paths) { try { if (await fs.stat(p)) return p; } catch (e) {} } return null; };
+const bin = async (...paths) => (await findBin(...paths)) || paths[0];
 
 const ping = {
 	id: 'ping', title: 'Ping', icon: 'ping', pages: { 'admin/network/diagnostics': '' },
@@ -504,15 +707,28 @@ const ping = {
 		fields: [ { id: 'host', label: 'Ping To', req: true, valid: 'host' }, { id: 'dev', label: 'Interface', type: 'combo', items: () => [ { value: '', text: tr('auto') } ].concat(net.devItems()()) }, { id: 'fam', label: 'Family', type: 'combo', items: FAM }, { id: 'count', label: 'Packet Count', opt: true, valid: 'uint' }, { id: 'size', label: 'Packet Size', opt: true, valid: [ 0, 65507 ] } ],
 		cols: [ { id: 'n', text: 'Seq #', align: 'right' }, { id: 'h', text: 'Host' }, { id: 't', text: 'Time', align: 'right' }, { id: 'b', text: 'Reply Size', align: 'right' }, { id: 'l', text: 'TTL', align: 'right' }, { id: 's', text: 'Status' } ],
 		run: async (v, job) => {
-			const cmd = await bin('/bin/ping', '/usr/bin/ping'), times = [];
+			const want6 = v.fam == '-6' || (!v.fam && v.host.includes(':'));
+			let cmd = await bin('/bin/ping', '/usr/bin/ping'), fam = v.fam, switched = false;
+			const ping6 = want6 ? await findBin('/bin/ping6', '/usr/bin/ping6') : null;
+			const times = [];
 			let sent = 0;
 
 			while (!job.stopped && (!v.count || sent < +v.count)) {
-				const at = Date.now(), r = await fs.exec(cmd, [].concat(v.fam || [], [ '-c', '1', '-W', '1' ], v.size ? [ '-s', v.size ] : [], v.dev ? [ '-I', v.dev ] : [], v.host));
-				const m = /(\d+) bytes from ([^\s:]+(?::[0-9a-f:]+)?):? (?:icmp_)?seq=\d+ (?:ttl|hlim)=(\d+) time=([\d.]+)/i.exec(r.stdout || '');
+				const at = Date.now();
+				const args = (f) => [].concat(f || [], [ '-c', '1', '-W', '1' ], v.size ? [ '-s', v.size ] : [], v.dev ? [ '-I', v.dev ] : [], v.host);
+				let r = await fs.exec(cmd, args(fam));
+				let m = /(\d+) bytes from (.+?):?\s+(?:icmp_)?seq=\d+\s+(?:ttl|hlim)=(\d+)\s+time=([\d.]+)/i.exec(r.stdout || '');
 
-				if (!m && /bad address|unknown host|invalid|not found/i.test(r.stderr || ''))
-					throw new Error(r.stderr.trim().replace(/^ping: /, ''));
+				if (!m && r.code && ping6 && !switched && (!r.stdout || /unrecognized|invalid|illegal|usage:|bad address|address family|not supported/i.test(r.stderr || ''))) {
+					cmd = ping6;
+					fam = '';
+					switched = true;
+					r = await fs.exec(cmd, args(''));
+					m = /(\d+) bytes from (.+?):?\s+(?:icmp_)?seq=\d+\s+(?:ttl|hlim)=(\d+)\s+time=([\d.]+)/i.exec(r.stdout || '');
+				}
+
+				if (!m && /bad address|unknown host|invalid|not found|unrecognized/i.test(r.stderr || ''))
+					throw new Error(r.stderr.trim().replace(/^ping6?:\s*/, ''));
 
 				m && times.push(+m[4]);
 				job.put({ id: 'p' + sent, cls: m ? '' : 'bad', v: m ? { n: String(sent), h: m[2].replace(/:$/, ''), t: m[4] + ' ms', b: m[1], l: m[3] } : { n: String(sent), h: v.host, s: tr('timeout') } });
@@ -531,15 +747,25 @@ const traceroute = {
 		fields: [ { id: 'host', label: 'Traceroute To', req: true, valid: 'host' }, { id: 'fam', label: 'Family', type: 'combo', items: FAM }, { id: 'max', label: 'Max Hops', valid: [ 1, 64 ] } ],
 		cols: [ { id: 'n', text: 'Hop', align: 'right' }, { id: 'h', text: 'Host' }, { id: 'a', text: 'Best', align: 'right' }, { id: 'b', text: 'Avg.', align: 'right' }, { id: 'c', text: 'Worst', align: 'right' }, { id: 'l', text: 'Loss', align: 'right' } ],
 		run: async (v, job) => {
-			const cmd = await bin('/bin/traceroute', '/usr/bin/traceroute');
+			const want6 = v.fam == '-6' || (!v.fam && v.host.includes(':'));
+			let cmd = await bin('/bin/traceroute', '/usr/bin/traceroute'), fam = v.fam, switched = false;
+			const tr6 = want6 ? await findBin('/bin/traceroute6', '/usr/bin/traceroute6') : null;
 
 			for (let n = 1; n <= +v.max && !job.stopped; n++) {
-				const r = await fs.exec(cmd, [].concat(v.fam || [], [ '-f', String(n), '-m', String(n), '-q', '3', '-w', '1', '-n', v.host ]));
+				const args = (f) => [].concat(f || [], [ '-f', String(n), '-m', String(n), '-q', '3', '-w', '1', '-n', v.host ]);
+				let r = await fs.exec(cmd, args(fam));
+
+				if (r.code && !r.stdout && tr6 && !switched) {
+					cmd = tr6;
+					fam = '';
+					switched = true;
+					r = await fs.exec(cmd, args(''));
+				}
 
 				if (r.code && !r.stdout)
-					throw new Error((r.stderr || '').trim());
+					throw new Error((r.stderr || '').trim() || tr('Action failed'));
 
-				const dst = /\(([0-9a-f.:]+)\)/i.exec(r.stdout)?.[1], line = r.stdout.trim().split('\n').pop(), host = /^\s*\d+\s+(?:\*\s+)*([0-9a-f.:]+)/i.exec(line)?.[1], t = (line.match(/([\d.]+) ms/g) || []).map(parseFloat);
+				const out = r.stdout || '', dst = /\(([0-9a-f.:]+)\)/i.exec(out + '\n' + (r.stderr || ''))?.[1], line = out.trim().split('\n').pop(), host = /^\s*\d+\s+(?:\*\s+)*([0-9a-f.:]+)/i.exec(line)?.[1], t = (line.match(/([\d.]+) ms/g) || []).map(parseFloat);
 
 				job.put({ id: 'h' + n, cls: host ? '' : 'warn', v: { n: String(n), h: host ? { t: host, title: data.hostName(host) } : tr('timeout'), a: t.length ? Math.min(...t).toFixed(1) + ' ms' : '', b: t.length ? (t.reduce((a, b) => a + b) / t.length).toFixed(1) + ' ms' : '', c: t.length ? Math.max(...t).toFixed(1) + ' ms' : '', l: Math.round(100 * (3 - t.length) / 3) + ' %' } });
 
@@ -556,20 +782,71 @@ const lookup = {
 		values: { host: arg?.host || 'openwrt.org', server: '' }, fields: [ { id: 'host', label: 'Name', req: true, valid: 'host' }, { id: 'server', label: 'Server', opt: true, valid: 'host' } ],
 		cols: [ { id: 'n', text: 'Name' }, { id: 't', text: 'Type' }, { id: 'v', text: 'Address' } ],
 		run: async (v, job) => {
-			const r = await fs.exec(await bin('/usr/bin/nslookup'), [ v.host ].concat(v.server || [])), out = (r.stdout || '').split(/\n\s*\n/).slice(1).join('\n');
-			let name = v.host, i = 0;
+			const r = await fs.exec(await bin('/usr/bin/nslookup', '/bin/nslookup'), [ v.host ].concat(v.server || []));
+			let name = v.host, i = 0, inHeader = false;
 
-			out.split('\n').forEach((l) => {
-				const n = /^Name:\s*(\S+)/.exec(l), a = /^Address(?:\s*\d+)?:\s*(\S+)/.exec(l), c = /^(\S+)\s+canonical name = (\S+)/.exec(l), p = /^(\S+)\s+name = (\S+)/.exec(l);
+			(r.stdout || '').replace(/\r\n/g, '\n').split('\n').forEach((l) => {
+				const t = l.trim();
 
-				if (n) name = n[1];
-				if (a) job.put({ id: 'r' + i++, v: { n: name, t: a[1].includes(':') ? 'AAAA' : 'A', v: a[1] } });
-				if (c) job.put({ id: 'r' + i++, v: { n: c[1], t: 'CNAME', v: c[2] } });
-				if (p) job.put({ id: 'r' + i++, v: { n: p[1], t: 'PTR', v: p[2] } });
+				if (!t) {
+					inHeader = false;
+
+					return;
+				}
+
+				if (/^Server:/i.test(t)) {
+					inHeader = true;
+
+					return;
+				}
+
+				if (/^Non-authoritative answer:/i.test(t)) {
+					inHeader = false;
+
+					return;
+				}
+
+				const n = /^Name:\s*(\S+)/i.exec(t);
+
+				if (n) {
+					inHeader = false;
+					name = n[1];
+
+					return;
+				}
+
+				const c = /^(\S+)\s+canonical name\s*=\s*(\S+)/i.exec(t);
+
+				if (c) {
+					inHeader = false;
+					job.put({ id: 'r' + i++, v: { n: c[1], t: 'CNAME', v: c[2] } });
+
+					return;
+				}
+
+				const p = /^(\S+)\s+name\s*=\s*(\S+)/i.exec(t);
+
+				if (p) {
+					inHeader = false;
+					job.put({ id: 'r' + i++, v: { n: p[1], t: 'PTR', v: p[2] } });
+
+					return;
+				}
+
+				if (inHeader)
+					return;
+
+				const a = /^Address(?:\s*\d+)?:\s*(\S+)/i.exec(t);
+
+				if (a) {
+					const addr = a[1].replace(/#\d+$/, '');
+
+					job.put({ id: 'r' + i++, v: { n: name, t: addr.includes(':') ? 'AAAA' : 'A', v: addr } });
+				}
 			});
 
 			if (!i)
-				throw new Error((/\*\* (.*)/.exec(r.stdout + r.stderr)?.[1] || r.stderr || tr('no answer')).trim());
+				throw new Error((/\*\* (.*)/.exec((r.stdout || '') + (r.stderr || ''))?.[1] || r.stderr || tr('no answer')).trim());
 		}
 	})
 };
@@ -629,7 +906,8 @@ const torch = {
 			await data.load('conntrack', 'ifdump', 'hints');
 
 			const prev = {}, shown = new Set();
-			const ep = (a, p, l3) => (l3 == 'ipv6' ? '[' + a + ']' : a) + (p ? ':' + p : '');
+			const ep = (a, p, l3) => (l3 == 'ipv6' ? '[' + (a || '') + ']' : (a || '')) + (p ? ':' + p : '');
+			const num = (x) => { const n = Number(x); return isFinite(n) && n > 0 ? n : 0; };
 
 			while (!job.stopped) {
 				const at = Date.now(), nets = devSubnets(v.dev), cur = new Set(), items = [];
@@ -650,11 +928,13 @@ const torch = {
 
 					const s = ep(c.src, c.sport, c.layer3), d = ep(c.dst, c.dport, c.layer3);
 					const id = [ c.layer4, s, d ].join('|');
-					const ob = c.obytes ?? c.bytes ?? 0, rb = c.rbytes ?? 0;
+					const hasSplit = c.obytes != null || c.rbytes != null;
+					const ob = num(hasSplit ? c.obytes : c.bytes), rb = num(c.rbytes);
 					const old = prev[id], dt = old && at > old.at ? (at - old.at) / 1000 : 0;
 					const tx = dt ? Math.max(0, (ob - old.ob) * 8 / dt) : 0;
-					const rx = dt ? Math.max(0, (rb - old.rb) * 8 / dt) : 0;
-					const by = c.bytes ?? (ob + rb), pk = c.packets ?? ((c.opackets || 0) + (c.rpackets || 0));
+					const rx = dt && hasSplit ? Math.max(0, (rb - old.rb) * 8 / dt) : 0;
+					const by = c.bytes != null && isFinite(Number(c.bytes)) ? num(c.bytes) : (ob + rb);
+					const pk = c.packets != null && isFinite(Number(c.packets)) ? num(c.packets) : (num(c.opackets) + num(c.rpackets));
 
 					prev[id] = { ob, rb, at, c, s, d, by, pk };
 					cur.add(id);
@@ -742,11 +1022,7 @@ const sniffer = {
 			run: async (v, job) => {
 				pcap = false;
 
-				let cmd = null;
-
-				for (const p of [ '/usr/sbin/tcpdump', '/usr/bin/tcpdump' ]) {
-					try { if (await fs.stat(p)) { cmd = p; break; } } catch (e) {}
-				}
+				const cmd = await findBin('/usr/sbin/tcpdump', '/usr/bin/tcpdump');
 
 				if (!cmd)
 					throw new Error(tr('tcpdump is not installed (install package tcpdump)'));
@@ -763,7 +1039,7 @@ const sniffer = {
 				let out = '';
 
 				if (v.save) {
-					await fs.remove(PCAP).catch(() => {});
+					await rmFile(PCAP).catch(() => {});
 
 					const r = await fs.exec(cmd, [ '-n', '-nn', '-c', String(v.count), '-i', v.dev || 'any', '-w', PCAP ].concat(filter));
 
@@ -921,25 +1197,36 @@ const wol = {
 			] } ],
 			save: async (v) => {
 				const mac = v.mac.trim().toUpperCase();
+				const ew = await findBin('/usr/bin/etherwake', '/usr/sbin/etherwake');
+				const wl = !ew && await findBin('/usr/bin/wol', '/usr/sbin/wol');
+				const uc = !ew && !wl && await findBin('/usr/bin/ucode');
+				const noWol = () => new Error(tr('Install etherwake or wol package to send Wake on LAN packets'));
 
-				if (await fs.stat('/usr/bin/etherwake').catch(() => null)) {
-					await data.exec('/usr/bin/etherwake', [].concat(v.dev ? [ '-i', v.dev ] : [], mac));
+				if (ew) {
+					await data.exec(ew, [].concat(v.dev ? [ '-i', v.dev ] : [], mac));
 				}
-				else if (await fs.stat('/usr/bin/wol').catch(() => null)) {
-					await data.exec('/usr/bin/wol', [ mac ]);
+				else if (wl) {
+					await data.exec(wl, [ mac ]);
 				}
-				else if (await fs.stat('/usr/bin/ucode').catch(() => null)) {
+				else if (uc) {
+					const chk = await fs.exec(uc, [ '-e', 'import * as S from "socket"; exit(S && S.create ? 0 : 1);' ]).catch(() => ({ code: 1 }));
+
+					if (chk.code !== 0)
+						throw noWol();
+
 					const mb = mac.split(':').map((x) => parseInt(x, 16));
 					const bind = v.dev ? 'if(S.SO_BINDTODEVICE)s.setopt(S.SOL_SOCKET,S.SO_BINDTODEVICE,' + JSON.stringify(v.dev) + ');' : '';
 					const code = 'import * as S from "socket";let s=S.create(S.AF_INET,S.SOCK_DGRAM);if(!s)exit(1);s.setopt(S.SOL_SOCKET,S.SO_BROADCAST,1);' + bind + 'if(!s.connect("255.255.255.255",9))exit(1);let m=join("",map([' + mb.join(',') + '],chr)),p=chr(255)+chr(255)+chr(255)+chr(255)+chr(255)+chr(255);for(let i=0;i<16;i++)p+=m;if(s.send(p)<102)exit(1);s.close();';
+					const r = await fs.exec(uc, [ '-e', code ]).catch(() => ({ code: 1 }));
 
-					await data.exec('/usr/bin/ucode', [ '-e', code ]).catch(() => { throw new Error(tr('Install etherwake or wol package to send Wake on LAN packets')); });
+					if (r.code !== 0)
+						throw noWol();
 				}
 				else {
-					throw new Error(tr('Install etherwake or wol package to send Wake on LAN packets'));
+					throw noWol();
 				}
 
-				nat.event(tr('Wake on LAN packet sent to ') + mac, 'ok');
+				nat.event(tr('Wake on LAN packet sent to') + ' ' + mac, 'ok');
 			}
 		};
 	}

@@ -75,8 +75,8 @@ jobs:
         run: |
           docker run -d --name openwrt openwrt/rootfs:x86-64-${{ matrix.openwrt }} /sbin/init
           docker cp tools/test-install.sh openwrt:/root/
-          docker cp dist/${{ matrix.package }} openwrt:/root/
-          docker exec openwrt sh -c 'sh /root/test-install.sh /root/${{ matrix.package }}'
+          docker cp dist openwrt:/root/dist
+          docker exec openwrt sh -c 'sh /root/test-install.sh /root/dist/${{ matrix.package }}'
 
       - name: Router log
         if: failure()
@@ -104,7 +104,7 @@ jobs:
         run: |
           {
             awk -v v="$VERSION" '/^## / { on = ($2 == v); next } on' CHANGELOG.md
-            printf '\n| OpenWrt | 安装包 |\n|---|---|\n| 25.12 及以上 | `.apk` |\n| 24.10 及以下 | `.ipk` |\n'
+            printf '\n### 分包说明\n\n| 包名 | 说明 |\n|---|---|\n| `luci-theme-winbox` | 核心包（WinBox 4 桌面主题，必装） |\n| `luci-theme-winbox-legacy` | WinBox 3.43 Legacy 经典双版本主题（可选） |\n| `luci-theme-winbox-addon-istore` | iStoreOS 原生插件适配（iStore / DiskMan / 首页） |\n| `luci-theme-winbox-addon-zwrt` | ZWRT 原生插件适配（PON / FTTR / Mesh / IPTV / Lumen / Prism / FlowProxy / SQM / 固件更新） |\n| `luci-theme-winbox-addon-ponwrt` | PonWrt 原生插件适配（Airoha PON 全 5 页签 & IPTV） |\n| `luci-theme-winbox-addon-lede` | LEDE / ImmortalWrt 常用插件适配（Turbo ACC / Docker / 代理 / AdGuardHome / UPnP / DDNS / NAS 等） |\n| `luci-theme-winbox-addons` | 全插件元包（一键依赖安装全部 4 个发行版 Addon） |\n\n| OpenWrt | 安装包格式 |\n|---|---|\n| 25.12 及以上 | `.apk` |\n| 24.10 及以下 | `.ipk` |\n'
           } > notes.md
           cd dist
           sha256sum * > ../sha256sums.txt

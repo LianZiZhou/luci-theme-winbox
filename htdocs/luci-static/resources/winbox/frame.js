@@ -23,12 +23,24 @@ let objWin = null, objKey = null, dragging = false, popCount = 0, dirty = false,
 
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => [].slice.call((r || document).querySelectorAll(s));
+const rootEl = () => $('#view') || $('#maincontent');
+const inRoot = (s) => { const r = rootEl(); return r ? $$(s, r) : []; };
+const isShown = (el) => !!el && getComputedStyle(el).display != 'none' && getComputedStyle(el).visibility != 'hidden';
+
+function syncTheme() {
+	root.setAttribute('data-theme', root.getAttribute('data-darkmode') == 'true' ? 'dark' : 'light');
+}
+
+syncTheme();
 
 /* ----------------------------------------------------------------- regions */
 
 function updateClip() {
 	const generic = document.body.classList.contains('modal-overlay-active') && !document.body.classList.contains('wb-obj');
-	const open = dragging || popCount > 0 || generic || $('.cbi-dropdown[open]') || $('.wbov');
+	const extOverlay = document.body.classList.contains('dialog-format-active') ||
+		isShown($('#tasks_detail_container:not([hidden])')) ||
+		isShown($('.quickinstalled-dialog'));
+	const open = dragging || popCount > 0 || generic || extOverlay || $('.cbi-dropdown[open]') || $('.wbov');
 
 	if (open)
 		return host.clip(null);
@@ -177,8 +189,8 @@ Object.getPrototypeOf(L).notifySessionExpiry = () => host.expired();
  * LuCI stages changes and applies them in a second step. WinBox has no such step: whatever was
  * confirmed is activated at once, guarded by Safe Mode and without blocking the window.
  */
-const changes = Object.getPrototypeOf(ui.changes);
-const setIndicator = changes.setIndicator;
+const changes = ui.changes && Object.getPrototypeOf(ui.changes);
+const setIndicator = changes?.setIndicator;
 let staged = null, applying = null;
 
 const applyNow = () => applying = applying || host.apply().then(() => {
@@ -189,17 +201,19 @@ const applyNow = () => applying = applying || host.apply().then(() => {
 	document.dispatchEvent(new CustomEvent('uci-applied'));
 });
 
-changes.setIndicator = function(n) {
-	const more = staged != null && n > staged;
+if (changes && setIndicator) {
+	changes.setIndicator = function(n) {
+		const more = staged != null && n > staged;
 
-	staged = n;
-	setIndicator.call(this, n);
+		staged = n;
+		setIndicator.call(this, n);
 
-	/* the first report only tells what was there before */
-	more ? applyNow() : host.indicator(n);
-};
+		/* the first report only tells what was there before */
+		more ? applyNow() : host.indicator(n);
+	};
 
-changes.apply = applyNow;
+	changes.apply = applyNow;
+}
 
 /* --------------------------------------------------------------- dropdowns */
 
@@ -227,18 +241,32 @@ function placeDropdown(sb) {
 }
 
 new MutationObserver((list) => {
-	updateClip();
-	list.forEach((m) => {
-		if (!m.target.hasAttribute('open')) {
-			const ul = $('ul', m.target);
+	let needClip = false;
 
-			[ 'position', 'left', 'right', 'minWidth' ].forEach((p) => ul && (ul.style[p] = ''));
+	list.forEach((m) => {
+		if (m.attributeName == 'open') {
+			needClip = true;
+
+			if (!m.target.hasAttribute('open')) {
+				const ul = $('ul', m.target);
+
+				[ 'position', 'left', 'right', 'minWidth' ].forEach((p) => ul && (ul.style[p] = ''));
+			}
+			else if (m.target.matches('.cbi-dropdown')) {
+				replaceIfaceIcons(m.target);
+				requestAnimationFrame(() => requestAnimationFrame(() => placeDropdown(m.target)));
+			}
 		}
-		else {
-			requestAnimationFrame(() => requestAnimationFrame(() => placeDropdown(m.target)));
+		else if (m.target.id == 'tasks_detail_container' || m.target.classList?.contains('quickinstalled-dialog')) {
+			needClip = true;
 		}
 	});
-}).observe(document.body, { subtree: true, attributes: true, attributeFilter: [ 'open' ] });
+
+	if (needClip)
+		updateClip();
+}).observe(document.body, { subtree: true, attributes: true, attributeFilter: [ 'open', 'hidden' ] });
+
+new MutationObserver(updateClip).observe(document.body, { childList: true, attributes: true, attributeFilter: [ 'class' ] });
 
 document.addEventListener('scroll', (ev) => {
 	if (!ev.target.closest?.('ul.dropdown'))
@@ -430,6 +458,9 @@ class Mirror {
 	}
 
 	static usable(src) {
+		if (src.matches('.nft-rules'))
+			return false;
+
 		const heads = Mirror.heads(src);
 
 		if (!heads || heads.length < 2)
@@ -680,6 +711,10 @@ function measureWidth(node, text) {
 
 /* Reset | Save | Save & Apply -> Cancel | Apply | OK */
 function actions(bar) {
+	/* keep native Lua CBI <form name="cbi"> submit/reset buttons intact */
+	if (bar.closest('form[name="cbi"]') || (bar.closest('form') && $('input[type="submit"], button[type="submit"]', bar)))
+		return;
+
 	const apply = $('.cbi-button-apply', bar) || $('.cbi-button-save', bar);
 
 	if (!apply || $(':scope > .wb-acts', bar))
@@ -694,7 +729,7 @@ function actions(bar) {
 		for (let i = 0; i < 60; i++) {
 			await new Promise((ok) => setTimeout(ok, 100));
 
-			if ($('.cbi-input-invalid', $('#view')) || document.body.classList.contains('modal-overlay-active'))
+			if ($('.cbi-input-invalid', rootEl()) || document.body.classList.contains('modal-overlay-active'))
 				return;
 
 			if (i > 3 && !applying && !apply.classList.contains('spinning') && !apply.disabled)
@@ -712,11 +747,177 @@ function actions(bar) {
 	]));
 }
 
-const visible = (n) => !!n && n.getClientRects().length > 0;
+const visible = (n) => {
+	if (!n)
+		return false;
+
+	if ('offsetWidth' in n) {
+		if (!(n.offsetWidth > 0 && n.offsetHeight > 0))
+			return false;
+	}
+	else {
+		const r = n.getBoundingClientRect();
+
+		if (!(r.width > 0 && r.height > 0))
+			return false;
+	}
+
+	return getComputedStyle(n).visibility != 'hidden';
+};
+
+/* Crisp vector icons for LuCI .ifacebadge Tango icons */
+const IFACE_ICONS = {
+	bridge: 'brdg', ethernet: 'eth', wifi: 'wifi', vlan: 'vlan',
+	switch: 'sw', tunnel: 'tun', wireguard: 'wg', alias: 'link'
+};
+const IFACE_ICON_RE = /\/icons\/(bridge|ethernet|wifi|vlan|switch|tunnel|wireguard|alias)(_disabled)?\.(?:svg|png)(?:[?#].*)?$/i;
+
+function replaceIfaceIcons(scope) {
+	$$('.ifacebadge img', scope || document).forEach((img) => {
+		const src = img.getAttribute('src') || img.src || '';
+		const m = IFACE_ICON_RE.exec(src);
+
+		if (!m)
+			return;
+
+		const kind = IFACE_ICONS[m[1].toLowerCase()];
+		const dis = !!m[2];
+		const svg = wb.icon(kind, dis ? 's12 fade' : 's12');
+
+		svg.classList.add('s12');
+		if (dis) {
+			svg.classList.add('fade');
+			if (wb.legacy)
+				svg.style.opacity = '0.45';
+		}
+
+		const title = img.getAttribute('title') || img.getAttribute('alt') || '';
+
+		if (title) {
+			svg.setAttribute('title', title);
+			svg.setAttribute('aria-label', title);
+			svg.removeAttribute('aria-hidden');
+
+			const badge = img.closest('.ifacebadge');
+
+			if (badge && !badge.getAttribute('title'))
+				badge.setAttribute('title', title);
+		}
+
+		img.replaceWith(svg);
+	});
+}
+
+/* Responsive viewBox scaling for LuCI spectrum & realtime SVG graphs */
+const svgState = new WeakMap();
+const svgObserved = new WeakSet();
+
+function syncSvg(svg) {
+	if (!svg || !svg.isConnected || !visible(svg))
+		return;
+
+	let st = svgState.get(svg);
+	const r = svg.getBoundingClientRect();
+
+	if (!st) {
+		if (svg.hasAttribute('viewBox') || !svg.children.length)
+			return;
+
+		const attrW = svg.getAttribute('width'), attrH = svg.getAttribute('height');
+		const drawnW = (attrW && !/%/.test(attrW) && parseFloat(attrW) > 0) ? Math.round(parseFloat(attrW)) : Math.round(r.width);
+		const drawnH = (attrH && !/%/.test(attrH) && parseFloat(attrH) > 0) ? Math.round(parseFloat(attrH)) : Math.round(r.height);
+
+		if (!(drawnW > 0 && drawnH > 0))
+			return;
+
+		st = { w: drawnW, h: drawnH };
+		svgState.set(svg, st);
+		svg.setAttribute('viewBox', '0 0 %d %d'.format(st.w, st.h));
+		svg.setAttribute('preserveAspectRatio', 'none');
+		svg.setAttribute('width', '100%');
+		svg.setAttribute('height', '100%');
+
+		if (svg.style.width && !/%$/.test(svg.style.width))
+			svg.style.width = '100%';
+	}
+
+	const curW = r.width, curH = r.height;
+
+	if (!(curW > 0 && curH > 0))
+		return;
+
+	try {
+		const bb = svg.getBBox();
+
+		if (bb && curW > st.w + 4 && bb.x + bb.width > st.w + 4 && curW >= bb.x + bb.width - 4) {
+			st.w = Math.round(curW);
+			st.h = Math.round(curH);
+			svg.setAttribute('viewBox', '0 0 %d %d'.format(st.w, st.h));
+		}
+	}
+	catch (e) {}
+
+	const invX = (st.w / curW) * (curH / st.h);
+	const unit = Math.abs(invX - 1) < 0.005;
+
+	svg.querySelectorAll('text').forEach((t) => {
+		if (t.dataset.wbOrigTf === undefined)
+			t.dataset.wbOrigTf = t.getAttribute('transform') || '';
+
+		const orig = t.dataset.wbOrigTf;
+
+		if (unit) {
+			orig ? t.setAttribute('transform', orig) : t.removeAttribute('transform');
+
+			return;
+		}
+
+		const rawX = t.getAttribute('x');
+		let tx = 0;
+
+		if (rawX != null && rawX !== '') {
+			tx = /%$/.test(rawX.trim()) ? (parseFloat(rawX) / 100) * st.w : (parseFloat(rawX) || 0);
+		}
+		else {
+			try { tx = t.getBBox().x; } catch (e) {}
+		}
+
+		const comp = 'translate(%s,0) scale(%s,1) translate(%s,0)'.format(tx.toFixed(1), invX.toFixed(4), (-tx).toFixed(1));
+
+		t.setAttribute('transform', orig ? comp + ' ' + orig : comp);
+	});
+}
+
+const svgRO = new ResizeObserver((entries) => {
+	entries.forEach((en) => {
+		const t = en.target;
+
+		if (t.localName == 'svg')
+			syncSvg(t);
+		else
+			$$(':scope > svg:not(.ic)', t).forEach(syncSvg);
+	});
+});
+
+function watchSvgs() {
+	$$('#view div[style] > svg:not(.ic), #channel_graph > svg:not(.ic)').forEach((svg) => {
+		if (!svgObserved.has(svg)) {
+			svgObserved.add(svg);
+			svgRO.observe(svg);
+
+			if (svg.parentElement && !svgObserved.has(svg.parentElement)) {
+				svgObserved.add(svg.parentElement);
+				svgRO.observe(svg.parentElement);
+			}
+		}
+
+		syncSvg(svg);
+	});
+}
 
 /* explanations move into the tooltip of the label and into the help button of the window */
 function quiet() {
-	$$('#view .cbi-value, .modal .cbi-value').forEach((v) => {
+	inRoot('.cbi-value').concat($$('.modal .cbi-value')).forEach((v) => {
 		const t = $(':scope > .cbi-value-title', v), d = $('.cbi-value-description', v);
 
 		if (!t || !d || t.dataset.help || d.closest('.cbi-value') !== v || $('a[href], button, .btn, input', d))
@@ -740,15 +941,15 @@ function quiet() {
 	});
 
 	/* the first heading of a page needs no separator above it */
-	const first = $$('#view h3, #view legend').find(visible);
+	const first = inRoot('h3, legend').find((n) => visible(n) && !n.closest('#app'));
 
 	$$('.wb-first').forEach((n) => n !== first && n.classList.remove('wb-first'));
-	first?.classList.toggle('wb-first', !$$('#view .cbi-value, #view .wbt, #view .table, #view .cbi-tabmenu').some((n) => visible(n) && (n.compareDocumentPosition(first) & 4)));
+	first?.classList.toggle('wb-first', !inRoot('.cbi-value, .wbt, .table, .cbi-tabmenu').some((n) => visible(n) && (n.compareDocumentPosition(first) & 4)));
 
 	const texts = [];
 
-	$$('#view .cbi-map-descr, #view .cbi-section-descr, #view .cbi-tab-descr, #view .cbi-page-descr').forEach((d) => {
-		if (d.closest('.wbt') || $('button, .btn, input, select, pre, .alert-message, .spinning, img, svg', d))
+	inRoot('.cbi-map-descr, .cbi-section-descr, .cbi-tab-descr, .cbi-page-descr').forEach((d) => {
+		if (d.closest('.wbt, #app') || $('a[href], button, .btn, input, select, pre, table, .table, iframe, .alert-message, .spinning, img, svg', d))
 			return;
 
 		const text = flat(d);
@@ -766,24 +967,46 @@ function quiet() {
 		host.help(texts);
 	}
 
-	$$('#view .cbi-page-actions').forEach(actions);
+	inRoot('.cbi-page-actions').forEach(actions);
 }
 
 /* ------------------------------------------------------------ page analysis */
 
-/* a page that is essentially one table lets that table fill the window */
+/* a page that is essentially one table, log, terminal iframe, or SPA lets it fill the window */
 function chain() {
-	const view = $('#view'), main = $('#maincontent');
+	const r = rootEl(), main = $('#maincontent');
 
 	$$('.wb-chain').forEach((n) => n.classList.remove('wb-chain'));
 	$$('.wbt.luci.fill').forEach((n) => n.classList.remove('fill'));
 
-	if (!view)
+	if (!r || !main)
 		return;
 
-	const hosts = $$('.wbt.luci', view).filter(visible);
-	const logs = $$('textarea[readonly], textarea', view).filter((t) => visible(t) && +t.getAttribute('rows') > 8 || /syslog|dmesg/.test(t.id));
-	const other = $$('.cbi-section, .cbi-value, .table', view).filter((n) => visible(n) && !hosts.some((h) => n.contains(h) || h.contains(n)) && !logs.some((l) => n.contains(l)));
+	/* full-height embedded containers: iStore (#maincontent > #app) and ttyd (#view > iframe) */
+	const app = $(':scope > #app', main) || (r !== main && $(':scope > #app', r));
+	const frame = !app && $(':scope > iframe', r);
+
+	if (app && visible(app)) {
+		for (let n = app; n && n !== main; n = n.parentNode)
+			n.classList.add('wb-chain');
+
+		main.classList.add('wb-chain');
+
+		return;
+	}
+
+	if (frame && visible(frame) && !$$('.cbi-section, .cbi-value, .table', r).some(visible)) {
+		for (let n = frame; n && n !== main; n = n.parentNode)
+			n.classList.add('wb-chain');
+
+		main.classList.add('wb-chain');
+
+		return;
+	}
+
+	const hosts = $$('.wbt.luci', r).filter(visible);
+	const logs = $$('textarea[readonly], textarea', r).filter((t) => visible(t) && (+t.getAttribute('rows') > 8 || /syslog|dmesg/.test(t.id)));
+	const other = $$('.cbi-section, .cbi-value, .table, #channel_graph, svg:not(.ic), canvas, pre, .cbi-title-section', r).filter((n) => visible(n) && !hosts.some((h) => n.contains(h) || h.contains(n)) && !logs.some((l) => n.contains(l)));
 	const el = hosts.length == 1 && !logs.length ? hosts[0] : logs.length == 1 && !hosts.length ? logs[0] : null;
 
 	if (!el || other.length)
@@ -802,13 +1025,23 @@ function chain() {
 
 let scanTimer = null, settled = null;
 
+function syncPasswords() {
+	inRoot('input[data-wb-pw]').concat($$('.modal input[data-wb-pw]')).forEach((i) => {
+		i.type = wb.settings.hidePasswords ? 'password' : 'text';
+	});
+}
+
 function scan() {
 	scanTimer = null;
 
+	const r = rootEl();
+
 	mirrors.forEach((m, src) => { if (!src.isConnected) { m.obs.disconnect(); m.table.destroy(); mirrors.delete(src); } });
 
-	$$('#view .table, #modal_overlay .table').forEach((t) => {
-		if (mirrors.has(t) || t.closest('.wbt, .cbi-dropdown') || t.closest('.table .table') || !Mirror.usable(t))
+	replaceIfaceIcons();
+
+	inRoot('.table').concat($$('#modal_overlay .table')).forEach((t) => {
+		if (mirrors.has(t) || t.matches('.nft-rules') || t.closest('.wbt, .cbi-dropdown, form[name="cbi"], #app') || t.closest('.table .table') || !Mirror.usable(t))
 			return;
 
 		try {
@@ -821,8 +1054,8 @@ function scan() {
 	});
 
 	/* tables without a header: "label | value" rows read as a form, "label: | value" runs as pairs */
-	$$('#view .table:not(.wb-src), .modal .table:not(.wb-src)').forEach((t) => {
-		if ($('.th', t) && Mirror.head(t))
+	inRoot('.table:not(.wb-src)').concat($$('.modal .table:not(.wb-src)')).forEach((t) => {
+		if (t.closest('#app') || t.matches('.nft-rules') || ($('.th', t) && Mirror.head(t)))
 			return;
 
 		const rows = $$('.tr', t).filter((r) => r.closest('.table') === t);
@@ -841,7 +1074,9 @@ function scan() {
 	});
 
 	/* one label column per map, as wide as its widest label */
-	$$('#view .cbi-map, .modal > .cbi-map').forEach((m) => {
+	const maps = inRoot('.cbi-map').concat($$('.modal > .cbi-map'));
+
+	(maps.length ? maps : (r && $('.cbi-value > .cbi-value-title', r) ? [ r ] : [])).forEach((m) => {
 		const cs = getComputedStyle(document.body);
 		let w = 0;
 
@@ -855,13 +1090,18 @@ function scan() {
 	/* headings that only repeat the window or tab title */
 	const titles = [ host.title(), host.tab?.() ].concat($$('li.cbi-tab').map((l) => l.textContent)).map((x) => (x || '').trim());
 
-	$$('#view h2, #view .cbi-section > h3, .modal .cbi-section > h3').forEach((h) => h.classList.toggle('wb-dup', titles.includes(h.textContent.trim())));
+	inRoot('h2, .cbi-section > h3, .cbi-section > legend').concat($$('.modal .cbi-section > h3')).forEach((h) => {
+		if (!h.closest('#app'))
+			h.classList.toggle('wb-dup', titles.includes(h.textContent.trim()));
+	});
 
-	$$('#view input[type="password"], .modal input[type="password"]').forEach((i) => { i.dataset.wbPw = '1'; });
-	$$('#view input[data-wb-pw], .modal input[data-wb-pw]').forEach((i) => { i.type = wb.settings.hidePasswords ? 'password' : 'text'; });
+	inRoot('input[type="password"]').concat($$('.modal input[type="password"]')).forEach((i) => { i.dataset.wbPw = '1'; });
+	syncPasswords();
 
 	quiet();
+	watchSvgs();
 	chain();
+	updateClip();
 	clearTimeout(settled);
 	settled = setTimeout(ready, 90);
 }
@@ -870,24 +1110,40 @@ const queue = () => { scanTimer = scanTimer || requestAnimationFrame(scan); };
 
 /* report the natural size once the view has rendered */
 function ready() {
-	const view = $('#view');
+	const view = $('#view'), main = $('#maincontent'), r = rootEl();
 
-	if (readySent || !view || $(':scope > .spinning', view) || !view.children.length)
+	if (readySent || !r)
 		return;
+
+	if (view) {
+		if ($(':scope > .spinning', view) || !view.children.length)
+			return;
+	}
+	else {
+		const populated = $(':scope > form[name="cbi"], :scope > #app, :scope > .cbi-map, :scope > iframe', main) ||
+			[].some.call(main.children, (c) => !/^(NOSCRIPT|SCRIPT|STYLE)$/.test(c.nodeName) && !c.classList.contains('spinning'));
+
+		if (!populated || $(':scope > .spinning', main))
+			return;
+	}
 
 	readySent = true;
 
-	const f = wb.settings.uiSize / 12, main = $('#maincontent'), fill = $('.wbt.luci.fill', view);
+	const f = wb.settings.uiSize / 12, fill = $('.wbt.luci.fill', r);
 	const imp = [];
 	let w = 620 * f, h;
 
-	$$('ul.cbi-tabmenu', view).filter(visible).slice(0, 1).forEach((u) => { w = Math.max(w, [].reduce.call(u.children, (a, li) => a + (visible(li) ? li.firstElementChild.scrollWidth + 1 : 0), 34 * f)); });
+	$$('ul.cbi-tabmenu', r).filter(visible).slice(0, 1).forEach((u) => { w = Math.max(w, [].reduce.call(u.children, (a, li) => a + (visible(li) && li.firstElementChild ? li.firstElementChild.scrollWidth + 1 : 0), 34 * f)); });
 	mirrors.forEach((m) => { if (visible(m.table.el)) imp.push(m.table.implicit()); });
 	imp.forEach((i) => { w = Math.max(w, i.w + (fill ? 0 : 50 * f)); });
 
-	if (fill) {
+	if (fill && imp[0]) {
 		w = Math.max(400 * f, imp[0].w, w > 620 * f && !imp.some((i) => i.w == w) ? w : 0);
 		h = imp[0].h + [].reduce.call($$('.cbi-map-descr, .cbi-section-descr, .cbi-page-actions, .cbi-tabmenu, .alert-message', main), (a, n) => a + (visible(n) ? n.offsetHeight + 4 : 0), 0);
+	}
+	else if ($(':scope > iframe.wb-chain', r) || $(':scope > #app.wb-chain', main) || (r !== main && $(':scope > #app.wb-chain', r))) {
+		w = Math.max(w, 820 * f);
+		h = Math.max(main.scrollHeight, 520 * f);
 	}
 	else {
 		h = main.scrollHeight;
@@ -897,9 +1153,9 @@ function ready() {
 }
 
 new MutationObserver((list) => {
-	if (list.some((m) => !m.target.closest?.('.wbt, .wbpop, .wbmenu, .wbtip') && [].some.call(m.addedNodes, (n) => n.nodeType == 1) || [].some.call(m.removedNodes, (n) => n.nodeType == 1)))
+	if (list.some((m) => !m.target.closest?.('.wbt, .wbpop, .wbmenu, .wbtip') && ([].some.call(m.addedNodes, (n) => n.nodeType == 1) || [].some.call(m.removedNodes, (n) => n.nodeType == 1))))
 		queue();
-}).observe($('#view') || document.body, { childList: true, subtree: true });
+}).observe(rootEl() || document.body, { childList: true, subtree: true });
 
 new MutationObserver(queue).observe($('#modal_overlay') || document.body, { childList: true, subtree: true });
 
@@ -939,6 +1195,8 @@ document.addEventListener('change', markChanged, true);
 document.addEventListener('cbi-dropdown-change', markChanged, true);
 document.addEventListener('cbi-dynlist-change', markChanged, true);
 document.addEventListener('uci-loaded', () => { dirty = false; });
+document.addEventListener('submit', () => { dirty = false; }, true);
+document.addEventListener('reset', () => { dirty = false; $$('.wb-changed').forEach((n) => n.classList.remove('wb-changed')); }, true);
 
 window.WB.isDirty = () => dirty && !!$('.wb-changed');
 
@@ -955,7 +1213,7 @@ document.addEventListener('click', (ev) => {
 	if (!a || ev.defaultPrevented || ev.button || ev.ctrlKey || ev.metaKey || ev.shiftKey || (a.target && a.target != '_self') || a.hasAttribute('download'))
 		return;
 
-	const u = new URL(a.href, location.href), base = L.env.scriptname + '/';
+	const u = new URL(a.href, location.href), base = (L.env?.scriptname || '').replace(/\/$/, '') + '/';
 
 	if (u.origin == location.origin && u.pathname.startsWith(base) && u.pathname != location.pathname && !/\/(logout|translations)/.test(u.pathname)) {
 		if (host.open(u.pathname.slice(base.length) + u.search))
@@ -1006,13 +1264,16 @@ document.addEventListener('keyup', (ev) => host.keyup?.(ev));
 
 return baseclass.extend({
 	__init__() {
+		syncTheme();
 		window.WB.setClient(host.client());
-		wb.watch(() => $$('#view input[data-wb-pw], .modal input[data-wb-pw]').forEach((i) => { i.type = wb.settings.hidePasswords ? 'password' : 'text'; }));
+		wb.watch(() => { syncTheme(); syncPasswords(); });
 
-		ui.menu.load().then(() => {});
+		if (ui.menu?.load)
+			ui.menu.load().then(() => {});
+
 		queue();
 
-		/* server rendered pages have no view class */
-		setTimeout(() => { if (!readySent && !$('#view > .spinning')) { readySent = true; host.ready({ w: 620, h: $('#maincontent')?.scrollHeight || 400 }); } }, 1500);
+		/* fallback for slow or unusual server-rendered pages */
+		setTimeout(() => { if (!readySent && !$('#view > .spinning')) { readySent = true; host.ready({ w: 620 * wb.settings.uiSize / 12, h: $('#maincontent')?.scrollHeight || 400 }); } }, 1500);
 	}
 });

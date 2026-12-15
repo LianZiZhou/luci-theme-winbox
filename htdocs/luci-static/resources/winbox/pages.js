@@ -5,52 +5,145 @@
 'require winbox.native as nm';
 
 /*
- * The main menu. Native windows are arranged like WinBox 4 with collapsible section headers;
- * LuCI pages without a native window (mostly add-on packages) are sorted in next to them.
+ * The main menu. Native windows and installed LuCI add-on pages are arranged in a flat
+ * 1:1 WinBox 4 sidebar order across OpenWrt 19.07-25.12, LEDE, ImmortalWrt and ZWRT.
  */
 
 const nat = nm.api, tr = wbm.api.tr;
 
-/* entry: [ prio, section, window id | [ title, icon, window ids ] ] */
+/* entry: [ prio, window id | [ title, icon, window ids ] ] */
 const MENU = [
-	[ 10, 'Network', 'wifi' ], [ 20, 'Network', 'interfaces' ], [ 30, 'Network', 'wireguard' ], [ 40, 'Network', 'bridge' ],
-	[ 60, 'Network', [ 'IP', 'ip', [ 'addresses', 'arp', 'dhcp', 'dns', 'dnsstatic', 'firewall', 'routes', 'services' ] ] ],
-	[ 100, 'System', [ 'System', 'system', [ 'backup', 'clock', 'disks', 'health', 'history', 'identity', 'leds', 'logging', 'packages', 'password', 'processes', 'resources', 'scheduler', 'startup', 'sshkeys', 'reboot', 'shutdown' ] ] ],
-	[ 120, 'System', 'files' ], [ 130, 'System', 'log' ],
-	[ 140, 'System', [ 'Tools', 'tools', [ 'ping', 'traceroute', 'lookup', 'torch', 'sniffer', 'ipscan', 'wol', 'traffic' ] ] ]
+	[ 10, 'wifi' ],
+	[ 20, 'interfaces' ],
+	[ 30, 'wireguard' ],
+	[ 40, 'bridge' ],
+	[ 42, [ 'Modem', 'ppp', [] ] ],
+	[ 55, [ 'VPN', 'vpn', [] ] ],
+	[ 60, [ 'IP', 'ip', [ 'addresses', 'arp', 'dhcp', 'dns', 'dnsstatic', 'firewall', 'routes', 'services' ] ] ],
+	[ 65, [ 'Routing', 'routing', [] ] ],
+	[ 70, [ 'System', 'system', [ 'backup', 'clock', 'disks', 'health', 'history', 'identity', 'leds', 'logging', 'packages', 'password', 'processes', 'resources', 'scheduler', 'startup', 'sshkeys', 'reboot', 'shutdown' ] ] ],
+	[ 80, [ 'Queues', 'queues', [] ] ],
+	[ 90, 'files' ],
+	[ 100, 'log' ],
+	[ 120, [ 'Tools', 'tools', [ 'ping', 'traceroute', 'lookup', 'torch', 'sniffer', 'ipscan', 'wol', 'traffic' ] ] ],
+	[ 150, [ 'Services', 'service', [] ] ],
+	[ 160, [ 'NAS', 'nas', [] ] ],
+	[ 165, [ 'Docker', 'docker', [] ] ],
+	[ 166, [ 'Statistics', 'stats', [] ] ],
+	[ 167, [ 'Control', 'tools', [] ] ]
 ];
 
-/* LuCI page -> priority of a top level entry or group it belongs to */
+/* LuCI page -> priority of a top-level entry or submenu group it belongs to */
 const PLACE = {
-	'admin/network/switch': 45, 'admin/network/mwan3': 62,
-	'admin/services/ttyd': 150, 'admin/system/ttyd': 150, 'admin/status/realtime': 140, 'admin/status/iptables': 140, 'admin/status/nftables': 140, 'admin/status/channel_analysis': 140, 'admin/status/logs/dmesg': 140,
-	'admin/network/sqm': 162, 'admin/network/qos': 162, 'admin/network/nlbw': 164, 'admin/services/nlbw': 164
+	/* QuickSet / Dashboard */
+	'admin/quickstart': 5, 'admin/dashboard': 5,
+	/* Optical / PON / FTTR */
+	'admin/network/zte-pon': 25, 'admin/network/zte-fttr': 26,
+	/* ZeroTier stays top-level */
+	'admin/vpn/zerotier': 35, 'admin/services/zerotier': 35,
+	/* Switch / Mesh / IPTV */
+	'admin/network/switch': 45, 'admin/network/switch-vlan': 45,
+	'admin/network/zte-mesh': 47, 'admin/network/usteer': 47,
+	'admin/network/zte-iptv': 48,
+	/* Proxy & VPN apps from Services -> VPN group (55) */
+	'admin/services/prism': 55, 'admin/services/flowproxy': 55,
+	'admin/services/passwall': 55, 'admin/services/passwall2': 55,
+	'admin/services/openclash': 55, 'admin/services/homeproxy': 55,
+	'admin/services/shadowsocksr': 55, 'admin/services/ssr-plus': 55,
+	'admin/services/v2raya': 55, 'admin/services/dae': 55, 'admin/services/daed': 55,
+	'admin/services/nikki': 55, 'admin/services/mihomo': 55,
+	'admin/services/tailscale': 55, 'admin/services/tailscale-community': 55,
+	'admin/services/n2n': 55, 'admin/services/softether': 55, 'admin/services/softethervpn': 55,
+	'admin/services/openvpn': 55, 'admin/services/openvpn-server': 55,
+	'admin/services/ipsec-vpnd': 55, 'admin/services/helloworld': 55,
+	/* IP submenu (60) */
+	'admin/services/upnp': 60, 'admin/services/ddns': 60, 'admin/services/ddns-go': 60, 'admin/services/51ddns': 60,
+	'admin/network/arpbind': 60, 'admin/network/turboacc': 60, 'admin/network/firewall/custom': 60,
+	/* Routing submenu (65) */
+	'admin/network/mwan3': 65, 'admin/network/syncdial': 65,
+	/* Queues submenu (80) */
+	'admin/network/zte-sqm': 80, 'admin/network/sqm': 80, 'admin/network/qos': 80, 'admin/network/eqos': 80,
+	'admin/network/nlbw': 80, 'admin/services/nlbw': 80, 'admin/services/nlbwmon': 80,
+	/* File tools under System (70) */
+	'admin/system/filetransfer': 70, 'admin/system/filemanager': 70,
+	/* New Terminal BEFORE Tools (110) */
+	'admin/system/ttyd': 110, 'admin/services/ttyd': 110,
+	/* Tools submenu (120) */
+	'admin/status/realtime': 120, 'admin/status/channel_analysis': 120,
+	'admin/status/nftables': 120, 'admin/status/iptables': 120,
+	'admin/status/logs/dmesg': 120, 'admin/status/dmesg': 120,
+	'admin/services/netdata': 120, 'admin/status/vnstat2': 120, 'admin/services/wol': 120,
+	/* Partition AFTER Tools (130) */
+	'admin/system/diskman': 130,
+	/* iStore (140) */
+	'admin/store': 140
 };
 
-const GROUP = { network: 140, system: 100, status: 140, vpn: [ 50, 'VPN', 'vpn', 'Network' ], modem: [ 46, 'Modem', 'modem', 'Network' ], services: [ 165, 'Services', 'service', 'Services' ], nas: [ 166, 'NAS', 'nas', 'Services' ], docker: [ 167, 'Docker', 'docker', 'Services' ], statistics: [ 168, 'Statistics', 'stats', 'Services' ] };
+/* Category fallback -> priority of a top-level entry or submenu group */
+const GROUP = {
+	quickstart: 5, dashboard: 5,
+	modem: 42, vpn: 55, olsr: 65, system: 70,
+	network: 120, status: 120,
+	store: 140, services: 150, nas: 160,
+	docker: 165, statistics: 166, control: 167
+};
 
 const ICONS = [
-	[ /status\/overview$/, 'home' ], [ /wireless|wifi|channel/, 'wifi' ], [ /network\/network|interfaces/, 'iface' ], [ /switch|vlan/, 'sw' ], [ /bridge/, 'bridge' ],
-	[ /dhcp/, 'dhcp' ], [ /ddns|cloudflared|dyndns/, 'ddns' ], [ /dns|smartdns|adguard|unbound/, 'dns' ], [ /hosts/, 'hosts' ], [ /mwan|balanc/, 'lb' ], [ /route|bgp|ospf|frr/, 'routes' ],
-	[ /firewall|nftables|iptables|fw/, 'firewall' ], [ /diag|netdata|watch/, 'diag' ], [ /sqm|qos|nlbw|bandwidth/, 'queues' ], [ /wireguard/, 'wg' ],
-	[ /adblock|banip|blocky|parent|accesscontrol/, 'block' ], [ /vpn|ipsec|tailscale|zerotier|passwall|openclash|shadow|clash|v2ray|xray|sing|homeproxy|softether/, 'vpn' ],
-	[ /package|opkg|software/, 'software' ], [ /startup|services\/init/, 'startup' ], [ /cron|autoreboot|timed/, 'cron' ], [ /mounts|disk|lvm|raid|hd-idle/, 'mounts' ], [ /led/, 'leds' ],
-	[ /attendedsysupgrade|owut/, 'upgrade' ], [ /flash|backup/, 'backup' ], [ /reboot|poweroff|advanced-reboot/, 'reboot' ], [ /admin$|password|sshkeys|dropbear/, 'admin' ], [ /acl|user/, 'user' ],
-	[ /log|dmesg/, 'log' ], [ /process|cpufreq|irq/, 'cpu' ], [ /realtime|statistic|graph|vnstat/, 'graph' ], [ /connection|conntrack/, 'conns' ], [ /upnp/, 'upnp' ],
-	[ /docker|lxc|container/, 'docker' ], [ /samba|ksmbd|nfs|share|ftp|minidlna|dlna/, 'share' ], [ /usb/, 'usb' ], [ /print|p910/, 'printer' ], [ /file/, 'files' ], [ /ttyd|terminal/, 'terminal' ],
-	[ /modem|lte|3g|qmi|sms/, 'modem' ], [ /acme|cert/, 'cert' ], [ /uhttpd|nginx|web/, 'dns' ], [ /command/, 'cmd' ], [ /wol/, 'wol' ], [ /tools/, 'tools' ], [ /system\/system$/, 'system' ], [ /services\//, 'service' ], [ /nas\//, 'nas' ]
+	[ /^admin\/store/, 'store' ], [ /quickstart|dashboard/, 'quickset' ], [ /status\/overview$/, 'home' ],
+	[ /zte-pon/, 'fiber' ], [ /zte-fttr|zte-mesh|usteer/, 'mesh' ], [ /zte-iptv/, 'iptv' ],
+	[ /zte-audit/, 'diag' ], [ /zte-sqm|eqos|turboacc/, 'queues' ],
+	[ /fwupdate|attendedsysupgrade|owut/, 'upgrade' ], [ /zte-fwslot|diskman|partition/, 'partition' ],
+	[ /zerotier/, 'zerotier' ], [ /wireguard/, 'wg' ],
+	[ /wireless|wifi|channel/, 'wifi' ], [ /network\/network|interfaces/, 'iface' ], [ /switch|vlan/, 'sw' ], [ /bridge/, 'bridge' ],
+	[ /arpbind/, 'arp' ], [ /dhcp/, 'dhcp' ], [ /ddns|cloudflared|dyndns/, 'ddns' ], [ /dns|smartdns|adguard|mosdns|unbound/, 'dns' ], [ /hosts/, 'hosts' ],
+	[ /process|cpufreq|cpulimit|irqbalance|irq|ramfree/, 'cpu' ],
+	[ /mwan|balanc/, 'lb' ], [ /olsr|syncdial/, 'routing' ], [ /route|bgp|ospf|frr/, 'routes' ],
+	[ /firewall|nftables|iptables/, 'firewall' ], [ /diag|netdata|watch/, 'diag' ], [ /sqm|qos|nlbw|bandwidth/, 'queues' ],
+	[ /adblock|adbyby|banip|blocky|parent|accesscontrol|appfilter/, 'block' ],
+	[ /prism|flowproxy|ssr-plus|shadowsocksr|nikki|mihomo|\/daed?\b|vpn|ipsec|tailscale|passwall|openclash|shadow|clash|v2ray|xray|sing|homeproxy|softether|helloworld|n2n/, 'vpn' ],
+	[ /lumen|acme|cert|repokeys/, 'cert' ], [ /argon-config/, 'system' ],
+	[ /autoreboot|reboot|poweroff|advanced-reboot/, 'reboot' ],
+	[ /package|opkg|software|plugins/, 'software' ], [ /startup|services\/init/, 'startup' ], [ /cron|timed/, 'cron' ],
+	[ /cifs|ksmbd|samba|nfs|share|vsftpd|ftp|minidlna|dlna|aria2|qbittorrent|transmission|syncthing|rclone|openlist/, 'share' ],
+	[ /mounts|disk|lvm|raid|hd[-_]idle/, 'mounts' ], [ /led/, 'leds' ], [ /flash|backup/, 'backup' ],
+	[ /admin$|password|sshkeys|dropbear/, 'admin' ], [ /acl|user/, 'user' ], [ /log|dmesg/, 'log' ],
+	[ /realtime|statistic|graph|vnstat/, 'graph' ],
+	[ /connection|conntrack/, 'conns' ], [ /upnp/, 'upnp' ], [ /docker|lxccm|lxc|container/, 'docker' ],
+	[ /usb/, 'usb' ], [ /print|p910/, 'printer' ], [ /filetransfer|filemanager|filebrowser|file/, 'files' ], [ /ttyd|terminal/, 'terminal' ],
+	[ /modem|lte|3g|qmi|sms/, 'modem' ], [ /uhttpd|nginx|web/, 'dns' ], [ /command/, 'cmd' ], [ /timewol|wol/, 'wol' ],
+	[ /vlmcsd|lucky|frp|fogvdn/, 'service' ], [ /tools/, 'tools' ], [ /system\/system$/, 'system' ], [ /services\//, 'service' ], [ /nas\//, 'nas' ]
 ];
 
 const icon = (path) => (ICONS.find((x) => x[0].test(path)) || [ 0, 'page' ])[1];
 const title = (n) => tr(n.title);
 const hidden = (p) => /^admin\/(logout|translations|ubus|menu|uci)/.test(p);
 
+/* Safe ui.menu.getChildren helper with OpenWrt 19.07 fallback */
+function kidsOf(n) {
+	if (!n)
+		return [];
+
+	if (ui.menu?.getChildren)
+		return ui.menu.getChildren(n);
+
+	return Object.keys(n.children || {}).map((k) => {
+		const c = n.children[k];
+
+		return c && c.satisfied !== false && c.title ? Object.assign({}, c, { name: k }) : null;
+	}).filter(Boolean).sort((a, b) => (a.order || 1000) - (b.order || 1000) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
 function nodeAt(tree, path) {
 	let n = tree;
 
-	path.split('/').forEach((s) => { n = n?.children?.[s]; });
+	for (const s of path.split('/')) {
+		n = n?.children?.[s];
 
-	return n && n.satisfied !== false ? n : null;
+		if (!n || n.satisfied === false)
+			return null;
+	}
+
+	return n;
 }
 
 /* a native window is offered when the user may open one of the LuCI pages it replaces */
@@ -69,65 +162,173 @@ function rest(tree) {
 	if (!tree?.children?.admin)
 		return out;
 
-	ui.menu.getChildren(tree.children.admin).forEach((cat) => {
-		const base = 'admin/' + cat.name, kids = ui.menu.getChildren(cat);
+	kidsOf(tree.children.admin).forEach((cat) => {
+		const base = 'admin/' + cat.name, kids = kidsOf(cat);
 
 		if (hidden(base))
 			return;
 
-		if (!kids.length)
-			return out.push({ path: base, node: cat, cat: cat.name });
+		if (!kids.length) {
+			if (!nat.replaces(base))
+				out.push({ path: base, node: cat, cat: cat.name });
+
+			return;
+		}
 
 		kids.forEach((k) => {
-			const path = base + '/' + k.name, tabs = ui.menu.getChildren(k);
+			const path = base + '/' + k.name, tabs = kidsOf(k);
 
-			if (!nat.replaces(path))
+			if (path == 'admin/system/ttyd' || path == 'admin/services/ttyd')
+				return;
+
+			if (!nat.replaces(path) && !(path == 'admin/status/routesj' && allowed(tree, 'routes')))
 				out.push({ path, node: k, cat: cat.name });
 			else
-				tabs.filter((t) => !nat.replaces(path + '/' + t.name) || path == 'admin/status/logs' && t.name != 'syslog' || path == 'admin/system/admin' && !/^(password|dropbear|sshkeys)$/.test(t.name)).forEach((t) => out.push({ path: path + '/' + t.name, node: t, cat: cat.name, raw: true }));
+				tabs.filter((t) =>
+					!nat.replaces(path + '/' + t.name) ||
+					path == 'admin/status/logs' && t.name != 'syslog' ||
+					path == 'admin/system/admin' && !/^(password|dropbear|sshkeys)$/.test(t.name) ||
+					path == 'admin/network/firewall' && t.name == 'custom'
+				).forEach((t) => out.push({ path: path + '/' + t.name, node: t, cat: cat.name, raw: true }));
 		});
 	});
+
+	/* Always expose LuCI System (Language & Style) under System submenu */
+	if (!out.some((x) => x.path == 'admin/system/system') && nodeAt(tree, 'admin/system/system'))
+		out.push({ path: 'admin/system/system', node: { title: 'Language & Style' }, cat: 'system', raw: true });
 
 	return out;
 }
 
+function placeOf(r) {
+	if (r.path in PLACE)
+		return PLACE[r.path];
+
+	if (/^admin\/services\/filebrowser/.test(r.path))
+		return 70;
+
+	return GROUP[r.cat];
+}
+
+function registerPlace(map) {
+	if (map && typeof(map) == 'object')
+		Object.assign(PLACE, map);
+}
+
+function registerMenu(entries) {
+	if (!Array.isArray(entries) || !entries.length)
+		return;
+
+	const list = typeof(entries[0]) == 'number' ? [ entries ] : entries;
+
+	list.forEach((item) => {
+		if (!Array.isArray(item) || item.length < 2)
+			return;
+
+		const [ prio, spec ] = item;
+
+		if (typeof(spec) == 'string') {
+			if (!MENU.some((m) => m[1] === spec || (Array.isArray(m[1]) && m[1][2].includes(spec))))
+				MENU.push([ prio, spec ]);
+		}
+		else if (Array.isArray(spec)) {
+			const prev = MENU.find((m) => Array.isArray(m[1]) && (m[1][0] === spec[0] || m[0] === prio));
+
+			if (prev) {
+				(spec[2] || []).forEach((id) => {
+					if (!prev[1][2].includes(id))
+						prev[1][2].push(id);
+				});
+			}
+			else {
+				MENU.push([ prio, [ spec[0], spec[1], (spec[2] || []).slice() ] ]);
+			}
+		}
+	});
+
+	MENU.sort((a, b) => a[0] - b[0]);
+}
+
+function registerIcons(pairs) {
+	if (!Array.isArray(pairs) || !pairs.length)
+		return;
+
+	if (pairs.length == 2 && pairs[0] instanceof RegExp && typeof(pairs[1]) == 'string')
+		ICONS.unshift(pairs);
+	else
+		ICONS.unshift(...pairs);
+}
+
 return baseclass.extend({
+	__init__() {
+		this.api = this;
+	},
+
 	icon,
+	kids: kidsOf,
+	registerPlace,
+	registerMenu,
+	registerIcons,
 
 	menu(tree) {
-		const out = [], groups = {};
+		const out = [], groups = {}, seen = new Set();
+		const addTop = (entry) => {
+			if (entry.path) {
+				if (seen.has(entry.path))
+					return;
 
-		MENU.forEach(([ prio, section, e ]) => {
+				seen.add(entry.path);
+			}
+
+			out.push(entry);
+		};
+		const addTo = (grp, entry) => {
+			if (entry.path) {
+				if (seen.has(entry.path))
+					return;
+
+				seen.add(entry.path);
+			}
+
+			grp.items.push(entry);
+		};
+
+		MENU.forEach(([ prio, e ]) => {
 			if (typeof(e) == 'string') {
 				if (allowed(tree, e))
-					out.push(Object.assign({ prio, section }, native(e)));
+					addTop(Object.assign({ prio }, native(e)));
 
 				return;
 			}
 
-			const items = e[2].filter((id) => allowed(tree, id)).map(native);
+			const grp = groups[prio] || (groups[prio] = { prio, title: tr(e[0]), icon: e[1], items: [] }, out.push(groups[prio]), groups[prio]);
 
-			out.push(groups[prio] = { prio, section, title: tr(e[0]), icon: e[1], items });
+			e[2].filter((id) => allowed(tree, id)).map(native).forEach((n) => addTo(grp, n));
 		});
 
 		rest(tree).forEach((r) => {
-			const entry = { path: r.path + (r.raw ? '?luci' : ''), title: title(r.node), icon: icon(r.path) }, place = PLACE[r.path] ?? GROUP[r.cat] ?? [ 169, null, 'service', 'Services' ];
+			const entry = { path: r.path + (r.raw ? '?luci' : ''), title: title(r.node), icon: icon(r.path) };
+			const place = placeOf(r);
 
-			if (Array.isArray(place)) {
-				const k = r.cat;
-
-				groups[k] = groups[k] || (out.push({ prio: place[0], section: place[3] || 'Services', title: place[1] ? tr(place[1]) : title(tree.children.admin.children[k]), icon: place[2], items: [] }), out[out.length - 1]);
-				groups[k].items.push(entry);
+			if (place != null) {
+				if (groups[place])
+					addTo(groups[place], entry);
+				else
+					addTop(Object.assign({ prio: place }, entry));
 			}
-			else if (groups[place]) {
-				groups[place].items.push(entry);
+			else if (r.path == 'admin/' + r.cat) {
+				addTop(Object.assign({ prio: 169 }, entry));
 			}
 			else {
-				const sec = place < 90 ? 'Network' : place < 160 ? 'System' : 'Services';
+				const k = 'cat:' + r.cat, catNode = tree.children.admin.children[r.cat];
 
-				out.push(Object.assign({ prio: place, section: sec }, entry));
+				groups[k] = groups[k] || (out.push({ prio: 169, title: catNode ? title(catNode) : tr(r.cat), icon: 'service', items: [] }), out[out.length - 1]);
+				addTo(groups[k], entry);
 			}
 		});
+
+		if (nodeAt(tree, 'admin/system/ttyd') || nodeAt(tree, 'admin/services/ttyd'))
+			addTop({ prio: 110, path: '@terminal', title: tr('New Terminal'), icon: 'terminal' });
 
 		return out.filter((e) => !e.items || e.items.length).sort((a, b) => a.prio - b.prio);
 	},
@@ -147,17 +348,21 @@ return baseclass.extend({
 				d.tabs.forEach((t) => add('@' + id + '/' + t.id, d.icon, tr(d.title) + ' > ' + tr(t.title), d.title + ' ' + t.title));
 		}
 
+		if (nodeAt(tree, 'admin/system/ttyd') || nodeAt(tree, 'admin/services/ttyd'))
+			add('@terminal', 'terminal', tr('New Terminal'), 'New Terminal ttyd ssh console');
+
 		rest(tree).forEach((r) => {
-			const cat = title(tree.children.admin.children[r.cat]), text = (r.node.title == cat ? '' : cat + ' > ') + title(r.node);
+			const catNode = tree.children.admin.children[r.cat], cat = catNode ? title(catNode) : '';
+			const label = title(r.node), text = (!cat || r.node === catNode || label == cat ? '' : cat + ' > ') + label;
 
 			add(r.path + (r.raw ? '?luci' : ''), icon(r.path), text, r.node.title);
-			ui.menu.getChildren(r.node).forEach((t) => add(r.path + '/' + t.name, icon(r.path), text + ' > ' + title(t), t.title));
+			kidsOf(r.node).forEach((t) => add(r.path + '/' + t.name, icon(r.path), text + ' > ' + title(t), t.title));
 		});
 
 		return out;
 	},
 
 	terminal(tree) {
-		return [ 'admin/services/ttyd/ttyd', 'admin/system/ttyd/ttyd', 'admin/services/ttyd', 'admin/system/ttyd' ].find((p) => nodeAt(tree, p));
+		return (nodeAt(tree, 'admin/services/ttyd') || nodeAt(tree, 'admin/system/ttyd')) ? '@terminal' : null;
 	}
 });

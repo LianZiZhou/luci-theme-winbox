@@ -1,0 +1,161 @@
+<%#
+ luci-theme-winbox - WinBox 4 style desktop for LuCI
+ Licensed to the public under the Apache License 2.0.
+-%>
+
+<%
+	local fs = require "nixio.fs"
+	local uL = rawget(_G, "L")
+	if uL ~= nil and fs.access("/usr/share/ucode/luci/template/themes/winbox/sysauth.ut") then
+		local ok, inc = pcall(function() return uL.include end)
+		if ok and inc ~= nil then
+			inc("themes/winbox/sysauth", {
+				duser = duser,
+				fuser = fuser,
+				auth_plugin = auth_plugin,
+				auth_fields = auth_fields,
+				auth_message = auth_message,
+				auth_html = auth_html,
+				auth_assets = auth_assets
+			})
+			return
+		end
+	end
+
+	local http = require "luci.http"
+	local disp = require "luci.dispatcher"
+	local sys = require "luci.sys"
+	local i18n = require "luci.i18n"
+	local tr = translate or i18n.translate or function(s) return s end
+	local res_url = resource or "/luci-static/resources"
+	local docroot = (http.getenv and http.getenv("DOCUMENT_ROOT")) or "/www"
+	local has_luci_js = fs.access(docroot .. res_url .. "/luci.js") or fs.access("/www/luci-static/resources/luci.js")
+	local req_uri = (http.getenv and http.getenv("REQUEST_URI")) or REQUEST_URI or (disp.build_url and disp.build_url()) or ""
+	local cred_err = (fuser ~= nil and fuser ~= "" and not auth_plugin)
+	local status_err = cred_err or (auth_plugin ~= nil and auth_plugin ~= "")
+	local hostname = (sys.hostname and sys.hostname()) or "?"
+
+	local function esc(s)
+		if pcdata then return pcdata(tostring(s or "")) end
+		return (tostring(s or ""):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub('"', "&quot;"):gsub("'", "&#39;"))
+	end
+
+	blank_page = true
+-%>
+<%+header%>
+<% if has_luci_js then -%>
+<div class="wbl-top"><span id="wbl-brand"></span><span id="wbl-set"></span></div>
+<div class="wbl">
+	<form class="wbl-form" method="post" action="<%= esc(req_uri) %>" id="wbl-form">
+		<div class="wbl-logo" id="wbl-logo"></div>
+		<div class="wbl-grid">
+			<div class="st<%= status_err and ' err' or '' %>" id="wbl-status" data-error="<%= cred_err and 1 or 0 %>"<% if auth_plugin then %> data-auth-plugin="1"<% end %><% if auth_message then %> data-auth-msg="1"<% end %>><% if cred_err then %><%:Invalid username and/or password! Please try again.%><% if auth_message then %> <%= esc(auth_message) %><% end %><% elseif auth_message then %><%= esc(auth_message) %><% end %></div>
+			<label for="wbl-host" data-t="Connect to">Connect to</label>
+			<input class="wbf" id="wbl-host" type="text" spellcheck="false" autocomplete="off" />
+			<label for="luci_username" data-t="Login"><%:Username%></label>
+			<input class="wbf half" name="luci_username" id="luci_username" type="text" autocomplete="username" value="<%= esc(duser or '') %>" />
+			<label for="luci_password" data-t="Password"><%:Password%></label>
+			<div class="wbl-pw" id="wbl-pw">
+				<input class="wbf" name="luci_password" id="luci_password" type="password" autocomplete="current-password" autofocus />
+			</div>
+			<% if type(auth_fields) == "table" and #auth_fields > 0 then
+				for _, field in ipairs(auth_fields) do
+					if type(field) == "table" and field.name then %>
+			<label for="<%= esc(field.name) %>"><%= esc(tr(field.label or field.name)) %></label>
+			<input class="wbf" data-auth-field="1" name="<%= esc(field.name) %>" id="<%= esc(field.name) %>" type="<%= esc(field.type or 'text') %>"<% if field.placeholder then %> placeholder="<%= esc(field.placeholder) %>"<% end %><% if field.inputmode then %> inputmode="<%= esc(field.inputmode) %>"<% end %><% if field.pattern then %> pattern="<%= esc(field.pattern) %>"<% end %><% if field.maxlength then %> maxlength="<%= esc(tostring(field.maxlength)) %>"<% end %><% if field.autocomplete then %> autocomplete="<%= esc(field.autocomplete) %>"<% end %><% if field.required then %> required<% end %> />
+			<%		end
+				end
+			end %>
+			<% if auth_html then %>
+			<div class="auth-plugin" style="grid-column:1/-1"><%= auth_html %></div>
+			<% end %>
+			<label for="wbl-group" data-t="Group">Group</label>
+			<input class="wbf half" id="wbl-group" type="text" spellcheck="false" autocomplete="off" />
+			<label data-t="Workspace">Workspace</label>
+			<span id="wbl-ws"></span>
+			<div class="bt">
+				<button type="submit" class="wbb accent w64" id="wbl-go"><span class="tx" data-t="Connect"><%:Log in%></span></button>
+				<button type="button" class="wbb" id="wbl-save"><span class="tx" data-t="Save to list">Save to list</span></button>
+			</div>
+		</div>
+	</form>
+	<% if type(auth_assets) == "table" then
+		for _, asset in ipairs(auth_assets) do
+			if type(asset) == "table" and asset.type == "script" and asset.src then %>
+	<script src="<%= esc(asset.src) %>"></script>
+	<%		end
+		end
+	end %>
+	<div class="wbl-side"><div class="hd"><div class="wbtabs"><button type="button" class="on" data-t="Saved">Saved</button></div></div></div>
+</div>
+<script>
+	(function() {
+		var k = 'wb.samesite.retry';
+
+		if (location.protocol === 'https:' && document.referrer) {
+			try {
+				var ref = new URL(document.referrer);
+
+				if (ref.protocol === 'http:' && ref.hostname === location.hostname) {
+					if (!sessionStorage.getItem(k)) {
+						sessionStorage.setItem(k, '1');
+						location.replace(location.href);
+
+						return;
+					}
+				}
+				else {
+					sessionStorage.removeItem(k);
+				}
+			}
+			catch (e) {}
+		}
+		else {
+			try { sessionStorage.removeItem(k); } catch (e) {}
+		}
+
+		if (window.WB && WB.start)
+			WB.start('winbox.login');
+		else if (window.L && L.require)
+			L.require('winbox.login');
+	})();
+</script>
+<% else -%>
+<style>
+	.wbl-classic { display: flex; align-items: center; justify-content: center; min-height: calc(100vh - 40px); padding: 16px; }
+	.wbl-classic .wbl-form { width: 100%; max-width: 440px; padding: 28px 32px; background: var(--frame); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shblur); }
+	.wbl-classic .wbl-grid > .half, .wbl-classic .wbl-grid .wbl-pw { width: 100%; }
+</style>
+<div class="wbl-top">
+	<span><b style="font-size:calc(17 * var(--f));line-height:24px;color:var(--laccent)">OpenWrt</b> <span style="color:var(--fade);margin-left:6px"><%= esc(hostname) %></span></span>
+	<button type="button" class="wbb flat" onclick="if(window.WBClassic)WBClassic.toggleDark()" title="Theme">&#9680;</button>
+</div>
+<div class="wbl-classic">
+	<form class="wbl-form" method="post" action="<%= esc(req_uri) %>" id="wbl-form">
+		<div class="wbl-logo">
+			<svg viewBox="0 0 160 170" width="100%" aria-hidden="true"><defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#58c6ea"/><stop offset=".5" stop-color="#1178c8"/><stop offset="1" stop-color="#152c5e"/></linearGradient><linearGradient id="b" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd0f0"/><stop offset="1" stop-color="#1b57b4"/></linearGradient></defs><path d="M72 6a16 16 0 0 1 16 0l57 33a16 16 0 0 1 8 14v64a16 16 0 0 1-8 14l-57 33a16 16 0 0 1-16 0L15 131a16 16 0 0 1-8-14V53a16 16 0 0 1 8-14z" fill="none" stroke="url(#b)" stroke-width="2.5"/><path d="M73 25a14 14 0 0 1 14 0l42 24a14 14 0 0 1 7 12v48a14 14 0 0 1-7 12l-42 24a14 14 0 0 1-14 0l-42-24a14 14 0 0 1-7-12V61a14 14 0 0 1 7-12z" fill="url(#a)"/><g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"><path d="M50 78a43 43 0 0 1 60 0M61.5 91a26 26 0 0 1 37 0"/></g><circle cx="80" cy="107" r="6.5" fill="#fff"/></svg>
+		</div>
+		<div class="wbl-grid">
+			<div class="st<%= cred_err and ' err' or '' %>" id="wbl-status" data-error="<%= cred_err and 1 or 0 %>"><% if cred_err then %><%:Invalid username and/or password! Please try again.%><% end %></div>
+			<label for="luci_username"><%:Username%></label>
+			<input class="wbf" name="luci_username" id="luci_username" type="text" autocomplete="username" value="<%= esc(duser or 'root') %>" />
+			<label for="luci_password"><%:Password%></label>
+			<div class="wbl-pw">
+				<input class="wbf" name="luci_password" id="luci_password" type="password" autocomplete="current-password" autofocus />
+				<button type="button" class="wbb flat" id="wbl-eye" tabindex="-1" title="Show password">&#128065;</button>
+			</div>
+			<div class="bt">
+				<button type="submit" class="wbb accent w64" id="wbl-go"><span class="tx"><%:Log in%></span></button>
+			</div>
+		</div>
+	</form>
+</div>
+<script>
+	(function() {
+		var p = document.getElementById('luci_password'), e = document.getElementById('wbl-eye');
+		if (p) p.focus();
+		if (p && e) e.onclick = function() { p.type = p.type === 'password' ? 'text' : 'password'; };
+	})();
+</script>
+<% end -%>
+<%+footer%>

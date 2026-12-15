@@ -1,12 +1,24 @@
 #!/bin/sh
 
-if [ "$PKG_UPGRADE" != 1 ]; then
-	uci get luci.themes.WinBox >/dev/null 2>&1 || \
-	uci batch <<-EOF
-		set luci.themes.WinBox=/luci-static/winbox
-		set luci.main.mediaurlbase=/luci-static/winbox
-		commit luci
-	EOF
+changed=0
+was_set=0
+
+if uci -q get luci.themes.WinBox >/dev/null 2>&1; then
+	was_set=1
+fi
+
+if [ "$(uci -q get luci.themes.WinBox)" != "/luci-static/winbox" ]; then
+	uci set luci.themes.WinBox=/luci-static/winbox
+	changed=1
+fi
+
+if [ "$PKG_UPGRADE" != 1 ] && [ "$was_set" = 0 ]; then
+	uci set luci.main.mediaurlbase=/luci-static/winbox
+	changed=1
+fi
+
+if [ "$changed" = 1 ]; then
+	uci commit luci
 fi
 
 exit 0

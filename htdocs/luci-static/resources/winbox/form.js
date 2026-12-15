@@ -79,7 +79,7 @@ function control(f, onchange, form) {
 	const items = () => {
 		const l = typeof(f.items) == 'function' ? f.items(form.values) : f.items;
 
-		return (l || []).map((i) => typeof(i) == 'object' ? i : { value: i, text: i });
+		return (l || []).map((i) => i && typeof(i) == 'object' ? (i.text && !i.raw ? Object.assign({}, i, { text: tr(i.text) }) : i) : { value: i, text: i });
 	};
 
 	if (f.type == 'combo') {
@@ -147,7 +147,7 @@ function control(f, onchange, form) {
 	}
 
 	if (f.negate) {
-		negBtn = E('button', { 'type': 'button', 'class': 'wbneg', 'aria-pressed': 'false', 'click': () => { setNeg(!negated); if (i.value.trim()) onchange(rawVal()); i.focus(); } }, [ '!' ]);
+		negBtn = E('button', { 'type': 'button', 'class': 'wbneg', 'aria-pressed': 'false', 'click': () => { setNeg(!negated); if (i.value.trim()) onchange(rawVal()); i.focus(); } }, [ wb.icon('excl') ]);
 		negBtn.tabIndex = -1;
 		wb.tip(negBtn, tr('Invert Match') + ' (!)');
 	}

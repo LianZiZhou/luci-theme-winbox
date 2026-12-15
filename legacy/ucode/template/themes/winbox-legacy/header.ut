@@ -1,0 +1,155 @@
+{#
+ luci-theme-winbox-legacy - WinBox 3.43 classic desktop for LuCI
+ Licensed to the public under the Apache License 2.0.
+-#}
+
+{%
+	import { getuid, getspnam } from 'luci.core';
+
+	const boardinfo = ubus.call('system', 'board') ?? {};
+	const ver = '2.0.1';
+	const desktop = !blank_page && ctx.authsession;
+
+	http.prepare_content('text/html; charset=UTF-8');
+-%}
+
+<!DOCTYPE html>
+<html lang="{{ dispatcher.lang }}" data-darkmode="false" data-legacy="true" class="wb-legacy">
+	<head>
+		<meta charset="utf-8">
+		<title>{{ striptags(`${boardinfo.hostname ?? '?'}${dispatched?.title ? ` | ${_(dispatched.title)}` : ''}`) }}</title>
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<meta name="darkreader-lock">
+		<link rel="stylesheet" href="{{ media }}/cascade.css?v={{ ver }}">
+		<link rel="icon" type="image/png" href="{{ media }}/logo.png">
+		<link rel="icon" href="{{ media }}/logo.svg" sizes="any">
+		{% if (node?.css || dispatched?.css): %}
+		<link rel="stylesheet" href="{{ resource }}/{{ node?.css || dispatched?.css }}">
+		{% endif %}
+		{% if (css): %}
+		<style title="text/css">{{ css }}</style>
+		{% endif %}
+		<script>window.WB = Object.assign(window.WB || {}, { legacy: true });</script>
+		<script src="{{ dispatcher.build_url('admin/translations', dispatcher.lang) }}"></script>
+		<script src="{{ resource }}/cbi.js?v={{ ver }}"></script>
+		<script>
+			(function(d, r) {
+				var fe = null;
+
+				try { fe = window.frameElement; } catch (e) {}
+
+				/* WinBox 3.43 Legacy is strictly classic light Win32 chrome */
+				r.setAttribute('data-darkmode', 'false');
+				r.setAttribute('data-legacy', 'true');
+				window.WB = Object.assign(window.WB || {}, {
+					legacy: true,
+					frame: !!(fe && fe.wbHost),
+					host: fe && fe.wbHost,
+					nopw: {{ (desktop && getuid() == 0 && getspnam('root')?.pwdp === '') ? 'true' : 'false' }}
+				});
+
+				/* a script that could not be fetched, for example while the network restarts, is tried again */
+				WB.retry = function() {
+					var k = 'winbox.try.' + (window.name || 'top'), n = 0;
+
+					try { n = +sessionStorage.getItem(k) || 0; sessionStorage.setItem(k, n + 1); } catch (e) {}
+
+					if (n < 10)
+						setTimeout(function() { location.reload(); }, 600 * (n + 1));
+				};
+				WB.ready = function() { try { sessionStorage.removeItem('winbox.try.' + (window.name || 'top')); } catch (e) {} };
+				WB.start = function(name) {
+					if (window.L && L.require)
+						L.require(name).then(name == 'winbox.shell' ? null : WB.ready, WB.retry);
+					else
+						WB.retry();
+				};
+
+				{% if (desktop): %}
+				if (WB.frame) {
+					var c = WB.host.client();
+
+					r.className = 'wb-legacy wb-frame';
+					r.style.setProperty('--cx', c.x + 'px');
+					r.style.setProperty('--cy', c.y + 'px');
+					r.style.setProperty('--cw', c.w + 'px');
+					r.style.setProperty('--ch', c.h + 'px');
+
+					return;
+				}
+
+				/*
+				 * Top level request: show the desktop and open the requested page as a window. The page
+				 * markup is parsed into an inert template so that its scripts run only inside the window.
+				 */
+				r.className = 'wb-legacy wb-shell';
+				window.addEventListener('DOMContentLoaded', function(ev) {
+					var tpl = d.getElementById('wb-page'), src = null, init = null;
+
+					if (tpl) {
+						tpl.content.querySelectorAll('script').forEach(function(n) {
+							if (/\/luci\.js(\?|$)/.test(n.getAttribute('src') || ''))
+								src = n.getAttribute('src');
+							else if (!n.getAttribute('src') && /^\s*(?:(?:var|let|const|window\.)\s*)?L\s*=\s*new\s+LuCI\s*\(/m.test(n.textContent))
+								init = n.textContent;
+						});
+					}
+
+					if (!src || !init) {
+						r.className = 'wb-legacy wb-public';
+						if (tpl) {
+							var body = d.body || r.appendChild(d.createElement('body'));
+							body.appendChild(d.importNode(tpl.content, true));
+							tpl.remove();
+						}
+						return;
+					}
+
+					/* LuCI's own listeners run on the second event, once L exists */
+					ev.stopImmediatePropagation();
+
+					/* a busy router may refuse single requests, try again before giving up */
+					(function load(n) {
+						var js = d.createElement('script');
+
+						js.onerror = function() {
+							js.remove();
+							n < 6 ? setTimeout(load, 400 * n, n + 1) : location.reload();
+						};
+						js.onload = function() {
+							var run = d.createElement('script');
+
+							run.textContent = init;
+							d.head.appendChild(run);
+							d.dispatchEvent(new Event('DOMContentLoaded'));
+							WB.start('winbox.shell');
+						};
+						js.src = src;
+						d.head.appendChild(js);
+					})(1);
+				}, { once: true, capture: true });
+				d.write('<template id="wb-page">');
+				{% else %}
+				if (WB.frame)
+					return WB.host.loggedout();
+
+				r.className = 'wb-legacy {{ blank_page ? 'wb-login' : 'wb-public' }}';
+				{% endif %}
+			})(document, document.documentElement);
+		</script>
+	</head>
+
+	<body class="wb-legacy lang_{{ dispatcher.lang }} {{ entityencode(striptags(node?.title ?? ''), true) }}" data-page="{{ entityencode(join('-', length(ctx.path) ? ctx.path : (ctx.request_path ?? [])), true) }}">
+		{% if (!blank_page): %}
+		<div id="wb-client">
+			<div id="indicators"></div>
+			<div id="modemenu" style="display:none"></div>
+			<div id="tabmenu" style="display:none"></div>
+			<div id="maincontent" class="container">
+				<noscript>
+					<div class="alert-message warning">
+						<h4>{{ _('JavaScript required!') }}</h4>
+						<p>{{ _('You must enable JavaScript in your browser or LuCI will not work properly.') }}</p>
+					</div>
+				</noscript>
+		{% endif %}

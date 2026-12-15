@@ -195,7 +195,12 @@ class Table {
 			this.openFind();
 			const inp = this.fnd?.querySelector('input');
 
-			if (inp) { inp.value = s.find; this.findText = s.find; }
+			if (inp) {
+				inp.value = s.find;
+				this.findText = s.find;
+				if (this.fndClear)
+					this.fndClear.hidden = !s.find;
+			}
 		}
 
 		this.refresh();
@@ -210,7 +215,9 @@ class Table {
 		this.flt = E('div', { 'class': 'flt', 'hidden': true });
 		this.hrow = E('div', { 'class': 'rw' });
 		this.hclip = E('div', { 'class': 'cl' }, [ this.hrow ]);
-		this.setBtn = wb.btn({ icon: 'menu', cls: 'flat set', title: tr('Table settings'), click: () => this.settingsPopup(this.setBtn) });
+		const setIcon = wb.legacy ? (wb.hasIcon('colmenu') ? 'colmenu' : 'chevs') : 'menu';
+
+		this.setBtn = wb.btn({ icon: setIcon, icls: wb.legacy ? 's12' : null, cls: 'flat set', title: tr('Table settings'), click: () => this.settingsPopup(this.setBtn) });
 		this.th = E('div', { 'class': 'hb' }, [ this.hclip, this.setBtn ]);
 		this.cv = E('div', { 'class': 'cv' });
 		this.cu = E('div', { 'class': 'cu' });
@@ -280,6 +287,117 @@ class Table {
 		const o = this.o, b = this.bar, vl = () => E('span', { 'class': 'vl' });
 
 		b.replaceChildren();
+		this.copyBtn = null;
+
+		/* static / quick filter combo boxes in toolbar */
+		this.qcombos = [];
+		const qfs = o.quickFilter ? [].concat(o.quickFilter) : [];
+		const qels = qfs.map((qf, idx) => {
+			const def = Object.assign({ id: qf.id || 'q' + idx }, qf);
+			const init = def.value ?? '';
+
+			this.qvals[def.id] = init;
+
+			const items = () => (typeof(def.items) == 'function' ? def.items(this.rows) : def.items) || [];
+			const c = wb.combo({
+				cls: 'qf', width: def.width || 110, value: init, items: items(),
+				reload: items,
+				onchange: (v) => { this.qvals[def.id] = v; this.refresh(); }
+			});
+
+			if (!wb.legacy)
+				c.prepend(wb.icon('flist', 's12'));
+
+			if (def.title)
+				wb.tip(c, tr(def.title));
+
+			this.qcombos.push({ def, el: c, items });
+
+			return c;
+		});
+
+		if (wb.legacy) {
+			const addSep = () => { if (b.lastChild && !b.lastChild.classList?.contains('vl')) b.append(vl()); };
+
+			if (o.add) {
+				this.newBtn = wb.btn({ icon: 'plus', icls: 's12 cyan', cls: 'flat ico', title: (o.add.text || tr('New')) + ' (Ins)', ind: o.add.menu ? 'chevs' : null, click: () => this.doAdd() });
+				b.append(this.newBtn);
+			}
+
+			if (o.onRemove) {
+				this.remBtn = wb.btn({ icon: 'minus', icls: 's12 red', cls: 'flat ico', title: tr('Remove') + ' (Del)', click: () => this.doRemove() });
+				b.append(this.remBtn);
+			}
+
+			if (o.canToggle) {
+				addSep();
+				this.enBtn = wb.btn({ icon: 'check', icls: 's12 green', cls: 'flat ico', title: tr('Enable') + ' (Ctrl+E)', click: () => this.doToggle(true) });
+				this.disBtn = wb.btn({ icon: 'close', icls: 's12 red', cls: 'flat ico', title: tr('Disable') + ' (Ctrl+Shift+E)', click: () => this.doToggle(false) });
+				b.append(this.enBtn, this.disBtn);
+			}
+
+			if (o.onComment) {
+				addSep();
+				this.comBtn = wb.btn({ icon: 'comment', icls: 's12', cls: 'flat ico', title: tr('Comment') + ' (Ctrl+M)', click: () => this.doComment() });
+				b.append(this.comBtn);
+			}
+
+			addSep();
+			this.fltBtn = wb.btn({ icon: 'filter', icls: 's12', cls: 'flat ico', title: tr('Filter'), click: () => this.toggleFilter() });
+			this.copyBtn = wb.btn({ icon: 'copy', icls: 's12', cls: 'flat ico', title: tr('Copy Row') + ' (Ctrl+C)', click: () => this.copyRows() });
+			this.copyBtn.disabled = true;
+			this.tools = E('span', { 'style': 'display:contents' });
+			this.panBtn = E('span', { 'hidden': true });
+			this.findBtn = E('span', { 'hidden': true });
+
+			const finp = E('input', { 'type': 'text', 'class': 'wbx', 'placeholder': tr('Find'), 'spellcheck': 'false' });
+			const fcnt = E('span', { 'class': 'fc' });
+			const fclr = wb.btn({ icon: 'close', icls: 's12', cls: 'flat clr', title: tr('Clear') + ' (Esc)', click: () => this.closeFind() });
+
+			fclr.hidden = true;
+			fclr.tabIndex = -1;
+
+			this.fnd = E('span', { 'class': 'fnd wb-find-inline' }, [ finp, fcnt, fclr ]);
+			this.fndInput = finp;
+			this.fndCnt = fcnt;
+			this.fndClear = fclr;
+
+			finp.addEventListener('input', () => {
+				this.findText = finp.value;
+				fclr.hidden = !this.findText;
+				this.hit = -1;
+				this.refresh();
+				if (this.hits.length)
+					this.findStep(1);
+			});
+			finp.addEventListener('keydown', (ev) => {
+				if (ev.key == 'Escape') {
+					this.closeFind();
+				}
+				else if (ev.key == 'Enter' && !ev.ctrlKey) {
+					this.findStep(ev.shiftKey ? -1 : 1);
+				}
+				else if (ev.key == 'Enter') {
+					const r = this.view.find((v) => !v.isComment && v.id == this.cur);
+
+					if (r)
+						this.o.onOpen?.(r);
+				}
+				else if (/^(ArrowUp|ArrowDown|PageUp|PageDown)$/.test(ev.key)) {
+					return;
+				}
+				else {
+					return ev.stopPropagation();
+				}
+
+				ev.preventDefault();
+				ev.stopPropagation();
+			});
+
+			b.append(this.fltBtn, this.copyBtn, this.tools, ...qels, E('span', { 'class': 'sp' }), this.fnd);
+
+			return;
+		}
 
 		if (o.add) {
 			this.newBtn = wb.btn({ icon: 'add', text: o.add.text || tr('New'), cls: 'flat', ind: o.add.menu ? 'chevs' : null, click: () => this.doAdd() });
@@ -308,36 +426,12 @@ class Table {
 		this.findBtn = wb.btn({ icon: 'find', text: tr('Find'), cls: 'flat', icls: 's12', title: tr('Find text') + ' (Ctrl+F)\n' + tr('Open row') + ' (Ctrl+Enter)', click: () => this.openFind() });
 		this.fltBtn = wb.btn({ icon: 'filter', text: tr('Filter'), cls: 'flat', click: () => this.toggleFilter() });
 
-		/* static / quick filter combo boxes in toolbar (WinBox 4 spec §5) */
-		this.qcombos = [];
-		const qfs = o.quickFilter ? [].concat(o.quickFilter) : [];
-		const qels = qfs.map((qf, idx) => {
-			const def = Object.assign({ id: qf.id || 'q' + idx }, qf);
-			const init = def.value ?? '';
-
-			this.qvals[def.id] = init;
-
-			const items = () => (typeof(def.items) == 'function' ? def.items(this.rows) : def.items) || [];
-			const c = wb.combo({
-				cls: 'qf', width: def.width || 110, value: init, items: items(),
-				reload: items,
-				onchange: (v) => { this.qvals[def.id] = v; this.refresh(); }
-			});
-
-			if (def.title)
-				wb.tip(c, tr(def.title));
-
-			this.qcombos.push({ def, el: c, items });
-
-			return c;
-		});
-
 		this.panBtn = wb.btn({ icon: 'panel', cls: 'flat', title: () => tr(this.toolsRight() ? 'Collapse tools' : 'Expand tools'), click: () => { this.st.tools = this.toolsRight() ? 2 : 1; this.save(); this.buildTools(); } });
 		this.panBtn.hidden = true;
 		b.append(this.tools, E('span', { 'class': 'sp' }), this.findBtn, this.fltBtn, ...qels, this.panBtn);
 	}
 
-	toolsRight() { return this.st.tools ? this.st.tools == 1 : !wb.settings.tableToolsInToolbar && !this.narrow; }
+	toolsRight() { return wb.legacy ? false : (this.st.tools ? this.st.tools == 1 : !wb.settings.tableToolsInToolbar && !this.narrow); }
 
 	/* Actions / Configuration groups, in the right panel or in the toolbar */
 	buildTools() {
@@ -356,7 +450,7 @@ class Table {
 			return;
 
 		this.toolSig = sig;
-		this.panBtn.hidden = !groups.length;
+		this.panBtn.hidden = wb.legacy || !groups.length;
 		this.rt.hidden = !(right && groups.length);
 		this.rt.replaceChildren();
 		this.tools.replaceChildren();
@@ -377,12 +471,16 @@ class Table {
 				]));
 			}
 			else {
-				const c = wb.icon('chevs', 'fade');
+				const lead = wb.legacy ? E('span', { 'class': 'vl' }) : (() => {
+					const c = wb.icon('chevs', 'fade');
 
-				c.classList.add('c');
+					c.classList.add('c');
+
+					return E('span', { 'class': 'gi' }, [ wb.icon(g.icon), c ]);
+				})();
 
 				const tg = E('span', { 'class': 'tg' + (i == groups.length - 1 ? ' last' : '') }, [
-					E('span', { 'class': 'gi' }, [ wb.icon(g.icon), c ]),
+					lead,
 					...g.list.map((a) => {
 						const b = wb.btn({ text: a.text, cls: 'flat', click: run(a) });
 
@@ -416,9 +514,9 @@ class Table {
 			return;
 
 		this.compact = false;
-		acts.forEach((n) => n.querySelector('.tx').hidden = false);
+		acts.forEach((n) => { const tx = n.querySelector('.tx'); if (tx) tx.hidden = false; });
 
-		const groups = [].slice.call(this.tools.querySelectorAll('.tg')), text = [ this.findBtn, this.fltBtn ].map((n) => n.querySelector('.tx'));
+		const groups = [].slice.call(this.tools.querySelectorAll('.tg')), text = [ this.findBtn, this.fltBtn ].map((n) => n?.querySelector('.tx')).filter(Boolean);
 
 		text.forEach((n) => { n.hidden = false; });
 
@@ -426,7 +524,7 @@ class Table {
 
 		if (over()) {
 			this.compact = true;
-			acts.forEach((n) => n.querySelector('.tx').hidden = true);
+			acts.forEach((n) => { const tx = n.querySelector('.tx'); if (tx) tx.hidden = true; });
 		}
 
 		for (let guard = 0; over() && guard < 60; guard++) {
@@ -482,6 +580,9 @@ class Table {
 
 		if (this.remBtn)
 			this.remBtn.disabled = !s || (this.o.canRemove && !this.o.canRemove(this.selected()));
+
+		if (this.copyBtn)
+			this.copyBtn.disabled = !s;
 
 		this.em.hidden = dv.length > 0;
 		this.em.textContent = this.rows.length ? tr('no item found...') : (this.placeholder || tr('No entries'));
@@ -642,6 +743,12 @@ class Table {
 				return neg ? this.columns.every((c) => fn(this.cellText(r, c.id), x.value)) : this.columns.some((c) => fn(this.cellText(r, c.id), x.value)) || (r.comment && fn(r.comment, x.value));
 			}));
 
+		if (wb.legacy && this.findText) {
+			const q = this.findText.toLowerCase();
+
+			v = v.filter((r) => this.columns.some((c) => this.cellText(r, c.id).toLowerCase().includes(q)) || (r.comment && r.comment.toLowerCase().includes(q)));
+		}
+
 		const sort = this.st.sort.filter((s) => s.id == ORD || this.columns.some((c) => c.id == s.id));
 
 		if (sort.length) {
@@ -717,8 +824,12 @@ class Table {
 			wb.tip(t, () => t.scrollWidth > t.clientWidth ? c.text : null);
 			el.appendChild(t);
 
-			if (s >= 0)
-				el.appendChild(wb.icon('chevs', (this.st.sort[s].desc ? '' : 'up') + (s ? ' s2' : '')));
+			if (s >= 0) {
+				if (wb.legacy && wb.hasIcon('sortdn'))
+					el.appendChild(wb.icon((this.st.sort[s].desc ? 'sortdn' : 'sortup') + (s ? '2' : ''), 's12'));
+				else
+					el.appendChild(wb.icon('chevs', (this.st.sort[s].desc ? '' : 'up') + (s ? ' s2' : '')));
+			}
 
 			el.appendChild(E('i', { 'class': 'gr' }));
 
@@ -758,7 +869,7 @@ class Table {
 			p.el.dataset.i = i;
 
 			if (r.isComment) {
-				p.el.className = 'ro cm' + (this.sel.has(r.forRow.id) ? ' se' : '');
+				p.el.className = 'ro cm' + (this.sel.has(r.forRow.id) ? ' se' : '') + (r.forRow.disabled ? ' dis' : '');
 				if (force || !p.sig)
 					this.fillComment(p, r);
 			}
@@ -791,7 +902,7 @@ class Table {
 			return;
 
 		p.sig = sig;
-		const tx = E('span', { 'class': 'cmtx' }, [ E('b', {}, [ ';;;' ]) ]);
+		const tx = E('span', { 'class': 'cmtx' }, wb.legacy ? [ E('b', {}, [ ';;; ' ]) ] : []);
 
 		this.mark(tx, r.text, r, '__cm');
 		p.el.replaceChildren(tx);
@@ -1332,6 +1443,34 @@ class Table {
 		const list = this.actionList || [], o = this.o, n = this.sel.size, sel = this.selected();
 		const cellVal = n && this.lastCol && this.lastCol != SEL ? this.cellText(sel[0], this.lastCol) : '';
 
+		if (wb.legacy) {
+			const toggleInline = () => {
+				this.st.inlineComments = this.inlineComments() ? 2 : 1;
+				this.save();
+				this.pool.forEach((r) => r.el.remove());
+				this.pool.clear();
+				this.headDirty = true;
+				this.refresh();
+			};
+
+			return wb.menu(x, y, [
+				n && o.onOpen && (!o.canOpen || o.canOpen(sel[0])) ? { text: tr('Open'), icon: 'edit', shortcut: 'Enter', click: () => o.onOpen(sel[0]) } : null,
+				o.add ? { text: o.add.text || tr('Add'), icon: 'plus', icls: 'cyan', shortcut: 'Ins', click: () => this.doAdd() } : null,
+				n && o.canToggle ? { text: tr('Enable'), icon: 'check', icls: 'green', shortcut: 'Ctrl+E', click: () => this.doToggle(true) } : null,
+				n && o.canToggle ? { text: tr('Disable'), icon: 'close', icls: 'red', shortcut: 'Ctrl+Shift+E', click: () => this.doToggle(false) } : null,
+				n && o.onRemove ? { text: tr('Remove'), icon: 'minus', icls: 'red', shortcut: 'Del', enabled: !this.remBtn.disabled, click: () => this.doRemove() } : null,
+				n && o.onComment ? { text: tr('Comment'), icon: 'comment', shortcut: 'Ctrl+M', enabled: !this.comBtn.disabled, click: () => this.doComment() } : null,
+				'-',
+				{ text: tr('Find'), icon: 'find', shortcut: 'Ctrl+F', click: () => this.openFind() },
+				{ text: tr('Columns') + '...', icon: 'cols', click: () => this.settingsPopup(null, x, y) },
+				{ text: (this.inlineComments() ? '✓ ' : '   ') + tr('Inline Comments'), click: toggleInline },
+				n ? '-' : null,
+				cellVal ? { text: tr('Copy Value'), icon: 'copy', click: () => this.copyValue() } : null,
+				n ? { text: tr(n > 1 ? 'Copy Rows' : 'Copy Row'), icon: 'copy', shortcut: 'Ctrl+C', click: () => this.copyRows() } : null,
+				list.length ? '-' : null
+			].concat(list.map((a) => ({ text: a.text, enabled: a.enabled, click: a.click }))));
+		}
+
 		wb.menu(x, y, [
 			{ text: tr('Table settings'), icon: 'wrench', click: () => this.settingsPopup(null, x, y) },
 			n && o.onOpen && (!o.canOpen || o.canOpen(sel[0])) ? { text: tr('Open'), icon: 'edit', shortcut: 'Enter', click: () => o.onOpen(sel[0]) } : null,
@@ -1385,14 +1524,15 @@ class Table {
 				);
 			}
 			else {
-				body.replaceChildren(
+				body.replaceChildren(...(wb.legacy ? [] : [
 					E('div', { 'class': 'h' }, [ tr('Table tools position') ]),
-					wb.radio([ tr('Auto'), tr('Right panel'), tr('Toolbar') ], this.st.tools, (i) => { this.st.tools = i; this.save(); this.toolSig = null; this.buildTools(); }),
+					wb.radio([ tr('Auto'), tr('Right panel'), tr('Toolbar') ], this.st.tools, (i) => { this.st.tools = i; this.save(); this.toolSig = null; this.buildTools(); })
+				]).concat([
 					E('div', { 'class': 'h' }, [ tr('Comments') ]),
 					wb.radio([ tr('Auto'), tr('Inline'), tr('Above row') ], this.st.inlineComments || 0, (i) => { this.st.inlineComments = i; this.save(); this.pool.forEach((r) => r.el.remove()); this.pool.clear(); this.headDirty = true; this.refresh(); }),
 					E('div', { 'class': 'h' }, [ tr('Table column separator') ]),
 					wb.radio([ tr('Auto'), tr('Show'), tr('Hide') ], this.st.seps || 0, (i) => { this.st.seps = i; this.save(); this.seps(); })
-				);
+				]));
 			}
 
 			pop?.place();
@@ -1407,6 +1547,13 @@ class Table {
 	/* ---------------------------------------------------------- find, filter */
 
 	openFind() {
+		if (wb.legacy && this.fndInput) {
+			this.fndInput.focus();
+			this.fndInput.select();
+
+			return;
+		}
+
 		if (this.fnd)
 			return this.fnd.querySelector('input').select();
 
@@ -1464,6 +1611,23 @@ class Table {
 	}
 
 	closeFind() {
+		if (wb.legacy) {
+			if (this.fndInput)
+				this.fndInput.value = '';
+
+			if (this.fndClear)
+				this.fndClear.hidden = true;
+
+			this.findText = null;
+			this.hits = [];
+			this.hit = -1;
+			this.updateFindCount();
+			this.refresh();
+			this.el.focus({ preventScroll: true });
+
+			return;
+		}
+
 		this.fnd?.replaceWith(this.findBtn);
 		this.fnd = null;
 		this.fndCnt = null;
@@ -1603,8 +1767,8 @@ class Table {
 				wb.combo({ items: [ { value: '', text: tr('Any column') } ].concat(this.columns.map((c) => ({ value: c.id, text: this.colLabel(c) }))), value: f.col, fit: true, onchange: (x) => { f.col = x; val.setItems(this.colSuggestions(x), f.value); dirty(); } }),
 				wb.combo({ items: OPS.map((x, n) => ({ value: n, text: tr(x[0]) })), value: f.op, fit: true, onchange: (x) => { f.op = x; dirty(); } }),
 				val,
-				wb.btn({ icon: 'plus', title: tr('Add'), click: () => { this.frows.splice(i + 1, 0, { col: '', op: 0, value: '' }); dirty(); this.drawFilter(); } }),
-				wb.btn({ icon: 'minus', title: tr('Remove'), click: () => { this.frows.splice(i, 1); this.frows.length || this.frows.push({ col: '', op: 0, value: '' }); dirty(); this.drawFilter(); } })
+				wb.btn({ icon: wb.legacy && wb.hasIcon('fltplus') ? 'fltplus' : 'plus', icls: 's12', title: tr('Add'), click: () => { this.frows.splice(i + 1, 0, { col: '', op: 0, value: '' }); dirty(); this.drawFilter(); } }),
+				wb.btn({ icon: wb.legacy && wb.hasIcon('fltminus') ? 'fltminus' : 'minus', icls: 's12', title: tr('Remove'), click: () => { this.frows.splice(i, 1); this.frows.length || this.frows.push({ col: '', op: 0, value: '' }); dirty(); this.drawFilter(); } })
 			]));
 		});
 

@@ -1,0 +1,89 @@
+{
+	"luci-theme-winbox-addon-zwrt": {
+		"description": "Grant access to native WinBox windows for ZWRT components (PON, FTTR, Mesh, IPTV, SQM, Audit, FwSlot, FwUpdate, Lumen, Prism, FlowProxy)",
+		"read": {
+			"cgi-io": [ "download" ],
+			"ubus": {
+				"file": [ "exec", "list", "read", "stat" ],
+				"luci.flowproxy": [ "generate_nft_config", "get_logs", "get_status", "test_adblock" ],
+				"luci.fwupdate": [ "status" ],
+				"luci.lumen": [ "acme_job_status", "logs", "status" ],
+				"luci.prism": [ "get_profile", "list_profiles", "logs", "status", "validate_profile" ],
+				"luci.zte-fwslot": [ "info" ],
+				"luci.zte-iptv": [ "status" ],
+				"luci.zte-pon": [ "bind_context", "capture_omci_json", "events", "hw_regs", "l2br_json", "status_json" ],
+				"luci.zte_fttr": [ "get_dashboard" ],
+				"luci.zte_mesh": [ "get_config", "get_dashboard", "get_diag" ],
+				"uci": [ "changes", "get" ],
+				"zte.audit": [ "clients", "domains", "list", "status" ]
+			},
+			"file": {
+				"/tmp/pon-*": [ "list", "read" ],
+				"/tmp/zte-pon-*": [ "list", "read" ],
+				"/usr/sbin/sqm-npu-ctl": [ "exec", "list" ],
+				"/usr/sbin/sqm-npu-ctl *": [ "exec" ],
+				"/usr/sbin/zte-iptv-ctl": [ "exec", "list" ],
+				"/usr/sbin/zte-iptv-ctl *": [ "exec" ]
+			},
+			"uci": [
+				"flowproxy",
+				"fwupdate",
+				"lumen",
+				"network",
+				"pon",
+				"prism",
+				"sqm-npu",
+				"zte_audit",
+				"zte_fttr",
+				"zte_iptv",
+				"zte_mesh",
+				"zte_msd",
+				"zte_omcproxy"
+			]
+		},
+		"write": {
+			"ubus": {
+				"file": [ "exec" ],
+				"luci.flowproxy": [ "add_adblock_whitelist", "clear_logs", "enable_npu_offload", "restart_service", "start_service", "start_update", "stop_service" ],
+				"luci.fwupdate": [ "cancel", "check", "download", "ignore", "upgrade" ],
+				"luci.lumen": [ "acme_issue_start", "action", "ddns_sync" ],
+				"luci.prism": [ "action", "delete_profile", "save_profile" ],
+				"luci.zte-fwslot": [ "switch" ],
+				"luci.zte-pon": [ "apply", "backup_calib", "backup_param", "bind_bridge", "bind_iptv", "bind_wan", "calibrate", "cleanup_download", "collect_debug", "register", "reinit", "stop", "sync_factory", "unbind_bridge" ],
+				"luci.zte_fttr": [ "delete_onu", "olt_action", "save_onu", "set_global" ],
+				"luci.zte_mesh": [ "client_action", "mesh_action", "save_advanced", "save_node_override", "save_quick" ],
+				"uci": [ "add", "apply", "commit", "confirm", "delete", "order", "set" ],
+				"zte.audit": [ "clear", "reload" ]
+			},
+			"file": {
+				"/etc/init.d/zte-audit": [ "exec" ],
+				"/etc/init.d/zte-audit *": [ "exec" ],
+				"/etc/init.d/zte-iptv": [ "exec" ],
+				"/etc/init.d/zte-iptv *": [ "exec" ],
+				"/etc/init.d/zte-msd": [ "exec" ],
+				"/etc/init.d/zte-msd *": [ "exec" ],
+				"/etc/init.d/zte-omcproxy": [ "exec" ],
+				"/etc/init.d/zte-omcproxy *": [ "exec" ],
+				"/usr/sbin/sqm-npu-ctl": [ "exec" ],
+				"/usr/sbin/sqm-npu-ctl *": [ "exec" ],
+				"/usr/sbin/zte-iptv-ctl": [ "exec" ],
+				"/usr/sbin/zte-iptv-ctl *": [ "exec" ]
+			},
+			"uci": [
+				"flowproxy",
+				"fwupdate",
+				"lumen",
+				"network",
+				"pon",
+				"prism",
+				"sqm-npu",
+				"zte_audit",
+				"zte_fttr",
+				"zte_iptv",
+				"zte_mesh",
+				"zte_msd",
+				"zte_omcproxy"
+			]
+		}
+	}
+}
