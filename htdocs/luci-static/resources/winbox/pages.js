@@ -5,28 +5,29 @@
 'require winbox.native as nm';
 
 /*
- * The main menu. Native windows are arranged like WinBox arranges them; LuCI pages without a native
- * window (mostly add-on packages) are sorted in next to them.
+ * The main menu. Native windows are arranged like WinBox 4 with collapsible section headers;
+ * LuCI pages without a native window (mostly add-on packages) are sorted in next to them.
  */
 
 const nat = nm.api, tr = wbm.api.tr;
 
-/* entry: window id, or [ title, icon, window ids ]; numbers are the priority */
+/* entry: [ prio, section, window id | [ title, icon, window ids ] ] */
 const MENU = [
-	[ 10, 'wifi' ], [ 20, 'interfaces' ], [ 30, 'wireguard' ], [ 40, 'bridge' ],
-	[ 60, [ 'IP', 'ip', [ 'addresses', 'arp', 'dhcp', 'dns', 'dnsstatic', 'firewall', 'routes', 'services' ] ] ],
-	[ 100, [ 'System', 'system', [ 'clock', 'disks', 'history', 'identity', 'leds', 'logging', 'packages', 'password', 'processes', 'resources', 'scheduler', 'startup', 'sshkeys', 'reboot' ] ] ],
-	[ 120, 'files' ], [ 130, 'log' ],
-	[ 140, [ 'Tools', 'tools', [ 'ping', 'traceroute', 'lookup' ] ] ]
+	[ 10, 'Network', 'wifi' ], [ 20, 'Network', 'interfaces' ], [ 30, 'Network', 'wireguard' ], [ 40, 'Network', 'bridge' ],
+	[ 60, 'Network', [ 'IP', 'ip', [ 'addresses', 'arp', 'dhcp', 'dns', 'dnsstatic', 'firewall', 'routes', 'services' ] ] ],
+	[ 100, 'System', [ 'System', 'system', [ 'backup', 'clock', 'disks', 'health', 'history', 'identity', 'leds', 'logging', 'packages', 'password', 'processes', 'resources', 'scheduler', 'startup', 'sshkeys', 'reboot', 'shutdown' ] ] ],
+	[ 120, 'System', 'files' ], [ 130, 'System', 'log' ],
+	[ 140, 'System', [ 'Tools', 'tools', [ 'ping', 'traceroute', 'lookup', 'torch', 'sniffer', 'ipscan', 'wol', 'traffic' ] ] ]
 ];
 
 /* LuCI page -> priority of a top level entry or group it belongs to */
 const PLACE = {
-	'admin/network/switch': 45, 'admin/network/sqm': 110, 'admin/network/qos': 110, 'admin/network/nlbw': 112, 'admin/services/nlbw': 112, 'admin/network/mwan3': 62,
-	'admin/services/ttyd': 150, 'admin/system/ttyd': 150, 'admin/status/realtime': 140, 'admin/status/iptables': 140, 'admin/status/nftables': 140, 'admin/status/channel_analysis': 140, 'admin/status/logs/dmesg': 140
+	'admin/network/switch': 45, 'admin/network/mwan3': 62,
+	'admin/services/ttyd': 150, 'admin/system/ttyd': 150, 'admin/status/realtime': 140, 'admin/status/iptables': 140, 'admin/status/nftables': 140, 'admin/status/channel_analysis': 140, 'admin/status/logs/dmesg': 140,
+	'admin/network/sqm': 162, 'admin/network/qos': 162, 'admin/network/nlbw': 164, 'admin/services/nlbw': 164
 };
 
-const GROUP = { network: 140, system: 100, status: 140, vpn: [ 50, 'VPN', 'vpn' ], services: [ 115, 'Services', 'service' ], nas: [ 116, 'NAS', 'nas' ], docker: [ 117, 'Docker', 'docker' ], modem: [ 46, 'Modem', 'modem' ], statistics: [ 118, 'Statistics', 'stats' ] };
+const GROUP = { network: 140, system: 100, status: 140, vpn: [ 50, 'VPN', 'vpn', 'Network' ], modem: [ 46, 'Modem', 'modem', 'Network' ], services: [ 165, 'Services', 'service', 'Services' ], nas: [ 166, 'NAS', 'nas', 'Services' ], docker: [ 167, 'Docker', 'docker', 'Services' ], statistics: [ 168, 'Statistics', 'stats', 'Services' ] };
 
 const ICONS = [
 	[ /status\/overview$/, 'home' ], [ /wireless|wifi|channel/, 'wifi' ], [ /network\/network|interfaces/, 'iface' ], [ /switch|vlan/, 'sw' ], [ /bridge/, 'bridge' ],
@@ -34,10 +35,10 @@ const ICONS = [
 	[ /firewall|nftables|iptables|fw/, 'firewall' ], [ /diag|netdata|watch/, 'diag' ], [ /sqm|qos|nlbw|bandwidth/, 'queues' ], [ /wireguard/, 'wg' ],
 	[ /adblock|banip|blocky|parent|accesscontrol/, 'block' ], [ /vpn|ipsec|tailscale|zerotier|passwall|openclash|shadow|clash|v2ray|xray|sing|homeproxy|softether/, 'vpn' ],
 	[ /package|opkg|software/, 'software' ], [ /startup|services\/init/, 'startup' ], [ /cron|autoreboot|timed/, 'cron' ], [ /mounts|disk|lvm|raid|hd-idle/, 'mounts' ], [ /led/, 'leds' ],
-	[ /attendedsysupgrade|owut/, 'upgrade' ], [ /flash|backup/, 'flash' ], [ /reboot|poweroff|advanced-reboot/, 'reboot' ], [ /admin$|password|sshkeys|dropbear/, 'admin' ], [ /acl|user/, 'user' ],
+	[ /attendedsysupgrade|owut/, 'upgrade' ], [ /flash|backup/, 'backup' ], [ /reboot|poweroff|advanced-reboot/, 'reboot' ], [ /admin$|password|sshkeys|dropbear/, 'admin' ], [ /acl|user/, 'user' ],
 	[ /log|dmesg/, 'log' ], [ /process|cpufreq|irq/, 'cpu' ], [ /realtime|statistic|graph|vnstat/, 'graph' ], [ /connection|conntrack/, 'conns' ], [ /upnp/, 'upnp' ],
 	[ /docker|lxc|container/, 'docker' ], [ /samba|ksmbd|nfs|share|ftp|minidlna|dlna/, 'share' ], [ /usb/, 'usb' ], [ /print|p910/, 'printer' ], [ /file/, 'files' ], [ /ttyd|terminal/, 'terminal' ],
-	[ /modem|lte|3g|qmi|sms/, 'modem' ], [ /acme|cert/, 'cert' ], [ /uhttpd|nginx|web/, 'dns' ], [ /command/, 'cmd' ], [ /wol|tools/, 'tools' ], [ /system\/system$/, 'system' ], [ /services\//, 'service' ], [ /nas\//, 'nas' ]
+	[ /modem|lte|3g|qmi|sms/, 'modem' ], [ /acme|cert/, 'cert' ], [ /uhttpd|nginx|web/, 'dns' ], [ /command/, 'cmd' ], [ /wol/, 'wol' ], [ /tools/, 'tools' ], [ /system\/system$/, 'system' ], [ /services\//, 'service' ], [ /nas\//, 'nas' ]
 ];
 
 const icon = (path) => (ICONS.find((x) => x[0].test(path)) || [ 0, 'page' ])[1];
@@ -96,33 +97,35 @@ return baseclass.extend({
 	menu(tree) {
 		const out = [], groups = {};
 
-		MENU.forEach(([ prio, e ]) => {
+		MENU.forEach(([ prio, section, e ]) => {
 			if (typeof(e) == 'string') {
 				if (allowed(tree, e))
-					out.push(Object.assign({ prio }, native(e)));
+					out.push(Object.assign({ prio, section }, native(e)));
 
 				return;
 			}
 
 			const items = e[2].filter((id) => allowed(tree, id)).map(native);
 
-			out.push(groups[prio] = { prio, title: tr(e[0]), icon: e[1], items });
+			out.push(groups[prio] = { prio, section, title: tr(e[0]), icon: e[1], items });
 		});
 
 		rest(tree).forEach((r) => {
-			const entry = { path: r.path + (r.raw ? '?luci' : ''), title: title(r.node), icon: icon(r.path) }, place = PLACE[r.path] ?? GROUP[r.cat] ?? [ 119, null, 'service' ];
+			const entry = { path: r.path + (r.raw ? '?luci' : ''), title: title(r.node), icon: icon(r.path) }, place = PLACE[r.path] ?? GROUP[r.cat] ?? [ 169, null, 'service', 'Services' ];
 
 			if (Array.isArray(place)) {
 				const k = r.cat;
 
-				groups[k] = groups[k] || (out.push({ prio: place[0], title: place[1] ? tr(place[1]) : title(tree.children.admin.children[k]), icon: place[2], items: [] }), out[out.length - 1]);
+				groups[k] = groups[k] || (out.push({ prio: place[0], section: place[3] || 'Services', title: place[1] ? tr(place[1]) : title(tree.children.admin.children[k]), icon: place[2], items: [] }), out[out.length - 1]);
 				groups[k].items.push(entry);
 			}
 			else if (groups[place]) {
 				groups[place].items.push(entry);
 			}
 			else {
-				out.push(Object.assign({ prio: place }, entry));
+				const sec = place < 90 ? 'Network' : place < 160 ? 'System' : 'Services';
+
+				out.push(Object.assign({ prio: place, section: sec }, entry));
 			}
 		});
 

@@ -5,10 +5,12 @@
 'require winbox.table as tbl';
 
 /*
- * WWidgetPanel: a two column form. Optional values collapse to a "+" button, lists grow with
- * attached "-" "+" buttons, labels turn blue when changed and red when invalid.
+ * WWidgetPanel: a two column form with optional multi-panel side-by-side layout (up to 4 columns).
+ * Optional values collapse to "+", lists grow with attached "-" "+", labels turn blue when changed
+ * and red when invalid, secret fields support eye reveal and live hidePasswords sync, and match
+ * fields support WinBox's "!" negate toggle.
  *
- * Field: { id, label, type, items, opt, multi, valid, req, show(v), ro, post, help, def, placeholder, live() }
+ * Field: { id, label, type, items, opt, multi, negate, valid, req, show(v), ro, post, help, def, placeholder, live() }
  * Types: text, secret, combo, check, area, sep, live, bar, graph, table, button
  */
 
@@ -72,7 +74,7 @@ function check(f, v, all) {
 
 const ibtn = (icon, title, click, cls) => wb.btn({ icon, title: tr(title), cls: 'flat edge ' + (cls || ''), click });
 
-/* single control: { el, get, set, focus, error(on) } */
+/* single control: { el, get, set, focus, error(on), ro(on), syncSecret?(hide) } */
 function control(f, onchange, form) {
 	const items = () => {
 		const l = typeof(f.items) == 'function' ? f.items(form.values) : f.items;
@@ -87,41 +89,130 @@ function control(f, onchange, form) {
 	}
 
 	if (f.type == 'area') {
-		const t = E('textarea', { 'rows': f.rows || 6, 'spellcheck': 'false', 'wrap': 'off', 'input': () => onchange(t.value) });
+		const t = E('textarea', { 'rows': f.rows || 6, 'spellcheck': 'false', 'wrap': f.wrap ? 'soft' : 'off', 'input': () => onchange(t.value) });
 
 		return { el: t, get: () => t.value, set: (v) => { t.value = v ?? ''; }, focus: () => t.focus(), error: (on) => t.classList.toggle('err', on), ro: (on) => { t.readOnly = on; } };
 	}
 
-	const i = E('input', { 'type': f.type == 'secret' && wb.settings.hidePasswords ? 'password' : 'text', 'class': 'wbf', 'spellcheck': 'false', 'autocomplete': f.type == 'secret' ? 'new-password' : 'off', 'placeholder': f.placeholder || null });
+	const isSecret = f.type == 'secret';
+	let revealed = !wb.settings.hidePasswords;
+	const i = E('input', { 'type': isSecret && !revealed ? 'password' : 'text', 'class': 'wbf', 'spellcheck': 'false', 'autocomplete': isSecret ? 'new-password' : 'off', 'placeholder': f.placeholder || null });
+	let negBtn = null, negated = false;
 
-	i.addEventListener('input', () => onchange(i.value.trim()));
+	const rawVal = () => {
+		const s = i.value.trim();
+
+		if (!f.negate)
+			return s;
+
+		if (!s)
+			return '';
+
+		return (negated ? '!' : '') + s.replace(/^!\s*/, '');
+	};
+
+	const setNeg = (on) => {
+		negated = !!on;
+		if (negBtn) {
+			negBtn.classList.toggle('on', negated);
+			negBtn.setAttribute('aria-pressed', negated);
+		}
+	};
+
+	i.addEventListener('input', () => {
+		if (f.negate && i.value.trimStart().startsWith('!')) {
+			setNeg(true);
+			i.value = i.value.replace(/^\s*!\s*/, '');
+		}
+
+		onchange(rawVal());
+	});
 	/* tabbing into a field selects its content */
 	i.addEventListener('focus', () => { if (!i.matches(':active')) i.select(); });
 
-	let el = i;
+	let eyeBtn = null;
 
-	if (f.post || f.gen) {
-		el = E('div', { 'class': 'wbpost' }, [ i, f.post ? E('span', {}, [ f.post ]) : '', f.gen ? ibtn('reload', 'Generate', async (ev) => { const b = ev.currentTarget; b.disabled = true; try { i.value = await f.gen(form); onchange(i.value); } finally { b.disabled = false; } }) : '' ]);
+	const updateEye = () => {
+		if (!isSecret || !eyeBtn)
+			return;
+
+		i.type = revealed ? 'text' : 'password';
+		eyeBtn.querySelector('.ic').replaceWith(wb.icon(revealed ? 'eyeoff' : 'eye', 's12'));
+		eyeBtn.setAttribute('aria-label', tr(revealed ? 'Hide password' : 'Show password'));
+	};
+
+	if (isSecret) {
+		eyeBtn = ibtn(revealed ? 'eyeoff' : 'eye', 'Show password', () => { revealed = !revealed; updateEye(); });
+		eyeBtn.tabIndex = -1;
 	}
 
-	return { el, get: () => i.value.trim(), set: (v) => { if (i !== document.activeElement || i.value.trim() != (v ?? '')) i.value = v ?? ''; }, focus: () => { i.focus(); i.select(); }, error: (on) => i.classList.toggle('err', on), ro: (on) => { i.readOnly = on; } };
+	if (f.negate) {
+		negBtn = E('button', { 'type': 'button', 'class': 'wbneg', 'aria-pressed': 'false', 'click': () => { setNeg(!negated); if (i.value.trim()) onchange(rawVal()); i.focus(); } }, [ '!' ]);
+		negBtn.tabIndex = -1;
+		wb.tip(negBtn, tr('Invert Match') + ' (!)');
+	}
+
+	let el = i;
+
+	if (f.post || f.gen || isSecret || f.negate) {
+		const parts = [];
+
+		if (negBtn) parts.push(negBtn);
+		parts.push(i);
+		if (f.post) parts.push(E('span', {}, [ f.post ]));
+		if (eyeBtn) parts.push(eyeBtn);
+		if (f.gen) parts.push(ibtn('reload', 'Generate', async (ev) => { const b = ev.currentTarget; b.disabled = true; try { i.value = await f.gen(form); onchange(rawVal()); } finally { b.disabled = false; } }));
+		el = E('div', { 'class': 'wbpost', 'style': negBtn ? 'gap:4px' : null }, parts);
+	}
+
+	const ctrl = {
+		el,
+		get: rawVal,
+		set(v) {
+			let s = v ?? '';
+
+			if (f.negate) {
+				const isNeg = /^\s*!/.test(s);
+
+				setNeg(isNeg);
+				s = s.replace(/^\s*!\s*/, '');
+			}
+
+			if (i !== document.activeElement || i.value.trim() != s)
+				i.value = s;
+		},
+		focus: () => { i.focus(); i.select(); },
+		error: (on) => i.classList.toggle('err', on),
+		ro: (on) => { i.readOnly = on; if (negBtn) negBtn.disabled = on; },
+		syncSecret: isSecret ? (hide) => { revealed = !hide; updateEye(); } : null
+	};
+
+	if (isSecret)
+		form.secrets.add(ctrl);
+
+	return ctrl;
 }
 
 /* -------------------------------------------------------------------- graph */
 
-const COLORS = [ 'var(--cyan)', 'var(--green)' ];
+const COLORS = [ 'var(--cyan)', 'var(--green)', 'var(--orange)', 'var(--error)' ];
 const NS = 'http://www.w3.org/2000/svg';
 const S = (n, a, c) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); (c || []).forEach((x) => e.appendChild(x)); return e; };
 
-/* WGraph: newest sample at the right, 2 px per point, five grid lines, legend below */
+/* WGraph: newest sample at the right, 2 px per point, five grid lines, interactive legend below */
 function graph(f) {
 	const area = E('div', { 'class': 'ga' }), ys = E('div', { 'class': 'gy' }), lg = E('div', { 'class': 'gl' });
 	const el = E('div', { 'class': 'wbgraph' }, [ E('div', { 'class': 'gm' }, [ area, ys ]), lg ]);
 	const line = E('i', { 'class': 'gx', 'hidden': true });
+	const hidden = f.series.map(() => false);
 	const legend = f.series.map((s, i) => {
 		const v = E('b', {}, [ ' ' ]);
+		const item = E('div', { 'click': () => { hidden[i] = !hidden[i]; item.classList.toggle('off', hidden[i]); draw(); } }, [
+			E('i', { 'style': 'background:' + COLORS[i % COLORS.length] }),
+			E('span', {}, [ v, E('small', {}, [ tr(s.name) ]) ])
+		]);
 
-		lg.appendChild(E('div', {}, [ E('i', { 'style': 'background:' + COLORS[i] }), E('span', {}, [ v, E('small', {}, [ tr(s.name) ]) ]) ]));
+		lg.appendChild(item);
 
 		return v;
 	});
@@ -133,8 +224,9 @@ function graph(f) {
 		if (!w || !h)
 			return;
 
+		const activeSeries = f.series.map((s, k) => ({ s, k })).filter(({ k }) => !hidden[k]);
 		const n = Math.ceil(w / 2) + 1, view = rows.slice(-n), off = w - (view.length - 1) * 2;
-		const top = Math.max(f.min || 1, ...view.map((r) => Math.max(...f.series.map((s) => r[s.i]))));
+		const top = Math.max(f.min || 1, ...view.map((r) => Math.max(0, ...activeSeries.map(({ s }) => r[s.i] || 0))));
 		const mag = Math.pow(10, Math.floor(Math.log10(top))), max = [ 1, 2, 2.5, 5, 10 ].map((k) => k * mag).find((k) => k >= top) || top;
 		const svg = S('svg', { width: w, height: h });
 
@@ -142,18 +234,20 @@ function graph(f) {
 			svg.appendChild(S('path', { d: 'M0 %dH%d'.format(Math.min(h - 1, Math.round(h * i / 5)), w), 'class': 'gg', 'transform': 'translate(0 .5)' }));
 
 		f.series.forEach((s, k) => {
-			if (view.length > 1)
-				svg.appendChild(S('path', { 'class': 'gs', 'style': 'stroke:' + COLORS[k], d: view.map((r, i) => (i ? 'L' : 'M') + (off + i * 2) + ' ' + (h - 1.5 - (h - 3) * r[s.i] / max).toFixed(1)).join('') }));
+			if (!hidden[k] && view.length > 1)
+				svg.appendChild(S('path', { 'class': 'gs', 'style': 'stroke:' + COLORS[k % COLORS.length], d: view.map((r, i) => (i ? 'L' : 'M') + (off + i * 2) + ' ' + (h - 1.5 - (h - 3) * (r[s.i] || 0) / max).toFixed(1)).join('') }));
 
-			legend[k].textContent = view.length ? f.fmt(view[view.length - 1][s.i]) : '';
+			legend[k].textContent = view.length ? f.fmt(view[view.length - 1][s.i] || 0) : '';
 		});
 
 		area.replaceChildren(svg, line);
 		ys.replaceChildren(...[ 5, 4, 3, 2, 1, 0 ].map((i) => E('span', {}, [ f.fmt(max * i / 5) ])));
 	};
 
+	const onUp = () => { frozen = false; };
+
 	area.addEventListener('pointerdown', () => { frozen = true; });
-	window.addEventListener('pointerup', () => { frozen = false; });
+	window.addEventListener('pointerup', onUp);
 	area.addEventListener('pointermove', (ev) => {
 		const b = area.getBoundingClientRect(), ago = Math.round((b.right - ev.clientX) / 2), r = rows[rows.length - 1 - ago];
 
@@ -161,14 +255,21 @@ function graph(f) {
 		line.style.left = (ev.clientX - b.left) + 'px';
 
 		if (r)
-			wb.showTip([ E('b', {}, [ '-' + ago * (f.step || 1) + ' s' ]), f.series.map((s) => f.fmt(r[s.i]) + ' (' + tr(s.name) + ')').join('\n') ], true, [ ev.clientX, ev.clientY ]);
+			wb.showTip([ E('b', {}, [ '-' + ago * (f.step || 1) + ' s' ]), f.series.map((s) => f.fmt(r[s.i] || 0) + ' (' + tr(s.name) + ')').join('\n') ], true, [ ev.clientX, ev.clientY ]);
 		else
 			wb.hideTip();
 	});
 	area.addEventListener('pointerleave', () => { line.hidden = true; wb.hideTip(); });
-	new ResizeObserver(draw).observe(area);
 
-	return { el, update() { if (!frozen) { rows = f.live() || []; draw(); } } };
+	const ro = new ResizeObserver(draw);
+
+	ro.observe(area);
+
+	return {
+		el,
+		update() { if (!frozen) { rows = f.live() || []; draw(); } },
+		destroy() { window.removeEventListener('pointerup', onUp); ro.disconnect(); }
+	};
 }
 
 /* -------------------------------------------------------------------- field */
@@ -244,6 +345,8 @@ class Field {
 	draw(v) {
 		const f = this.f, ro = this.ro();
 
+		this.lb.classList.toggle('ro', ro && !this.live);
+
 		if (this.live)
 			return;
 
@@ -261,6 +364,7 @@ class Field {
 			const b = ibtn('plus', 'Set', () => { this.open = true; this.draw(v); this.c?.focus(); });
 
 			b.disabled = ro;
+			if (this.c) this.form.secrets.delete(this.c);
 			this.c = null;
 			this.area.className = 'fa no';
 			this.area.replaceChildren(b, E('span', { 'class': 'fx', 'click': () => ro || b.click() }, [ f.placeholder ? tr(f.placeholder) : '' ]));
@@ -271,7 +375,7 @@ class Field {
 		if (!this.c) {
 			this.c = control(f, (x) => this.form.change(this, x), this.form);
 			this.area.className = 'fa' + (f.opt ? ' op' : '');
-			this.area.replaceChildren(this.c.el, f.opt ? ibtn('minus', 'Unset', () => { this.open = false; this.c = null; this.form.change(this, ''); this.draw(''); this.area.querySelector('button')?.focus(); }) : '');
+			this.area.replaceChildren(this.c.el, f.opt ? ibtn('minus', 'Unset', () => { this.open = false; if (this.c) this.form.secrets.delete(this.c); this.c = null; this.form.change(this, ''); this.draw(''); this.area.querySelector('button')?.focus(); }) : '');
 
 			if (f.opt)
 				this.c.el.addEventListener('keydown', (ev) => { if (ev.key == 'Backspace' && data.empty(this.c.get()) && ev.target.selectionStart === 0) { ev.preventDefault(); this.area.lastChild.click(); } });
@@ -296,6 +400,7 @@ class Field {
 
 		const push = () => this.form.change(this, this.rows.map((r) => r.get()).filter((x) => !data.empty(x)));
 
+		(this.rows || []).forEach((r) => this.form.secrets.delete(r));
 		this.rows = v.map((x) => { const c = control(f, push, this.form); c.set(x); c.ro(ro); return c; });
 		this.area.className = 'fa mu' + (v.length ? '' : ' no');
 
@@ -375,6 +480,11 @@ class Field {
 		this.er.textContent = err || '';
 		this.lb.classList.toggle('bad', !!err);
 	}
+
+	destroy() {
+		this.g?.destroy();
+		this.t?.destroy();
+	}
 }
 
 /* --------------------------------------------------------------------- form */
@@ -387,6 +497,7 @@ class Form {
 		this.values = Object.assign({}, o.values);
 		this.orig = Object.assign({}, o.values);
 		this.dirty = new Set();
+		this.secrets = new Set();
 		this.bar = E('div', { 'class': 'wbtabs' });
 		this.top = E('div', { 'class': 'ftabs' }, [ this.bar ]);
 		this.box = E('div', { 'class': 'wbform' });
@@ -402,7 +513,27 @@ class Form {
 			return tab;
 		});
 		this.fields = [].concat(...this.tabs.map((t) => t.fields));
+		this.lastHidePw = wb.settings.hidePasswords;
+		wb.watch(this.watcher = () => {
+			if (wb.settings.hidePasswords !== this.lastHidePw) {
+				this.lastHidePw = wb.settings.hidePasswords;
+				this.secrets.forEach((c) => c.syncSecret?.(this.lastHidePw));
+			}
+		});
+		this.roBox = new ResizeObserver(() => this.layoutCols());
+		this.roBox.observe(this.box);
 		this.sync(true);
+	}
+
+	openTabs() { return this.tabs.map((t, i) => t.on ? i : -1).filter((i) => i >= 0); }
+
+	setOpenTabs(list) {
+		if (!Array.isArray(list) || !list.length)
+			return;
+
+		this.tabs.forEach((t, i) => { t.on = list.includes(i); });
+		this.layout();
+		this.update();
 	}
 
 	show(i, keep) {
@@ -423,15 +554,41 @@ class Form {
 
 	/* height of the visible tabs including the padding */
 	content() {
-		const cs = getComputedStyle(this.box);
+		const cs = getComputedStyle(this.box), open = this.tabs.filter((t) => !t.el.hidden);
+		const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
 
-		return this.tabs.reduce((h, t) => { if (t.el.hidden) return h; t.el.style.minHeight = '0'; const x = t.el.offsetHeight; t.el.style.minHeight = ''; return h + x; }, parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom));
+		if (this.box.classList.contains('multi')) {
+			const cols = Math.min(4, Math.max(1, +(this.box.style.getPropertyValue('--cols') || 1)));
+			let total = 0;
+
+			for (let i = 0; i < open.length; i += cols) {
+				const rowMax = Math.max(...open.slice(i, i + cols).map((t) => { t.el.style.minHeight = '0'; const x = t.el.offsetHeight; t.el.style.minHeight = ''; return x; }));
+
+				total += rowMax + (i ? 8 : 0);
+			}
+
+			return total + pad;
+		}
+
+		return open.reduce((h, t) => { t.el.style.minHeight = '0'; const x = t.el.offsetHeight; t.el.style.minHeight = ''; return h + x; }, pad);
 	}
 
 	next(d) {
 		const l = this.tabs.filter((t) => !t.btn.hidden), i = l.findIndex((t) => t.on);
 
 		this.show(this.tabs.indexOf(l[(i + d + l.length) % l.length]));
+	}
+
+	layoutCols() {
+		const open = this.tabs.filter((t) => !t.el.hidden);
+		const w = this.box.clientWidth || 0;
+		const minCol = 270 * wb.settings.uiSize / 12;
+		const cols = open.length > 1 ? Math.min(4, open.length, Math.max(1, Math.floor((w + 24) / (minCol + 24)))) : 1;
+		const multi = cols > 1;
+
+		this.box.classList.toggle('multi', multi);
+		this.box.style.setProperty('--cols', String(cols));
+		open.forEach((t, i) => { t.hd.hidden = open.length < 2 || (!multi && i == 0); });
 	}
 
 	layout() {
@@ -448,6 +605,7 @@ class Form {
 			t.hd.hidden = open.length < 2 || open[0] === t;
 		});
 		this.top.hidden = vis.length < 2;
+		this.layoutCols();
 	}
 
 	/* visibility, values and errors */
@@ -510,6 +668,20 @@ class Form {
 		this.o.onchange?.();
 	}
 
+	/* reset all unsaved changes back to the original values */
+	reset() {
+		this.values = Object.assign({}, this.orig);
+		this.dirty.clear();
+		this.fields.forEach((f) => {
+			f.touched = false;
+			f.open = false;
+			f.lb.classList.remove('chg');
+			f.mark(null);
+		});
+		this.sync(true);
+		this.o.onchange?.();
+	}
+
 	/* new values from the router; what the user edited stays */
 	load(values) {
 		let any = false;
@@ -568,9 +740,10 @@ class Form {
 
 	/* natural size over all tabs */
 	measure() {
-		const s = this.box.style, old = this.tabs.map((t) => t.el.hidden);
+		const s = this.box.style, old = this.tabs.map((t) => t.el.hidden), wasMulti = this.box.classList.contains('multi');
 		let w = 0, h = 0;
 
+		this.box.classList.remove('multi');
 		s.position = 'absolute';
 		s.width = 'max-content';
 		s.height = 'auto';
@@ -586,9 +759,16 @@ class Form {
 			t.el.hidden = true;
 		});
 		this.tabs.forEach((t, i) => { t.el.hidden = old[i]; });
+		if (wasMulti) this.box.classList.add('multi');
 		[ 'position', 'width', 'height', 'flex' ].forEach((k) => { s[k] = ''; });
 
 		return { w, h, t: this.top.hidden ? 0 : [].reduce.call(this.bar.children, (a, b) => a + (b.hidden ? 0 : b.scrollWidth + 1), 18) };
+	}
+
+	destroy() {
+		wb.unwatch(this.watcher);
+		this.roBox.disconnect();
+		this.fields.forEach((f) => f.destroy());
 	}
 }
 

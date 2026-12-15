@@ -3,16 +3,20 @@
 'require winbox.icons as icons';
 'require winbox.i18n as i18n';
 
-/* Shared toolkit of the shell and the page frames: settings, popups, menus, tooltips, inputs. */
+/* Shared toolkit of the shell and the page frames: settings, popups, menus, tooltips, inputs, QR. */
 
 const KEY = 'winbox.settings';
 
 const DEFAULTS = {
 	themeMode: 0,             /* 0 auto, 1 dark, 2 light */
+	lang: 'auto',             /* 'auto' | 'en' | 'zh-CN' | 'zh-TW' | 'fr' | 'es' | 'ru' | custom */
 	uiSize: 12, spacingSize: 12,
 	fontWeight: 380, accFontWeightDiff: 50, letterSpacing: 0, fontName: 'Inter',
-	hidePasswords: true, confirmTableRemove: true, tableToolsInToolbar: 0,
-	hasTableColumnSeparator: true, tableRowPadding: 3, resourcePanel: true
+	hidePasswords: true, confirmTableRemove: true, confirmCloseDirty: true,
+	tableToolsInToolbar: 0, hasTableColumnSeparator: true, tableRowPadding: 3,
+	inlineComments: false,    /* false = WinBox ;;; comment row above item, true = Comment column */
+	resourcePanel: true, menuCollapsed: false,
+	resItems: { id: true, model: true, mem: true, hdd: true, cpu: true, temp: true, up: true, time: true }
 };
 
 let settings = load();
@@ -25,7 +29,11 @@ function load() {
 
 	try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
 
-	return Object.assign({}, DEFAULTS, s);
+	const out = Object.assign({}, DEFAULTS, s);
+
+	out.resItems = Object.assign({}, DEFAULTS.resItems, s.resItems || {});
+
+	return out;
 }
 
 const tr = (s) => i18n.tr(s);
@@ -56,7 +64,7 @@ function applySettings() {
 	document.documentElement.setAttribute('data-darkmode', dark);
 }
 
-const changed = () => { applySettings(); watchers.forEach((fn) => fn(settings)); };
+const changed = () => { applySettings(); watchers.slice().forEach((fn) => fn(settings)); };
 
 window.addEventListener('storage', (ev) => {
 	if (ev.key == KEY) {
@@ -66,6 +74,338 @@ window.addEventListener('storage', (ev) => {
 });
 
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', changed);
+
+/* ----------------------------------------------------------- clipboard / IO */
+
+async function copyText(text) {
+	const s = String(text ?? '');
+
+	if (navigator.clipboard?.writeText) {
+		try {
+			await navigator.clipboard.writeText(s);
+
+			return true;
+		}
+		catch (e) {}
+	}
+
+	const ta = E('textarea', { 'style': 'position:fixed;left:-9999px;top:0;opacity:0' });
+
+	ta.value = s;
+	document.body.appendChild(ta);
+	ta.select();
+
+	let ok = false;
+
+	try { ok = document.execCommand('copy'); } catch (e) {}
+
+	ta.remove();
+
+	return ok;
+}
+
+function downloadText(filename, text, mime) {
+	const blob = new Blob([ text ], { type: mime || 'text/plain;charset=utf-8' });
+	const u = URL.createObjectURL(blob), a = E('a', { 'href': u, 'download': filename });
+
+	document.body.appendChild(a);
+	a.click();
+	a.remove();
+	setTimeout(() => URL.revokeObjectURL(u), 2000);
+}
+
+function pickFile(accept) {
+	return new Promise((resolve) => {
+		const i = E('input', { 'type': 'file', 'accept': accept || null });
+
+		i.addEventListener('change', () => resolve(i.files[0] || null));
+		i.click();
+	});
+}
+
+/* -------------------------------------------------------- minimal QR SVG */
+
+/* Byte-mode QR code generator (ECC Level L, versions 1..14) for WireGuard export */
+const QR_EC = [
+	null,
+	[ 19, 7, 1 ], [ 34, 10, 1 ], [ 55, 15, 1 ], [ 80, 20, 1 ], [ 108, 26, 1 ],
+	[ 136, 18, 2 ], [ 156, 20, 2 ], [ 194, 24, 2 ], [ 232, 30, 2 ], [ 274, 18, 4 ],
+	[ 324, 20, 4 ], [ 370, 24, 4 ], [ 428, 26, 4 ], [ 461, 30, 4 ]
+];
+const QR_ALIGN = [
+	null, [], [ 6, 18 ], [ 6, 22 ], [ 6, 26 ], [ 6, 30 ], [ 6, 34 ],
+	[ 6, 22, 38 ], [ 6, 24, 42 ], [ 6, 26, 46 ], [ 6, 28, 50 ],
+	[ 6, 30, 54 ], [ 6, 32, 58 ], [ 6, 34, 62 ], [ 6, 26, 46, 66 ]
+];
+
+function gfMul(a, b) {
+	let r = 0;
+
+	for (let i = 0; i < 8; i++) {
+		if (b & 1) r ^= a;
+
+		const hi = a & 0x80;
+
+		a = (a << 1) & 0xff;
+		if (hi) a ^= 0x1d;
+		b >>= 1;
+	}
+
+	return r;
+}
+
+function rsPoly(deg) {
+	let p = [ 1 ];
+
+	for (let i = 0, root = 1; i < deg; i++) {
+		const next = new Array(p.length + 1).fill(0);
+
+		for (let j = 0; j < p.length; j++) {
+			next[j] ^= p[j];
+			next[j + 1] ^= gfMul(p[j], root);
+		}
+
+		p = next;
+		root = gfMul(root, 2);
+	}
+
+	return p;
+}
+
+function rsRem(data, deg) {
+	const poly = rsPoly(deg), rem = new Array(deg).fill(0);
+
+	for (const b of data) {
+		const f = b ^ rem.shift();
+
+		rem.push(0);
+
+		for (let i = 0; i < deg; i++)
+			rem[i] ^= gfMul(poly[i + 1], f);
+	}
+
+	return rem;
+}
+
+function qrMatrix(text) {
+	const bytes = Array.from(new TextEncoder().encode(String(text)));
+	let ver = 1;
+
+	while (ver < QR_EC.length && bytes.length > QR_EC[ver][0] - (ver < 10 ? 2 : 3))
+		ver++;
+
+	if (ver >= QR_EC.length)
+		return null;
+
+	const [ dataTotal, ecPerBlk, blkCnt ] = QR_EC[ver], size = ver * 4 + 17;
+	const bits = [];
+	const push = (v, n) => { for (let i = n - 1; i >= 0; i--) bits.push((v >> i) & 1); };
+
+	push(4, 4);
+	push(bytes.length, ver < 10 ? 8 : 16);
+	bytes.forEach((b) => push(b, 8));
+	push(0, Math.min(4, dataTotal * 8 - bits.length));
+	while (bits.length % 8) bits.push(0);
+
+	const cw = [];
+
+	for (let i = 0; i < bits.length; i += 8) {
+		let v = 0;
+
+		for (let j = 0; j < 8; j++) v = (v << 1) | bits[i + j];
+		cw.push(v);
+	}
+
+	for (let p = 0; cw.length < dataTotal; p++) cw.push(p & 1 ? 0x11 : 0xec);
+
+	const shortCnt = blkCnt - (dataTotal % blkCnt), shortLen = Math.floor(dataTotal / blkCnt);
+	const blocks = [], ecs = [];
+
+	for (let i = 0, off = 0; i < blkCnt; i++) {
+		const len = shortLen + (i >= shortCnt ? 1 : 0), blk = cw.slice(off, off + len);
+
+		off += len;
+		blocks.push(blk);
+		ecs.push(rsRem(blk, ecPerBlk));
+	}
+
+	const stream = [];
+
+	for (let i = 0; i <= shortLen; i++)
+		for (let b = 0; b < blkCnt; b++)
+			if (i < blocks[b].length) stream.push(blocks[b][i]);
+
+	for (let i = 0; i < ecPerBlk; i++)
+		for (let b = 0; b < blkCnt; b++)
+			stream.push(ecs[b][i]);
+
+	const mod = Array.from({ length: size }, () => new Uint8Array(size));
+	const func = Array.from({ length: size }, () => new Uint8Array(size));
+	const set = (r, c, v) => { if (r >= 0 && c >= 0 && r < size && c < size) { mod[r][c] = v ? 1 : 0; func[r][c] = 1; } };
+
+	const finder = (r, c) => {
+		for (let dy = -1; dy <= 7; dy++)
+			for (let dx = -1; dx <= 7; dx++)
+				set(r + dy, c + dx, dy >= 0 && dy <= 6 && dx >= 0 && dx <= 6 && (dy == 0 || dy == 6 || dx == 0 || dx == 6 || (dy >= 2 && dy <= 4 && dx >= 2 && dx <= 4)));
+	};
+
+	finder(0, 0);
+	finder(0, size - 7);
+	finder(size - 7, 0);
+
+	for (let i = 8; i < size - 8; i++) {
+		set(6, i, (i & 1) == 0);
+		set(i, 6, (i & 1) == 0);
+	}
+
+	const al = QR_ALIGN[ver];
+
+	for (const r of al)
+		for (const c of al)
+			if (!func[r][c])
+				for (let dy = -2; dy <= 2; dy++)
+					for (let dx = -2; dx <= 2; dx++)
+						set(r + dy, c + dx, Math.max(Math.abs(dx), Math.abs(dy)) != 1);
+
+	/* reserve format info & dark module */
+	for (let i = 0; i <= 8; i++) {
+		if (i != 6) { set(8, i, 0); set(i, 8, 0); }
+		if (i < 8) { set(8, size - 1 - i, 0); set(size - 1 - i, 8, 0); }
+	}
+	set(size - 8, 8, 1);
+
+	/* version info for v >= 7 (BCH 18,6) */
+	if (ver >= 7) {
+		let rem = ver << 12;
+
+		for (let i = 5; i >= 0; i--)
+			if (rem & (1 << (i + 12)))
+				rem ^= 0x1f25 << i;
+
+		const vbits = (ver << 12) | rem;
+
+		for (let i = 0; i < 18; i++) {
+			const b = (vbits >> i) & 1, a = Math.floor(i / 3), d = size - 11 + (i % 3);
+
+			set(a, d, b);
+			set(d, a, b);
+		}
+	}
+
+	/* place data bits */
+	let bitIdx = 0;
+
+	for (let right = size - 1; right >= 1; right -= 2) {
+		if (right == 6) right = 5;
+
+		const up = (((size - 1 - right) >> 1) & 1) == 0;
+
+		for (let s = 0; s < size; s++) {
+			const r = up ? size - 1 - s : s;
+
+			for (let j = 0; j < 2; j++) {
+				const c = right - j;
+
+				if (!func[r][c]) {
+					const b = bitIdx < stream.length * 8 ? (stream[bitIdx >> 3] >> (7 - (bitIdx & 7))) & 1 : 0;
+
+					mod[r][c] = b;
+					bitIdx++;
+				}
+			}
+		}
+	}
+
+	/* apply mask 0: (r + c) % 2 == 0, format bits for ECC-L (01) + mask 0 (000) */
+	const maskFn = [
+		(r, c) => (r + c) % 2 == 0, (r) => r % 2 == 0, (r, c) => c % 3 == 0, (r, c) => (r + c) % 3 == 0,
+		(r, c) => (Math.floor(r / 2) + Math.floor(c / 3)) % 2 == 0,
+		(r, c) => (r * c) % 2 + (r * c) % 3 == 0,
+		(r, c) => ((r * c) % 2 + (r * c) % 3) % 2 == 0,
+		(r, c) => ((r + c) % 2 + (r * c) % 3) % 2 == 0
+	];
+	let bestMask = 0, bestPen = 1e9;
+
+	for (let m = 0; m < 8; m++) {
+		let pen = 0, dark = 0;
+
+		for (let r = 0; r < size; r++) {
+			let run = 1, prev = -1;
+
+			for (let c = 0; c < size; c++) {
+				const v = func[r][c] ? mod[r][c] : (mod[r][c] ^ (maskFn[m](r, c) ? 1 : 0));
+
+				dark += v;
+				if (v == prev) { if (++run == 5) pen += 3; else if (run > 5) pen++; }
+				else { run = 1; prev = v; }
+			}
+		}
+
+		pen += Math.abs(Math.round(dark * 100 / (size * size)) - 50) * 2;
+		if (pen < bestPen) { bestPen = pen; bestMask = m; }
+	}
+
+	for (let r = 0; r < size; r++)
+		for (let c = 0; c < size; c++)
+			if (!func[r][c] && maskFn[bestMask](r, c))
+				mod[r][c] ^= 1;
+
+	/* format info (ECC L = 01, BCH 15,5) */
+	const dataFmt = (1 << 3) | bestMask;
+	let rem = dataFmt << 10;
+
+	for (let i = 4; i >= 0; i--)
+		if (rem & (1 << (i + 10)))
+			rem ^= 0x537 << i;
+
+	const fbits = ((dataFmt << 10) | rem) ^ 0x5412;
+
+	for (let i = 0; i <= 5; i++) set(8, i, (fbits >> (14 - i)) & 1);
+	set(8, 7, (fbits >> 8) & 1);
+	set(8, 8, (fbits >> 7) & 1);
+	set(7, 8, (fbits >> 6) & 1);
+	for (let i = 9; i < 15; i++) set(14 - i, 8, (fbits >> (14 - i)) & 1);
+	for (let i = 0; i < 8; i++) set(8, size - 1 - i, (fbits >> i) & 1);
+	for (let i = 8; i < 15; i++) set(size - 15 + i, 8, (fbits >> i) & 1);
+
+	return mod;
+}
+
+function qrSvg(text, px) {
+	const m = qrMatrix(text);
+
+	if (!m)
+		return null;
+
+	const n = m.length, q = 3, full = n + q * 2, NS = 'http://www.w3.org/2000/svg';
+	let d = '';
+
+	for (let r = 0; r < n; r++)
+		for (let c = 0; c < n; c++)
+			if (m[r][c])
+				d += 'M%d %dh1v1h-1z'.format(c + q, r + q);
+
+	const svg = document.createElementNS(NS, 'svg');
+
+	svg.setAttribute('viewBox', '0 0 %d %d'.format(full, full));
+	svg.setAttribute('width', px || 200);
+	svg.setAttribute('height', px || 200);
+	svg.setAttribute('shape-rendering', 'crispEdges');
+
+	const bg = document.createElementNS(NS, 'rect');
+
+	bg.setAttribute('width', full);
+	bg.setAttribute('height', full);
+	bg.setAttribute('fill', '#fff');
+
+	const p = document.createElementNS(NS, 'path');
+
+	p.setAttribute('d', d);
+	p.setAttribute('fill', '#000');
+	svg.append(bg, p);
+
+	return svg;
+}
 
 /* ------------------------------------------------------------------ pop-ups */
 
@@ -193,7 +533,7 @@ function menu(x, y, items) {
 		el.appendChild(E('div', {
 			'class': it.enabled === false ? 'off' : '',
 			'click': () => { self.close(); it.click(); }
-		}, [ it.text ]));
+		}, [ it.icon ? icons.icon(it.icon, 's12 ' + (it.icls || '')) : '', E('span', {}, [ it.text ]), it.shortcut ? E('span', { 'class': 'sc' }, [ it.shortcut ]) : '' ]));
 	});
 
 	document.body.appendChild(el);
@@ -372,7 +712,7 @@ function combo(o) {
 		const cv = document.createElement('canvas').getContext('2d'), cs = getComputedStyle(document.body);
 
 		cv.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
-		el.style.width = Math.ceil(Math.max(...el.items.map((i) => cv.measureText(i.text).width)) * 1.04 + 34) + 'px';
+		el.style.width = Math.ceil(Math.max(40, ...el.items.map((i) => cv.measureText(i.text).width)) * 1.04 + 34) + 'px';
 	}
 
 	const pick = (it) => {
@@ -391,15 +731,18 @@ function combo(o) {
 
 	const fill = (filter) => {
 		const box = E('div');
-
 		const icon = el.items.some((i) => i.icon);
 
 		list = el.items.filter((i) => !filter || (i.text + ' ' + (i.desc || '')).toLowerCase().includes(filter.toLowerCase()));
 		list.forEach((it) => {
 			const row = E('div', { 'class': 'itm' + (it.value === el.value ? ' sel' : ''), 'click': () => pick(it) }, [ it.icon ? icons.icon(it.icon, 's12 ' + (it.icls || '')) : icon ? E('span', { 'class': 'noic' }) : '', E('span', {}, [ it.text ]), it.desc ? E('span', { 'class': 'ds' }, [ it.desc ]) : '' ]);
 
-			if (it.button)
-				row.appendChild(btn(Object.assign({}, it.button, { cls: 'flat', click: (ev) => { ev.stopPropagation(); pop.close(); it.button.click(); } })));
+			if (it.buttons || it.button) {
+				const bs = E('span', { 'class': 'bs' });
+
+				[].concat(it.buttons || it.button).forEach((bt) => bt && bs.appendChild(btn(Object.assign({}, bt, { cls: 'flat', click: (ev) => { ev.stopPropagation(); pop.close(); bt.click(); } }))));
+				row.appendChild(bs);
+			}
 
 			box.appendChild(row);
 		});
@@ -514,7 +857,7 @@ function combo(o) {
 	return el;
 }
 
-/* dialog({ title, body, buttons: [{ text, cls, value, click }], sticky }) -> Promise */
+/* dialog({ title, body, buttons: [{ text, cls, value, click }], enter, sticky }) -> Promise */
 function dialog(o) {
 	return new Promise((resolve) => {
 		const done = (v) => { ov.remove(); api.ondialog(-1); document.removeEventListener('keydown', key, true); resolve(v); };
@@ -523,7 +866,7 @@ function dialog(o) {
 			{ text: o.ok || tr('OK'), cls: 'accent', value: true, focus: true }
 		];
 		const key = (ev) => {
-			if (ev.key == 'Enter' && o.enter && ev.target.matches('input')) {
+			if (ev.key == 'Enter' && o.enter && ev.target.matches('input') && !ev.defaultPrevented) {
 				ev.preventDefault();
 				ev.stopPropagation();
 				done(true);
@@ -535,20 +878,47 @@ function dialog(o) {
 				done(false);
 			}
 		};
-		const ov = E('div', { 'class': 'wbov' }, [
-			E('div', { 'class': 'wbdlg', 'role': 'dialog', 'aria-modal': 'true' }, [
-				E('div', { 'class': 't' }, [ o.title || tr('Confirmation needed') ]),
-				E('div', { 'class': 'c' }, [].concat(o.body)),
-				E('div', { 'class': 'b' }, buttons.map((b) => {
-					const el = btn({ text: b.text, cls: 'w64 ' + (b.cls || ''), click: () => b.click ? b.click(done) : done(b.value) });
-
-					if (b.focus)
-						el.setAttribute('autofocus', '');
-
-					return el;
-				}))
-			])
+		const title = E('div', { 'class': 't' }, [
+			E('span', {}, [ o.title || tr('Confirmation needed') ]),
+			btn({ icon: 'close', cls: 'flat', title: tr('Close'), click: () => done(false) })
 		]);
+		const dlg = E('div', { 'class': 'wbdlg', 'role': 'dialog', 'aria-modal': 'true' }, [
+			title,
+			E('div', { 'class': 'c' }, [].concat(o.body)),
+			E('div', { 'class': 'b' }, buttons.map((b) => {
+				const el = btn({ text: b.text, cls: 'w64 ' + (b.cls || ''), click: () => b.click ? b.click(done) : done(b.value) });
+
+				if (b.focus)
+					el.setAttribute('autofocus', '');
+
+				return el;
+			}))
+		]);
+
+		/* dialogs can be moved by dragging their title bar */
+		let drag = null;
+
+		title.addEventListener('pointerdown', (ev) => {
+			if (ev.button || ev.target.closest('button'))
+				return;
+
+			const r = dlg.getBoundingClientRect();
+
+			drag = { px: ev.clientX, py: ev.clientY, x: r.left, y: r.top };
+			title.setPointerCapture(ev.pointerId);
+		});
+		title.addEventListener('pointermove', (ev) => {
+			if (!drag)
+				return;
+
+			dlg.style.position = 'fixed';
+			dlg.style.left = clamp(drag.x + ev.clientX - drag.px, 0, Math.max(0, innerWidth - dlg.offsetWidth)) + 'px';
+			dlg.style.top = clamp(drag.y + ev.clientY - drag.py, 0, Math.max(0, innerHeight - dlg.offsetHeight)) + 'px';
+		});
+		title.addEventListener('pointerup', () => { drag = null; });
+		title.addEventListener('pointercancel', () => { drag = null; });
+
+		const ov = E('div', { 'class': 'wbov' }, [ dlg ]);
 
 		closePopups();
 		document.body.appendChild(ov);
@@ -558,8 +928,21 @@ function dialog(o) {
 	});
 }
 
+function saveSettings() {
+	const diff = {};
+
+	for (const k in DEFAULTS)
+		if (JSON.stringify(settings[k]) !== JSON.stringify(DEFAULTS[k]))
+			diff[k] = settings[k];
+
+	try { localStorage.setItem(KEY, JSON.stringify(diff)); } catch (e) {}
+
+	changed();
+}
+
 const api = {
-	tr, clamp, btn, radio, toggle, slider, combo, dialog, popup, menu, tip, showTip, hideTip, closePopups,
+	tr, i18n, clamp, btn, radio, toggle, slider, combo, dialog, popup, menu, tip, showTip, hideTip, closePopups,
+	copyText, downloadText, pickFile, qrSvg, qrMatrix,
 	icon: (n, c) => icons.icon(n, c),
 	hasIcon: (n) => icons.has(n),
 
@@ -568,19 +951,27 @@ const api = {
 
 	set(key, value) {
 		settings[key] = value;
+		saveSettings();
+	},
 
-		const diff = {};
+	resetSettings() {
+		settings = Object.assign({}, DEFAULTS, { resItems: Object.assign({}, DEFAULTS.resItems) });
+		saveSettings();
+	},
+
+	importSettings(obj) {
+		if (!obj || typeof(obj) != 'object')
+			return;
 
 		for (const k in DEFAULTS)
-			if (settings[k] !== DEFAULTS[k])
-				diff[k] = settings[k];
+			if (k in obj)
+				settings[k] = k == 'resItems' ? Object.assign({}, DEFAULTS.resItems, obj[k]) : obj[k];
 
-		try { localStorage.setItem(KEY, JSON.stringify(diff)); } catch (e) {}
-
-		changed();
+		saveSettings();
 	},
 
 	watch(fn) { watchers.push(fn); },
+	unwatch(fn) { const i = watchers.indexOf(fn); if (i >= 0) watchers.splice(i, 1); },
 	apply: applySettings,
 
 	store(key, value) {

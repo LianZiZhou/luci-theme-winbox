@@ -857,8 +857,8 @@ function scan() {
 
 	$$('#view h2, #view .cbi-section > h3, .modal .cbi-section > h3').forEach((h) => h.classList.toggle('wb-dup', titles.includes(h.textContent.trim())));
 
-	if (!wb.settings.hidePasswords)
-		$$('#view input[type="password"], .modal input[type="password"]').forEach((i) => i.type = 'text');
+	$$('#view input[type="password"], .modal input[type="password"]').forEach((i) => { i.dataset.wbPw = '1'; });
+	$$('#view input[data-wb-pw], .modal input[data-wb-pw]').forEach((i) => { i.type = wb.settings.hidePasswords ? 'password' : 'text'; });
 
 	quiet();
 	chain();
@@ -1007,6 +1007,7 @@ document.addEventListener('keyup', (ev) => host.keyup?.(ev));
 return baseclass.extend({
 	__init__() {
 		window.WB.setClient(host.client());
+		wb.watch(() => $$('#view input[data-wb-pw], .modal input[data-wb-pw]').forEach((i) => { i.type = wb.settings.hidePasswords ? 'password' : 'text'; }));
 
 		ui.menu.load().then(() => {});
 		queue();

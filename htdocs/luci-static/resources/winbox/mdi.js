@@ -192,12 +192,12 @@ class Win {
 		let st = null;
 
 		this.head.addEventListener('pointerdown', (ev) => {
-			if (ev.button || this.expanded || ev.target.closest('button, a'))
+			if (ev.button || ev.target.closest('button, a'))
 				return;
 
 			const r = this.rect();
 
-			st = { px: ev.clientX, py: ev.clientY, x: r.x, y: r.y, on: false };
+			st = { px: ev.clientX, py: ev.clientY, x: r.x, y: r.y, exp: this.expanded, on: false };
 			this.head.setPointerCapture(ev.pointerId);
 		});
 
@@ -206,10 +206,26 @@ class Win {
 				return;
 
 			if (!st.on) {
-				if (Math.abs(ev.clientX - st.px) + Math.abs(ev.clientY - st.py) < 3)
+				if (Math.abs(ev.clientX - st.px) + Math.abs(ev.clientY - st.py) < 4)
 					return;
 
 				st.on = true;
+
+				/* dragging a maximized window restores it under the cursor */
+				if (st.exp) {
+					const hostR = this.host.getBoundingClientRect();
+					const ratio = (ev.clientX - hostR.left) / Math.max(1, hostR.width);
+
+					this.toggle(false);
+
+					const r = this.rect();
+
+					st.x = Math.max(0, Math.round(ev.clientX - hostR.left - r.w * ratio));
+					st.y = Math.max(0, Math.round(ev.clientY - hostR.top - 12));
+					st.px = ev.clientX;
+					st.py = ev.clientY;
+				}
+
 				this.centered = false;
 				this.o.ondrag?.(true);
 			}
@@ -221,8 +237,10 @@ class Win {
 
 		const end = () => {
 			if (st?.on) {
-				this.m.x = Math.max(0, this.m.x);
-				this.m.y = Math.max(0, this.m.y);
+				const l = this.limits();
+
+				this.m.x = Math.max(0, Math.min(this.m.x, l.w - 30));
+				this.m.y = Math.max(0, Math.min(this.m.y, l.h - 30));
 				this.o.ondrag?.(false);
 				this.layout();
 				this.o.onchange?.(this);

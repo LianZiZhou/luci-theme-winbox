@@ -1,134 +1,204 @@
 'use strict';
 'require baseclass';
+'require winbox.lang_zh_cn as zhCN';
+'require winbox.lang_zh_tw as zhTW';
+'require winbox.lang_fr as fr';
+'require winbox.lang_es as es';
+'require winbox.lang_ru as ru';
 
-/* Strings LuCI itself does not translate. Anything missing here falls back to LuCI's catalogue. */
+/*
+ * Extensible multi-language i18n engine for luci-theme-winbox.
+ *
+ * Built-in locales: en, zh-CN, zh-TW, fr, es, ru.
+ * Extension API (also exposed as wb.i18n and window.WB.i18n):
+ *   register(code, { name, nativeName, aliases, strings })  - register or extend a locale
+ *   locales()                                               - list registered locales
+ *   locale()                                                - active resolved locale code
+ *   setting()                                               - configured locale ('auto' or code)
+ *   setLocale(code)                                         - switch locale and persist
+ *   exportTemplate()                                        - export JSON template for translators
+ *   importPack(obj)                                         - import & persist a custom JSON pack
+ *   removePack(code)                                        - remove a custom imported pack
+ *   tr(key)                                                 - translate a string
+ */
 
-const HANS = {
-	'Workspace:': '工作区:', 'Opened windows': '已打开的窗口', 'Menu search': '菜单搜索', 'Results:': '结果:', 'Undo': '撤销', 'Redo': '重做', 'Safe Mode': '安全模式', 'Disconnect': '断开连接',
-	'Open new WinBox window': '打开新的 WinBox 窗口', 'Settings': '设置', 'Shortcuts': '快捷键', 'About': '关于', 'Quit': '退出', 'Close All': '全部关闭', 'Close All Windows': '关闭所有窗口', 'Close': '关闭',
-	'Expand': '展开', 'Restore': '还原', 'Open new internal window': '打开新的内部窗口', 'Confirmation needed': '需要确认', 'Cancel': '取消', 'OK': '确定', 'Apply': '应用', 'Update': '更新', 'Disable': '禁用',
-	'Enable': '启用', 'Remove': '移除', 'New': '新建', 'Open': '打开', 'Find': '查找', 'Find text': '查找文本', 'Filter': '筛选', 'Next': '下一个', 'Previous': '上一个', 'Open row': '打开行', 'Actions': '操作',
-	'Configuration': '配置', 'More': '更多', 'Table settings': '表格设置', 'Columns': '列', 'Table tools position': '表格工具位置', 'Auto': '自动', 'Right panel': '右侧面板', 'Toolbar': '工具栏',
-	'Collapse tools': '收起工具', 'Expand tools': '展开工具', 'Live': '实时', 'Paused': '已暂停', 'Do not ask again': '不再询问', 'Do you want to delete "%s" ?': '确定要删除“%s”吗?', 'no item found...': '没有匹配项...',
-	'No entries': '没有条目', 'Reset column widths': '重置列宽', 'contains': '包含', 'contains not': '不包含', 'is': '等于', 'is not': '不等于', 'in': '属于', 'not in': '不属于', 'Any column': '任意列', 'Add': '添加',
-	'Table & forms': '表格与表单', 'Hide password': '隐藏密码', 'Replace characters with asterisk.': '用星号代替密码字符。', 'Table column separator': '表格列分隔线', 'Add border between table columns.': '在表格各列之间显示边线。',
-	'Confirm item removal': '删除前确认', 'Ask for confirmation before removing items from tables.': '从表格删除条目前先询问。', 'Table row height': '表格行高', 'Adjust row\'s vertical padding.': '调整行的上下内边距。',
-	'Display & panels': '显示与面板', 'Theme': '主题', 'Dark': '深色', 'Light': '浅色', 'Resource panel': '资源面板', 'Router status information in footer.': '在底部显示路由器状态。', 'Interface': '接口',
-	'GUI font': '界面字体', 'Font used in interface': '界面使用的字体', 'Regular': '常规', 'Bold': '加粗', 'Spacing': '间距', 'GUI scaling': '界面缩放', 'Open settings': '打开设置', 'Reset': '重置', 'Global zoom': '全局缩放',
-	'UI size': '界面大小', 'Save': '保存', 'New Workspace': '新建工作区', 'Workspace name': '工作区名称', 'Delete': '删除', 'Keyboard shortcuts': '键盘快捷键', 'Application': '应用程序', 'Zoom in': '放大', 'Zoom out': '缩小',
-	'Zoom reset': '重置缩放', 'Toggle fullscreen': '切换全屏', 'Workspace': '工作区', 'Close active window': '关闭当前窗口', 'Switch active window': '切换窗口', 'Switch active window backwards': '反向切换窗口',
-	'Next tab in active window': '当前窗口的下一个标签', 'Previous tab in active window': '当前窗口的上一个标签', 'Table': '表格', 'Select all rows': '全选', 'Add new item': '新建条目', 'Remove selected rows': '删除选中行',
-	'Enable selected rows': '启用选中行', 'Disable selected rows': '禁用选中行', 'Open current row': '打开当前行', 'Reload': '重新加载', 'Move cursor to bottom': '移到末行', 'Move cursor to top': '移到首行',
-	'Move cursor page down': '向下翻页', 'Move cursor page up': '向上翻页', 'Multi column sort': '多列排序', 'Click': '单击', 'Open new terminal window': '打开新终端窗口', 'Memory Free/Used/Total:': '内存 空闲/已用/总计:',
-	'Uptime:': '运行时间:', 'Date:': '日期:', 'Connection lost!': '连接已断开!', 'Reconnecting in %d sec.': '%d 秒后重新连接。', 'Reconnecting...': '正在重新连接...', 'Try Now': '立即重试', 'Connect to': '连接到',
-	'Login': '用户名', 'Password': '密码', 'Connect': '连接', 'Saved': '已保存', 'Save to list': '保存到列表', 'Address': '地址', 'User': '用户', 'Comment': '备注', 'wrong username or password': '用户名或密码错误',
-	'%d unsaved changes': '%d 项未应用的修改', 'Review changes': '查看修改', 'Revert': '还原', 'Pending changes are staged on the router but not active yet.': '修改已暂存在路由器上，尚未生效。', 'Action failed': '操作失败',
-	'There is no password set on this router.': '此路由器尚未设置密码。', 'Set password': '设置密码', 'Do you really want to disconnect?': '确定要断开连接吗?', 'Documentation': '文档', 'Forum': '论坛',
-	'Loading...': '正在加载...', 'Terminal': '终端', 'Zone': '区域', 'Device': '设备', 'Name': '名称', 'Type': '类型', 'Discard unsaved changes in this window?': '放弃此窗口中未保存的修改?', 'Hide': '隐藏', 'Menu': '菜单',
-	'Select All': '全选', 'The router was unreachable after the change, the previous configuration has been restored.': '修改后路由器无法访问，已恢复为之前的配置。', 'required': '必填', 'number': '数字',
-	'IPv4 address': 'IPv4 地址', 'IPv6 address': 'IPv6 地址', 'IP address': 'IP 地址', 'address/prefix, for example 192.168.1.1/24': '地址/前缀，例如 192.168.1.1/24',
-	'address/prefix, for example fd00::1/64': '地址/前缀，例如 fd00::1/64', 'address/prefix': '地址/前缀', 'IPv4 address or network': 'IPv4 地址或网段', 'IPv6 address or network': 'IPv6 地址或网段',
-	'IP address or network': 'IP 地址或网段', 'IP address, network or range, "!" negates': 'IP 地址、网段或范围，“!”表示取反', 'MAC address': 'MAC 地址', 'port number': '端口号',
-	'port or range, for example 8000-8080': '端口或范围，例如 8000-8080', 'host name or address': '主机名或地址', 'letters, digits and "-"': '字母、数字和“-”', 'letters, digits and "_"': '字母、数字和“_”',
-	'up to 15 letters, digits and "_"': '最多 15 个字母、数字或“_”', 'up to 11 letters, digits and "_"': '最多 11 个字母、数字或“_”', 'interface name, up to 15 characters': '接口名，最多 15 个字符',
-	'base64 key': 'Base64 密钥', 'time, for example 12h': '时间，例如 12h', 'yes': '是', 'no': '否', 'Edit': '编辑', 'add': '添加', 'change': '修改', 'remove': '移除', 'enable': '启用', 'disable': '禁用',
-	'comment': '备注', 'move': '移动', 'lookup': '查表', 'disabled': '禁用', 'enabled': '启用', 'auto': '自动', 'default': '默认', 'unknown': '未知', 'none': '无', 'any': '任意', 'always': '总是', 'never': '永不',
-	'allowed': '允许', 'normal': '正常', 'high': '高', 'very high': '很高', 'hidden': '隐藏', 'running': '运行中', 'stopped': '已停止', 'pending': '等待中', 'slave': '从属', 'dynamic': '动态', 'server': '服务器',
-	'relay': '中继', 'hybrid': '混合', 'new': '新建', 'done': '完成', 'debug': '调试', 'info': '信息', 'notice': '注意', 'warning': '警告', 'error': '错误', 'critical': '严重', 'alert': '警报', 'emergency': '紧急',
-	'off': '关闭', 'failed': '失败', 'timeout': '超时', 'link ok': '已连接', 'no link': '未连接', 'with public prefix': '有公网前缀时', 'already in use': '已被使用', 'bound': '已分配', 'waiting': '等待',
-	'make static': '设为静态', 'make fixed': '设为静态', 'DNS cache flushed': 'DNS 缓存已清空', 'entries': '条', 'IPv4 and IPv6': 'IPv4 和 IPv6', 'rate, for example 10/second': '速率，例如 10/second',
-	'this router': '本路由器', 'inbound': '入站', 'outbound': '出站', 'zone setting': '区域设置', 'all CPUs': '所有 CPU', 'at most 32 bytes': '最多 32 字节', '8 to 63 characters': '8 到 63 个字符',
-	'4 hexadecimal digits': '4 位十六进制数', 'allow listed only': '仅允许列表内', 'allow all except listed': '禁止列表内', 'reachable': '可达', 'stale': '过期', 'delay': '延迟', 'probe': '探测', 'incomplete': '不完整',
-	'permanent': '永久', 'noarp': '无 ARP', 'directory': '目录', 'file': '文件', 'link': '链接', 'General': '常规', 'Advanced': '高级', 'Extra': '附加', 'Statistics': '统计', 'Status': '状态', 'Traffic': '流量',
-	'Network': '网络', 'Addresses': '地址', 'MAC Address': 'MAC 地址', 'MAC Addresses': 'MAC 地址', 'Host': '主机', 'Hosts': '主机', 'Make Static': '设为静态', 'IPv6 Neighbors': 'IPv6 邻居',
-	'Dst. Address': '目标地址', 'Src. Address': '源地址', 'Src. Port': '源端口', 'Dst. Port': '目标端口', 'Src. Zone': '源区域', 'Dst. Zone': '目标区域', 'Src. Host': '源主机', 'Src. MAC Address': '源 MAC 地址',
-	'Gateway': '网关', 'Distance': '距离', 'Routing Table': '路由表', 'Pref. Source': '首选源地址', 'On Link': '直连网关',
-	'The gateway is reachable even if it does not match any interface prefix': '网关不在接口网段内时也视为可达', 'Protocol': '协议', 'Routing Rule': '路由规则', 'Route': '路由', 'IPv6 Route': 'IPv6 路由',
-	'Priority': '优先级', 'In. Interface': '入接口', 'Out. Interface': '出接口', 'Firewall Mark': '防火墙标记', 'Invert Match': '反向匹配', 'Action': '动作', 'Lookup Table': '查询表', 'Jump to Rule': '跳转到规则',
-	'Suppress Prefix Length': '抑制前缀长度', 'Routes': '路由', 'IPv6 Routes': 'IPv6 路由', 'Rules': '规则', 'Family': '地址族', 'IPv4 Rule': 'IPv4 规则', 'IPv6 Rule': 'IPv6 规则', 'DHCP Server': 'DHCP 服务器',
-	'Pool Start': '起始偏移', 'Offset of the first leased address from the network address': '第一个可分配地址相对网络地址的偏移', 'Pool Size': '地址数量', 'Address Pool': '地址池', 'Lease Time': '租期',
-	'Dynamic Leases': '动态分配', 'Off: serve only clients with a static lease': '关闭后只为有静态租约的客户端服务', 'Force': '强制',
-	'Serve this network even if another DHCP server is detected': '检测到其他 DHCP 服务器时仍然提供服务', 'Netmask': '子网掩码', 'DHCP Options': 'DHCP 选项',
-	'For example "6,192.168.2.1,192.168.2.2" announces other DNS servers': '例如“6,192.168.2.1,192.168.2.2”可下发其他 DNS 服务器', 'Router Advertisement': '路由通告', 'DHCPv6 Server': 'DHCPv6 服务器',
-	'NDP Proxy': 'NDP 代理', 'RA Flags': 'RA 标志', 'Default Router': '默认路由器', 'DNS Servers': 'DNS 服务器', 'DNS Search Domains': 'DNS 搜索域', 'Designated Master': '指定主接口', 'DHCP Lease': 'DHCP 租约',
-	'Hostname': '主机名', 'Add DNS Record': '添加 DNS 记录', 'Tags': '标签', 'IPv6 Suffix': 'IPv6 后缀', 'Active Address': '当前地址', 'Expires After': '剩余时间', 'DHCP Settings': 'DHCP 设置',
-	'Authoritative': '唯一授权', 'Sequential Addresses': '顺序分配', 'Hand out addresses in order, starting with the lowest free one': '从最小的空闲地址开始按顺序分配', 'Max Leases': '最大租约数', 'Lease File': '租约文件',
-	'Use /etc/ethers': '使用 /etc/ethers', 'Log': '日志', 'TFTP Server': 'TFTP 服务器', 'Root Directory': '根目录', 'Boot File': '启动文件', 'Leases': '租约', 'IPv6 Leases': 'IPv6 租约', 'DNS Record': 'DNS 记录',
-	'MX Exchange': 'MX 主机', 'MX Preference': 'MX 优先级', 'Target': '目标', 'Port': '端口', 'Weight': '权重', 'DNS Static': '静态 DNS', 'DNS Settings': 'DNS 设置', 'Static': '静态记录', 'Flush Cache': '清空缓存',
-	'Servers': '服务器', 'Server': '服务器', 'Upstream servers. "/example.com/192.168.2.1" forwards only one domain': '上游服务器。“/example.com/192.168.2.1”只转发一个域名', 'Dynamic Servers': '动态服务器',
-	'Use Peer DNS': '使用对端 DNS', 'Use the servers received from the provider': '使用运营商下发的服务器', 'Cache Size': '缓存大小', 'Min TTL': '最小 TTL', 'Max TTL': '最大 TTL', 'Local Domain': '本地域名',
-	'Local Server': '本地服务器', '"/ads.example.com/0.0.0.0" answers a whole domain with one address': '“/ads.example.com/0.0.0.0”把整个域名解析为一个地址', 'Rebind Protection': '重绑定保护',
-	'Discard answers with private addresses from upstream servers': '丢弃上游返回的私有地址', 'Allow Localhost': '允许本机地址', 'Domain Whitelist': '域名白名单', 'Domain Required': '必须带域名',
-	'Filter Private Lookups': '过滤私有地址反查', 'Filter IPv6 Answers': '过滤 IPv6 记录', 'Filter IPv4 Answers': '过滤 IPv4 记录', 'No Negative Cache': '不缓存否定结果', 'Query All Servers': '查询所有服务器',
-	'Strict Order': '严格顺序', 'Query Port': '查询端口', 'Max UDP Packet Size': '最大 UDP 包长', 'Max Concurrent Queries': '最大并发查询', 'Local Service Only': '仅服务本地',
-	'Answer only hosts of directly connected networks': '只应答直连网段的主机', 'Listen Interfaces': '监听接口', 'Exclude Interfaces': '排除接口', 'Additional Hosts Files': '附加 hosts 文件', 'Log Queries': '记录查询',
-	'Bytes': '字节', 'Packets': '数据包', 'Rate': '速率', 'Packet Rate': '包速率', 'Limit': '限速', 'Burst': '突发', 'Start Time': '开始时间', 'Stop Time': '结束时间', 'Start Date': '开始日期', 'Stop Date': '结束日期',
-	'Week Days': '星期', 'Time in UTC': '使用 UTC 时间', 'Firewall Rule': '防火墙规则', 'Chain': '链', 'ICMP Type': 'ICMP 类型', 'Address List': '地址列表', 'Address Lists': '地址列表', 'Direction': '方向',
-	'Packet Mark': '数据包标记', 'Connection Helper': '连接助手', 'New Packet Mark': '新数据包标记', 'New DSCP': '新 DSCP', 'Helper': '助手', 'Log Prefix': '日志前缀', 'Port Forward': '端口转发', 'In. Zone': '入区域',
-	'Port on the router that is forwarded': '路由器上被转发的端口', 'To Zone': '到区域', 'To Address': '到地址', 'Empty redirects to the router itself': '留空则重定向到路由器自身', 'To Port': '到端口', 'Hairpin NAT': 'NAT 回流',
-	'Make the forward reachable from the local network through the public address': '让内网也能通过公网地址访问此转发', 'Hairpin Source': '回流源地址', 'Source NAT': '源 NAT', 'Out. Zone': '出区域', 'Out. Device': '出设备',
-	'Firewall Zone': '防火墙区域', 'Interfaces': '接口', 'Input': '入站', 'Output': '出站', 'Forward': '转发', 'Between interfaces of this zone': '本区域各接口之间', 'Masquerade': '伪装', 'Clamp TCP MSS': '钳制 TCP MSS',
-	'Forward to': '转发到', 'Devices': '设备', 'Subnets': '子网', 'IPv6 Masquerade': 'IPv6 伪装', 'Masquerade Src. Address': '伪装源地址', 'Masquerade Dst. Address': '伪装目标地址',
-	'Force Connection Tracking': '强制连接跟踪', 'Automatic Helpers': '自动助手', 'Log Limit': '日志限速', 'Match': '匹配', 'Entries': '条目', 'Load File': '载入文件', 'Timeout': '超时', 'Max Entries': '最大条目数',
-	'Firewall Settings': '防火墙设置', 'SYN Flood Protection': 'SYN 洪水防护', 'Drop Invalid Packets': '丢弃无效数据包', 'FastTrack (Software)': '快速转发（软件）',
-	'Software flow offloading: established connections bypass the firewall': '软件流量分载：已建立的连接绕过防火墙', 'FastTrack (Hardware)': '快速转发（硬件）', 'Firewall': '防火墙', 'Filter Rules': '过滤规则',
-	'To Addresses': '到地址', 'To Ports': '到端口', 'Zones': '区域', 'Connections': '连接', 'SSH Service': 'SSH 服务', 'Password Login': '密码登录', 'Root Password Login': 'root 密码登录', 'Gateway Ports': '网关端口',
-	'Remote hosts may connect to forwarded ports': '远程主机可以连接被转发的端口', 'Web Service': '网页服务', 'HTTP Listen': 'HTTP 监听', 'HTTPS Listen': 'HTTPS 监听', 'Redirect to HTTPS': '跳转到 HTTPS',
-	'Private Address Filter': '私有地址过滤', 'Reject requests from public addresses': '拒绝来自公网地址的请求', 'Script Timeout': '脚本超时', 'Network Timeout': '网络超时', 'Max Requests': '最大请求数',
-	'Max Connections': '最大连接数', 'Certificate': '证书', 'Private Key': '私钥', 'IP Services': 'IP 服务', 'Services': '服务', 'Available From': '可访问来源', 'Daemon': '守护进程', 'Enabled': '已启用', 'Stop': '停止',
-	'Start': '启动', 'Generate': '生成', 'Set': '设置', 'Unset': '取消设置', 'Tx': '发送', 'Rx': '接收', 'Tx Packet (p/s)': '发送 (包/秒)', 'Rx Packet (p/s)': '接收 (包/秒)', 'Tx Bytes': '已发送', 'Rx Bytes': '已接收',
-	'Tx Packet': '发送包', 'Rx Packet': '接收包', 'Drops': '丢弃', 'Errors': '错误', 'Tx/Rx Rate': '发送/接收速率', 'Tx/Rx Packet Rate': '发送/接收包速率', 'Tx/Rx Bytes': '发送/接收字节', 'Tx/Rx Packets': '发送/接收包数',
-	'Tx/Rx Drops': '发送/接收丢弃', 'Tx/Rx Errors': '发送/接收错误', 'Mode': '模式', 'Ports': '端口', 'Actual MTU': '实际 MTU', 'Actual MAC Address': '实际 MAC 地址', 'Master': '主设备', 'Bridge': '网桥',
-	'Forward Delay': '转发延迟', 'Hello Time': 'Hello 间隔', 'Max Message Age': '最大消息寿命', 'Ageing Time': '老化时间', 'IGMP Snooping': 'IGMP 侦听', 'Multicast Querier': '组播查询器', 'Bring Up Empty': '空网桥也启用',
-	'Bring the bridge up even when no port is attached': '没有端口时也启用网桥', 'VLAN Filtering': 'VLAN 过滤', 'Tx Queue Length': '发送队列长度', 'Promiscuous Mode': '混杂模式', 'Multicast': '组播',
-	'Accept Local': '接受本地源地址', 'Accept packets with a local source address': '接受源地址为本机的数据包', 'Reverse Path Filter': '反向路径过滤', 'Link': '链路', 'Full Duplex': '全双工', 'Link Downs': '断开次数',
-	'Used by': '使用者', 'Restart': '重启', 'Peers': '对端', 'All options': '全部选项', 'IPv6 Address': 'IPv6 地址', 'IPv6 Gateway': 'IPv6 网关', 'IPv6 Prefix': 'IPv6 前缀', 'Request Address': '请求地址',
-	'Request Prefix': '请求前缀', 'Service': '服务名', 'AC Name': 'AC 名称', 'Listen Port': '监听端口', 'Start on Boot': '开机启动', 'Add Default Route': '添加默认路由', 'Default Route Distance': '默认路由距离',
-	'Client ID': '客户端 ID', 'Vendor Class': '厂商类别', 'Broadcast Address': '广播地址', 'Keepalive': '保活', 'LCP echo failure threshold and interval, for example "5 1"': 'LCP 回显失败阈值和间隔，例如“5 1”',
-	'IPv6 Routing Table': 'IPv6 路由表', 'Force Link': '强制链路', 'Set up the interface even when the device has no link': '设备没有链路时也配置接口', 'Delegate Prefixes': '委托前缀', 'Assign Prefix Length': '分配前缀长度',
-	'Subprefix ID': '子前缀 ID', 'Prefix Filter': '前缀过滤', 'Interface ID': '接口 ID', 'eui64, random or a fixed suffix such as ::1': 'eui64、random 或固定后缀（如 ::1）', 'Uptime': '运行时间',
-	'Delegated Prefix': '已获前缀', 'Interface Settings': '接口设置', 'IPv6 ULA Prefix': 'IPv6 ULA 前缀', 'Packet Steering': '数据包分流', 'Steering Flows': '分流流数', 'Bridge VLAN': '网桥 VLAN', 'Tagged': '带标签',
-	'Untagged': '不带标签', 'Local': '本机', 'The router itself takes part in this VLAN': '路由器自身加入此 VLAN', 'Bridge Port': '网桥端口', 'VLANs': 'VLAN', 'On Interface': '所在接口', 'Age': '存活',
-	'WireGuard Peer': 'WireGuard 对端', 'Public Key': '公钥', 'Only needed to export a client configuration': '仅在导出客户端配置时需要', 'Preshared Key': '预共享密钥', 'Allowed Address': '允许的地址',
-	'Add Routes': '添加路由', 'Create routes for the allowed addresses': '为允许的地址创建路由', 'Endpoint': '端点', 'Endpoint Port': '端点端口', 'Persistent Keepalive': '持续保活', 'Current Endpoint': '当前端点',
-	'Last Handshake': '上次握手', 'WiFi': '无线', 'Radio': '射频', 'Radios': '射频', 'Registration': '已连接设备', 'Hide SSID': '隐藏 SSID', 'Isolate Clients': '隔离客户端', 'Security': '安全', 'Authentication': '认证方式',
-	'Passphrase': '密码', 'RADIUS Server': 'RADIUS 服务器', 'RADIUS Port': 'RADIUS 端口', 'RADIUS Secret': 'RADIUS 密钥', 'EAP Method': 'EAP 方法', 'Identity': '设备名称', 'Management Protection': '管理帧保护',
-	'FT (802.11r)': '快速漫游 (802.11r)', 'Mobility Domain': '移动域', 'Group Key Update': '组密钥更新', 'Access List': '访问控制', 'Interface Name': '接口名', 'Max Clients': '最大客户端数', 'DTIM Period': 'DTIM 周期',
-	'Disconnect Timeout': '断开超时', 'Disassociate on Low ACK': '低 ACK 时断开', 'Short Preamble': '短前导码', 'Channel': '信道', 'Bitrate': '速率', 'Tx Power': '发射功率', 'Signal': '信号', 'Noise Floor': '底噪',
-	'Registered Clients': '已连接客户端', 'WiFi Radio': '无线射频', 'Scanner': '扫描', 'Band': '频段', 'Channel Width': '信道宽度', 'Country': '国家/地区', 'Legacy 802.11b Rates': '允许 802.11b 速率',
-	'Force 40 MHz': '强制 40 MHz', 'Always use 40 MHz channels, even if the secondary channel overlaps': '即使辅助信道重叠也始终使用 40 MHz', 'Cell Density': '覆盖密度', 'Beacon Interval': '信标间隔',
-	'RTS Threshold': 'RTS 阈值', 'Fragmentation Threshold': '分片阈值', 'Hardware': '硬件', 'Standards': '标准', 'Clients': '客户端', 'Tx Rate': '发送速率', 'Rx Rate': '接收速率', 'WiFi Scanner': '无线扫描',
-	'Quality': '质量', 'Ethernet': '以太网', 'Tunnel': '隧道', 'Loopback': '回环', 'Static Address': '静态地址', 'DHCP Client': 'DHCP 客户端', 'DHCPv6 Client': 'DHCPv6 客户端', 'PPPoE Client': 'PPPoE 拨号',
-	'PPTP Client': 'PPTP 客户端', 'L2TP Client': 'L2TP 客户端', 'Unmanaged': '不配置协议', 'Relay': '中继', 'Access Point': '接入点 AP', 'Station': '客户端', 'Mesh Point': 'Mesh 节点', 'Ad-Hoc': '点对点 Ad-Hoc',
-	'Monitor': '监听', '%d packages': '%d 个软件包', 'Install': '安装', 'Update Lists': '更新列表', 'Depends on': '依赖', 'Upgrade': '升级', 'Install File': '安装本地文件', 'Packages': '软件包', 'Installed': '已安装',
-	'Version': '版本', 'Available Version': '可用版本', 'Size': '大小', 'Section': '分类', 'Description': '描述', 'Available': '可安装', 'The package lists are empty, use "Update Lists"': '软件包列表为空，请点“更新列表”',
-	'Help': '帮助', 'Another session is applying changes, try again later': '另一个会话正在应用修改，请稍后再试', 'Another session is applying changes, waiting...': '另一个会话正在应用修改，等待中...', 'Safe Mode: the previous configuration returns in %d sec.': '安全模式: %d 秒后恢复之前的配置。', 'Copy': '复制', 'Paste': '粘贴', 'Software': '软件包', 'Startup': '启动项', 'Undone': '已撤销', 'Redone': '已重做', 'A WinBox 4 style desktop for OpenWrt.': 'WinBox 4 风格的 OpenWrt 管理桌面。',
-	'Changes that cut off the connection are undone automatically.': '导致连接中断的修改会自动撤销。', 'Changes take effect without rollback protection.': '修改立即生效，没有回滚保护。',
-	'the passwords do not match': '两次输入的密码不一致', 'The password could not be changed': '密码修改失败', 'Password changed': '密码已修改', 'unnamed': '未命名', 'not a public key': '不是有效的公钥',
-	'*, number, range or */step': '*、数字、范围或 */步长', 'Uploaded': '已上传', '%d of %d packets received': '收到 %d / %d 个包', 'packet loss': '丢包', 'no answer': '没有应答', 'Reboot': '重启路由器',
-	'Do you want to reboot the router?': '确定要重启路由器吗?', 'Resources': '系统资源', 'Processes': '进程', 'Disks': '磁盘', 'Free Memory': '空闲内存', 'Total Memory': '总内存', 'Free HDD Space': '空闲存储',
-	'Total HDD Size': '总存储', 'CPU Count': 'CPU 核心数', 'CPU Load': 'CPU 占用', 'Load Average': '平均负载', 'Board Name': '设备型号', 'Architecture': '架构', 'Kernel Version': '内核版本', 'Build Time': '构建时间',
-	'Load': '占用', 'Notes': '备注', 'Clock': '时钟', 'Set from Browser': '同步浏览器时间', 'Logging': '日志设置', 'Time': '时间', 'Date': '日期', 'Time Zone Name': '时区', 'NTP Client': 'NTP 客户端',
-	'NTP Servers': 'NTP 服务器', 'Use Servers from DHCP': '使用 DHCP 下发的服务器', 'NTP Server': 'NTP 服务端', 'Answer time requests of the local network': '为局域网提供时间服务', 'Buffer Size': '缓冲区大小',
-	'Remote Address': '远程地址', 'Remote Port': '远程端口', 'Remote Protocol': '远程协议', 'File': '文件', 'Console Level': '控制台级别', 'Scheduler Level': '计划任务级别', 'Change Password': '修改密码',
-	'SSH Keys': 'SSH 密钥', 'New Password': '新密码', 'Confirm Password': '确认密码', 'Key Owner': '密钥备注', 'Key Type': '类型', 'Key': '密钥', 'SSH Key': 'SSH 密钥', 'Scheduler': '计划任务', 'Minute': '分钟',
-	'Hour': '小时', 'Day': '日', 'Month': '月', 'Week Day': '星期', '0 and 7 are Sunday': '0 和 7 都是星期日', 'On Event': '执行命令', 'Start Priority': '启动顺序', 'Stop Priority': '停止顺序', 'Startup Script': '启动脚本',
-	'Commands run after boot, before "exit 0"': '开机后执行的命令，写在“exit 0”之前', 'Command': '命令', 'Memory': '内存', 'Terminate': '结束', 'Kill': '强制结束', 'Mount Point': '挂载点', 'Mount Points': '挂载设置',
-	'Free': '空闲', 'Used': '已用', 'LEDs': 'LED', 'Default State On': '默认点亮', 'On Delay': '点亮时长', 'Off Delay': '熄灭时长', 'History': '历史记录', 'Download': '下载', 'Upload': '上传', 'Files': '文件',
-	'File Name': '文件名', 'Last Modified': '修改时间', 'Permissions': '权限', 'Topics': '主题', 'Process': '进程', 'Message': '消息', 'Ping To': '目标', 'Packet Count': '包数量', 'Packet Size': '包大小',
-	'Seq #': '序号', 'Reply Size': '应答大小', 'Traceroute': '路由跟踪', 'Traceroute To': '目标', 'Max Hops': '最大跳数', 'Hop': '跳数', 'Best': '最小', 'Avg.': '平均', 'Worst': '最大', 'Loss': '丢包',
-	'DNS Lookup': 'DNS 查询', 'System': '系统', 'Tools': '工具', 'Modem': '调制解调器', 'User interface': '界面'
+const SETTINGS_KEY = 'winbox.settings';
+const CUSTOM_KEY = 'winbox.i18n.custom';
+
+/* Technical terms identical in all languages (never sent to LuCI fallback) */
+const SAME = new Set([
+	'CPU:', 'Ping', 'ARP', 'MTU', 'DHCP', 'IPv6', 'SLAAC', 'RA MTU', 'DUID', 'TFTP', 'CNAME', 'DNS', 'DNSSEC',
+	'IPv4', 'DSCP', 'TCP SYN Cookies', 'NAT', 'SSH', 'VLAN ID', 'STP', 'IPv6 MTU', 'DHCP DUID', 'WireGuard',
+	'SSID', 'Mesh ID', 'BSSID', 'WMM', 'WDS', 'VLAN', 'VLAN (802.1ad)', 'MACVLAN', 'VETH', 'PPP', 'CPU', 'NTP',
+	'PID', 'LED', 'TTL', 'IP', 'VPN', 'Docker', 'NAS', 'tcp', 'udp', 'icmp', 'icmpv6', 'arp', 'QR', 'Torch'
+]);
+
+const registry = new Map();
+const aliases = new Map();
+
+function norm(code) {
+	return String(code || '').trim().toLowerCase().replace(/_/g, '-');
+}
+
+function register(code, pack) {
+	if (!code || !pack)
+		return;
+
+	const id = String(code);
+	const prev = registry.get(id);
+	const entry = {
+		code: id,
+		name: pack.name || prev?.name || id,
+		nativeName: pack.nativeName || prev?.nativeName || pack.name || id,
+		aliases: Array.from(new Set([ norm(id) ].concat(prev?.aliases || [], (pack.aliases || []).map(norm)))),
+		strings: Object.assign({}, prev?.strings || {}, pack.strings || {}),
+		custom: !!pack.custom
+	};
+
+	registry.set(id, entry);
+	entry.aliases.forEach((a) => aliases.set(a, id));
+}
+
+/* Built-in English base */
+register('en', { name: 'English', nativeName: 'English', aliases: [ 'en', 'en-us', 'en-gb' ], strings: {} });
+
+/* Register built-in language packs */
+[ zhCN, zhTW, fr, es, ru ].forEach((p) => {
+	if (p && p.code)
+		register(p.code, p);
+});
+
+/* Restore any user-imported custom language packs */
+function loadCustom() {
+	try {
+		const raw = JSON.parse(localStorage.getItem(CUSTOM_KEY)) || {};
+
+		for (const k in raw)
+			if (raw[k] && raw[k].strings)
+				register(k, Object.assign({ custom: true }, raw[k]));
+	}
+	catch (e) {}
+}
+
+loadCustom();
+
+function resolveCode(raw) {
+	const n = norm(raw);
+
+	if (!n || n == 'auto')
+		return null;
+
+	if (aliases.has(n))
+		return aliases.get(n);
+
+	const base = n.split('-')[0];
+
+	if (aliases.has(base))
+		return aliases.get(base);
+
+	return null;
+}
+
+function configuredSetting() {
+	try {
+		const s = JSON.parse(localStorage.getItem(SETTINGS_KEY));
+
+		if (s && s.lang)
+			return s.lang;
+	}
+	catch (e) {}
+
+	return 'auto';
+}
+
+const docLang = document.documentElement.lang || '';
+const settingVal = configuredSetting();
+const activeCode = (settingVal != 'auto' && resolveCode(settingVal)) || resolveCode(docLang) || resolveCode(navigator.language) || 'en';
+const activePack = registry.get(activeCode) || registry.get('en');
+const luciMatches = (settingVal == 'auto') || (resolveCode(docLang) == activeCode);
+
+function tr(s) {
+	if (s == null || s === '')
+		return s ?? '';
+
+	const key = String(s);
+
+	if (activeCode == 'en')
+		return key;
+
+	if (key in activePack.strings)
+		return activePack.strings[key];
+
+	if (SAME.has(key))
+		return key;
+
+	if (luciMatches && typeof(_) == 'function')
+		return _(key);
+
+	return key;
+}
+
+function exportTemplate() {
+	const keys = new Set();
+
+	registry.forEach((p) => Object.keys(p.strings).forEach((k) => keys.add(k)));
+
+	const strings = {};
+
+	Array.from(keys).sort().forEach((k) => { strings[k] = activePack.strings[k] ?? k; });
+
+	return {
+		code: activeCode == 'en' ? 'xx' : activeCode,
+		name: activeCode == 'en' ? 'My Language' : activePack.name,
+		nativeName: activeCode == 'en' ? 'Native Name' : activePack.nativeName,
+		aliases: activeCode == 'en' ? [ 'xx' ] : activePack.aliases,
+		strings
+	};
+}
+
+function importPack(pack) {
+	if (!pack || typeof(pack) != 'object' || !pack.code || !pack.strings || typeof(pack.strings) != 'object')
+		throw new Error('Invalid language pack JSON (requires code and strings)');
+
+	const code = String(pack.code).trim();
+
+	register(code, Object.assign({ custom: true }, pack));
+
+	try {
+		const cur = JSON.parse(localStorage.getItem(CUSTOM_KEY)) || {};
+
+		cur[code] = { code, name: pack.name || code, nativeName: pack.nativeName || pack.name || code, aliases: pack.aliases || [ norm(code) ], strings: pack.strings };
+		localStorage.setItem(CUSTOM_KEY, JSON.stringify(cur));
+	}
+	catch (e) {}
+
+	return code;
+}
+
+function removePack(code) {
+	try {
+		const cur = JSON.parse(localStorage.getItem(CUSTOM_KEY)) || {};
+
+		delete cur[code];
+		localStorage.setItem(CUSTOM_KEY, JSON.stringify(cur));
+	}
+	catch (e) {}
+}
+
+const api = {
+	tr,
+	register,
+	locales: () => Array.from(registry.values()).map((p) => ({ code: p.code, name: p.name, nativeName: p.nativeName, custom: p.custom })),
+	locale: () => activeCode,
+	setting: () => settingVal,
+	exportTemplate,
+	importPack,
+	removePack
 };
 
-/* the same in every language */
-const SAME = [ 'CPU:', 'Ping', 'ARP', 'MTU', 'DHCP', 'IPv6', 'SLAAC', 'RA MTU', 'DUID', 'TFTP', 'CNAME', 'DNS', 'DNSSEC', 'IPv4', 'DSCP', 'TCP SYN Cookies', 'NAT', 'SSH', 'VLAN ID', 'STP', 'IPv6 MTU', 'DHCP DUID', 'WireGuard', 'SSID', 'Mesh ID', 'BSSID', 'WMM', 'WDS', 'VLAN', 'VLAN (802.1ad)', 'MACVLAN', 'VETH', 'PPP', 'CPU', 'NTP', 'PID', 'LED', 'TTL', 'IP', 'VPN', 'Docker', 'NAS', 'tcp' ];
+if (typeof(window) != 'undefined') {
+	window.WB = window.WB || {};
+	window.WB.i18n = api;
+}
 
-
-const lang = (document.documentElement.lang || 'en').toLowerCase();
-const dict = /^zh([-_](cn|hans|sg))?$/.test(lang) ? HANS : null;
-
-return baseclass.extend({
-	tr(s) {
-		return dict?.[s] ?? (SAME.includes(s) || typeof(_) != 'function' ? s : _(s));
-	}
-});
+return baseclass.extend(api);

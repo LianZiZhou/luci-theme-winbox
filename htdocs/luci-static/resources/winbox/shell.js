@@ -92,6 +92,17 @@ class App extends nat.Pane {
 		setTimeout(() => { this.win.el.style.visibility = ''; }, 700);
 	}
 
+	guard() {
+		let dirty = false;
+
+		try { dirty = !!this.frame.contentWindow?.WB?.isDirty?.(); } catch (e) {}
+
+		if (!wb.settings.confirmCloseDirty || !dirty)
+			return Promise.resolve(true);
+
+		return wb.dialog({ title: tr('Confirmation needed'), ok: tr('Discard'), body: E('span', {}, [ tr('Discard unsaved changes in this window?') ]) });
+	}
+
 	z(n) {
 		super.z(n);
 
@@ -355,6 +366,40 @@ async function closeAll() {
 		await a.close();
 }
 
+function cascadeAll() {
+	const W = el.mdi.clientWidth, H = el.mdi.clientHeight;
+
+	apps.forEach((a, i) => {
+		if (a.win.expanded) a.win.toggle(false);
+		a.win.centered = false;
+		a.win.m.x = Math.min(20 + i * 28, Math.max(0, W - 320));
+		a.win.m.y = Math.min(20 + i * 28, Math.max(0, H - 220));
+		a.win.layout();
+	});
+	save();
+}
+
+function tileAll() {
+	if (!apps.length)
+		return;
+
+	const W = el.mdi.clientWidth, H = el.mdi.clientHeight, cols = Math.ceil(Math.sqrt(apps.length)), rows = Math.ceil(apps.length / cols);
+
+	apps.forEach((a, i) => {
+		const r = Math.floor(i / cols), c = i % cols, inRow = r == rows - 1 ? apps.length - r * cols : cols;
+		const cw = Math.floor(W / inRow), ch = Math.floor(H / rows);
+
+		if (a.win.expanded) a.win.toggle(false);
+		a.win.centered = false;
+		a.win.m.x = c * cw;
+		a.win.m.y = r * ch;
+		a.win.m.w = c == inRow - 1 ? W - c * cw : cw;
+		a.win.m.h = r == rows - 1 ? H - r * ch : ch;
+		a.win.layout();
+	});
+	save();
+}
+
 /* page dialogs darken the whole application, not just the workspace */
 function dim(on, app) {
 	if (!on && dim.app !== app)
@@ -374,7 +419,13 @@ function dim(on, app) {
 
 /* --------------------------------------------------------------- workspace */
 
-const snapshot = () => ({ wins: apps.filter((a) => a.path).map((a) => { const r = a.win.m; return { p: a.path, x: r.x, y: r.y, w: r.w, h: r.h, e: a.win.expanded }; }) });
+const snapshot = () => ({
+	wins: apps.filter((a) => a.path).map((a) => {
+		const r = a.win.m, s = a.getState?.();
+
+		return Object.assign({ p: a.path, x: r.x, y: r.y, w: r.w, h: r.h, e: a.win.expanded }, s ? { s } : {});
+	})
+});
 
 function save() {
 	if (!restoring && workspace == '<own>')
@@ -394,12 +445,36 @@ async function restore(name) {
 	restoring = false;
 }
 
+async function renameWorkspace(old) {
+	const name = E('input', { 'type': 'text', 'class': 'wbf', 'autofocus': true, 'style': 'width:100%' });
+
+	name.value = old;
+
+	if (!await wb.dialog({ title: tr('Rename Workspace'), ok: tr('Save'), enter: true, body: E('div', { 'class': 'wbl-grid' }, [ E('label', {}, [ tr('Workspace name') ]), name ]) }))
+		return;
+
+	const n = name.value.trim().replace(/^</, '');
+
+	if (n && n != old) {
+		const l = wb.store('wslist') || {};
+
+		l[n] = l[old];
+		delete l[old];
+		wb.store('wslist', l);
+		if (workspace == old) setWorkspace(n, true);
+		else el.ws.setItems(workspaceItems(), workspace);
+	}
+}
+
 function workspaceItems() {
 	const list = wb.store('wslist') || {};
 
 	return [ '<own>', '<none>' ].map((n) => ({ value: n, text: n })).concat(Object.keys(list).sort().map((n) => ({
 		value: n, text: n,
-		button: { icon: 'close', title: tr('Delete'), click: () => { const l = wb.store('wslist') || {}; delete l[n]; wb.store('wslist', l); if (workspace == n) setWorkspace('<own>'); el.ws.setItems(workspaceItems(), workspace); } }
+		buttons: [
+			{ icon: 'edit', title: tr('Rename'), click: () => renameWorkspace(n) },
+			{ icon: 'close', title: tr('Delete'), click: () => { const l = wb.store('wslist') || {}; delete l[n]; wb.store('wslist', l); if (workspace == n) setWorkspace('<own>'); el.ws.setItems(workspaceItems(), workspace); } }
+		]
 	})));
 }
 
@@ -415,7 +490,7 @@ function setWorkspace(name, keep) {
 async function newWorkspace() {
 	const name = E('input', { 'type': 'text', 'class': 'wbf', 'autofocus': true, 'style': 'width:100%' });
 
-	if (!await wb.dialog({ title: tr('New Workspace'), ok: tr('Save'), body: E('div', { 'class': 'wbl-grid' }, [ E('label', {}, [ tr('Workspace name') ]), name ]) }))
+	if (!await wb.dialog({ title: tr('New Workspace'), ok: tr('Save'), enter: true, body: E('div', { 'class': 'wbl-grid' }, [ E('label', {}, [ tr('Workspace name') ]), name ]) }))
 		return;
 
 	const n = name.value.trim().replace(/^</, '');
@@ -426,6 +501,38 @@ async function newWorkspace() {
 		l[n] = snapshot();
 		wb.store('wslist', l);
 		setWorkspace(n, true);
+	}
+}
+
+function exportWorkspace() {
+	const safeName = workspace.replace(/[<>:"/\\|?*]/g, '') || 'own';
+
+	wb.downloadText('winbox-workspace-' + safeName + '.json', JSON.stringify({ name: workspace, version: 1, workspace: snapshot() }, null, 2), 'application/json');
+}
+
+async function importWorkspace() {
+	const f = await wb.pickFile('.json');
+
+	if (!f)
+		return;
+
+	try {
+		const j = JSON.parse(await f.text());
+		const ws = j?.workspace || j;
+
+		if (!ws || !Array.isArray(ws.wins))
+			throw new Error(tr('Invalid workspace file'));
+
+		const n = String(j.name || f.name.replace(/\.json$/i, '')).replace(/^</, '').trim() || 'imported';
+		const l = wb.store('wslist') || {};
+
+		l[n] = ws;
+		wb.store('wslist', l);
+		setWorkspace(n);
+		event(tr('Workspace') + ': ' + n, 'ok');
+	}
+	catch (e) {
+		event(tr('Action failed') + ': ' + nat.clean(e), 'bad');
 	}
 }
 
@@ -455,19 +562,49 @@ function openSub(item, entry) {
 
 function buildMenu() {
 	const scr = E('div', { 'class': 'scr' }), top = E('div', { 'class': 'fd t' }), bot = E('div', { 'class': 'fd b' });
+	const shut = wb.store('menu.shut') || {};
 	const fade = () => {
 		top.classList.toggle('on', scr.scrollTop > 0);
 		bot.classList.toggle('on', scr.scrollTop + scr.clientHeight < scr.scrollHeight - 1);
 	};
 
-	pages.menu(tree).forEach((e) => {
+	const entries = pages.menu(tree);
+	const sections = [ ...new Set(entries.map((e) => e.section).filter(Boolean)) ];
+	const useSections = sections.length > 1;
+	let lastSec = null, secEls = {};
+
+	entries.forEach((e) => {
+		if (useSections && e.section && e.section != lastSec) {
+			lastSec = e.section;
+			secEls[lastSec] = [];
+
+			const key = lastSec;
+			const hd = E('button', { 'type': 'button', 'class': 'ms' + (shut[key] ? ' shut' : '') }, [ E('span', {}, [ tr(key) ]), wb.icon('chevs', 's12') ]);
+
+			hd.addEventListener('click', () => {
+				shut[key] = !shut[key];
+				wb.store('menu.shut', shut);
+				hd.classList.toggle('shut', !!shut[key]);
+				secEls[key].forEach((n) => { n.hidden = !!shut[key]; });
+				fade();
+			});
+			scr.appendChild(hd);
+		}
+
 		const b = E('button', { 'type': 'button', 'class': 'mi' + (e.items ? ' sub' : '') }, [ wb.icon(e.icon, 'two'), E('span', { 'class': 'tx' }, [ e.title ]) ]);
+
+		wb.tip(b, () => el.app.classList.contains('collapsed') ? e.title : null);
 
 		if (e.items) {
 			const i = wb.icon('chevs');
 
 			i.classList.add('ind');
 			b.appendChild(i);
+		}
+
+		if (useSections && lastSec) {
+			secEls[lastSec].push(b);
+			b.hidden = !!shut[lastSec];
 		}
 
 		b.addEventListener('click', () => {
@@ -634,6 +771,11 @@ function setPending(n) {
 	el.changes.querySelector('.tx').textContent = tr('%d unsaved changes').replace('%d', n);
 }
 
+function setUpdates(n) {
+	el.update.hidden = !n;
+	el.update.querySelector('.tx').textContent = tr('Updates') + ' (' + n + ')';
+}
+
 function refreshChanges() {
 	return callChanges().then((c) => {
 		ui.changes.changes = c;
@@ -670,6 +812,53 @@ function changesPopup() {
 			wb.btn({ icon: 'newobj', cls: 'flat', title: tr('Review changes'), click: () => { pop.close(); refreshChanges().then(() => ui.changes.displayChanges()); } })
 		])
 	]) });
+}
+
+function safePopup() {
+	const s = data.safeState();
+
+	if (!s?.active)
+		return;
+
+	const pop = wb.popup({ anchor: el.safeCnt, align: 'right', content: E('div', { 'style': 'padding:8px;display:flex;flex-direction:column;gap:6px;max-width:calc(320 * var(--f))' }, [
+		E('b', {}, [ tr('Safe Mode') + ' (' + tr('%d changes').replace('%d', s.count || 0) + ')' ]),
+		E('span', { 'style': 'color:var(--fade)' }, [ tr('Exit Safe Mode to keep changes permanently, or revert all changes made in this session.') ]),
+		E('div', { 'style': 'display:flex;gap:4px' }, [
+			wb.btn({ text: tr('Commit & Exit'), cls: 'green', click: () => { pop.close(); toggleSafe(false); } }),
+			wb.btn({ text: tr('Revert All'), cls: 'red', click: async () => {
+				pop.close();
+				try {
+					const n = await data.revertSafe();
+
+					el.safe.set(false);
+					event(tr('Safe Mode: reverted %d changes').replace('%d', n), 'ok');
+				}
+				catch (e) { event(tr('Action failed') + ': ' + nat.clean(e), 'bad'); }
+			} })
+		])
+	]) });
+}
+
+function toggleSafe(on) {
+	el.safe.set(on);
+
+	if (on) {
+		data.startSafe();
+		event(tr('Safe Mode active'), 'ok', null, 2500);
+	}
+	else {
+		const n = data.commitSafe();
+
+		event(n ? tr('Safe Mode: committed %d changes').replace('%d', n) : tr('Safe Mode off'), 'ok', null, 2500);
+	}
+}
+
+function syncSafe() {
+	const s = data.safeState();
+
+	el.safe.set(!!s?.active);
+	el.safeCnt.hidden = !(s?.active && s.count > 0);
+	el.safeCnt.textContent = s?.count || 0;
 }
 
 /* every committed change can be taken back, newest first */
@@ -709,26 +898,57 @@ function event(text, cls, action, ms) {
 
 /* ---------------------------------------------------------- resource panel */
 
-let fails = 0, clock = null, rec = null;
+let fails = 0, clock = null, rec = null, resButtons = [];
+
+const RES_ITEMS = [
+	[ 'id', 'Router' ], [ 'model', 'Board Name' ], [ 'mem', 'Memory' ], [ 'hdd', 'HDD Free' ],
+	[ 'cpu', 'CPU' ], [ 'temp', 'Temperature' ], [ 'up', 'Uptime' ], [ 'time', 'Date' ]
+];
 
 function resources() {
-	const item = (icon, name, path, cls) => {
+	const item = (key, icon, name, path, cls) => {
 		const b = wb.btn({ icon, text: '', icls: 'two', cls: 'flat ' + (cls || ''), click: () => open(path) });
 
+		b.dataset.rk = key;
 		wb.tip(b, () => [ E('b', {}, [ tr(name) || name ]), b.full || b.querySelector('.tx').textContent ], true);
 		el.res.appendChild(b);
 		b.set = (t, full) => { if (b.querySelector('.tx').textContent != t) b.querySelector('.tx').textContent = t; b.full = full; b.style.minWidth = Math.max(parseFloat(b.style.minWidth) || 0, b.offsetWidth) + 'px'; };
+		resButtons.push(b);
 
 		return b;
 	};
 
-	el.rid = item('router', 'Router', '@identity', 'id');
-	el.rmodel = E('span', { 'class': 'sel' });
+	el.rid = item('id', 'router', 'Router', '@identity', 'id');
+	el.rmodel = E('span', { 'class': 'sel', 'data-rk': 'model' });
 	el.res.appendChild(el.rmodel);
-	el.rmem = item('memory', 'Memory Free/Used/Total:', '@resources');
-	el.rcpu = item('cpu', 'CPU:', '@processes');
-	el.rup = item('uptime', 'Uptime:', '@resources');
-	el.rtime = item('time', 'Date:', '@clock');
+	el.rmem = item('mem', 'memory', 'Memory Free/Used/Total:', '@resources');
+	el.rhdd = item('hdd', 'hdd', 'Free HDD Space:', '@disks');
+	el.rcpu = item('cpu', 'cpu', 'CPU:', '@processes');
+	el.rtemp = item('temp', 'temp', 'Temperature:', '@health');
+	el.rtemp.hidden = true;
+	el.rup = item('up', 'uptime', 'Uptime:', '@resources');
+	el.rtime = item('time', 'time', 'Date:', '@clock');
+
+	el.res.addEventListener('contextmenu', (ev) => {
+		ev.preventDefault();
+		const ri = wb.settings.resItems || {};
+
+		wb.menu(ev.clientX, ev.clientY, RES_ITEMS.map(([ k, lbl ]) => ({
+			text: (ri[k] !== false ? '✓ ' : '   ') + tr(lbl),
+			click: () => { const next = Object.assign({}, ri, { [k]: ri[k] === false }); wb.set('resItems', next); }
+		})));
+	});
+}
+
+function syncResItems() {
+	const ri = wb.settings.resItems || {};
+
+	[ el.rid, el.rmodel, el.rmem, el.rhdd, el.rcpu, el.rup, el.rtime ].forEach((n) => {
+		if (n) n.hidden = ri[n.dataset.rk] === false;
+	});
+
+	if (el.rtemp)
+		el.rtemp.hidden = ri.temp === false || !el.hasTemp;
 }
 
 const p2 = (n) => String(n).padStart(2, '0');
@@ -752,7 +972,7 @@ function showClock() {
 }
 
 function showRes() {
-	const err = data.error('info'), i = data.get('info'), stat = data.get('stat');
+	const err = data.error('info'), i = data.get('info'), stat = data.get('stat'), sens = data.get('sensors');
 
 	if (err) {
 		/* the router answers but rejects the session */
@@ -773,7 +993,20 @@ function showRes() {
 	clock = { time: i.localtime, up: i.uptime, at: Date.now() };
 	showClock();
 	el.rmem.set('%s/%s/%s'.format(mib(free), mib(m.total - free), mib(m.total)));
+
+	if (i.root && i.root.total) {
+		const hf = (i.root.avail ?? i.root.free ?? 0) * 1024, ht = i.root.total * 1024;
+
+		el.rhdd.set(data.fmt.bytes(hf) + '/' + data.fmt.bytes(ht));
+	}
+
 	el.rcpu.set(stat ? stat.load + '%' : (i.load[0] / 65536).toFixed(2), i.load.map((x) => (x / 65536).toFixed(2)).join(', '));
+
+	if (sens?.maxTemp != null) {
+		el.hasTemp = true;
+		el.rtemp.set(sens.maxTemp.toFixed(1) + ' °C', sens.list.filter((x) => x.kind == 'temperature').map((x) => x.name + ': ' + x.value).join('\n'));
+		syncResItems();
+	}
 }
 
 /* back to the login page; the workspace is restored after signing in again */
@@ -839,7 +1072,10 @@ function offline(on) {
 	rec = {
 		el: E('div', { 'class': 'wbov', 'style': 'background:var(--body)' }, [ E('div', { 'class': 'wbrec' }, [
 			wb.icon('logout'), E('div', { 'class': 'h' }, [ tr('Connection lost!') + ' (' + location.hostname + ')' ]), st, n,
-			E('div', { 'style': 'display:flex;gap:6px' }, [ wb.btn({ text: tr('Try Now'), cls: 'accent', click: go }), wb.btn({ text: tr('Close'), cls: 'accent', click: () => { location.href = L.url(); } }) ])
+			E('div', { 'style': 'display:flex;gap:6px' }, [
+				wb.btn({ text: tr('Try Now'), cls: 'accent w64', click: go }),
+				wb.btn({ text: tr('Close'), cls: 'w64', click: () => { location.href = L.url('admin/logout'); } })
+			])
 		]) ]),
 		timer: setInterval(tick, 1000)
 	};
@@ -875,35 +1111,67 @@ function settingsPopup() {
 	};
 	const rh = num('tableRowPadding', 0, 20, 40);
 	const font = wb.combo({ width: 150, value: S.fontName, editable: true, items: [ 'Inter', 'system-ui', 'Segoe UI', 'Roboto', 'Noto Sans', 'Microsoft YaHei UI', 'PingFang SC' ].map((f) => ({ value: f, text: f })), onchange: (v) => wb.set('fontName', v.trim() || 'Inter') });
+	const langItems = [ { value: 'auto', text: tr('Auto') } ].concat(wb.i18n.locales().map((l) => ({ value: l.code, text: l.nativeName, desc: l.code })));
+	const langSel = wb.combo({ width: 170, value: S.lang || 'auto', items: langItems, onchange: (v) => { wb.set('lang', v); location.reload(); } });
 
 	el.setpop = wb.popup({ x: innerWidth, y: 6, cls: 'form', content: E('div', { 'class': 'wbset' }, [
 		E('div', { 'class': 'sh' }, [ tr('Table & forms') ]),
 		E('div', { 'class': 'bd' }, [
 			...sw('hidePasswords', 'Hide password', 'Replace characters with asterisk.'),
+			h('Inline comments'), wb.radio([ tr('Above row'), tr('Column') ], S.inlineComments ? 1 : 0, (i) => wb.set('inlineComments', !!i)),
 			h('Table tools position'), wb.radio([ tr('Right panel'), tr('Toolbar') ], S.tableToolsInToolbar ? 1 : 0, (i) => wb.set('tableToolsInToolbar', i)),
 			...sw('hasTableColumnSeparator', 'Table column separator', 'Add border between table columns.'),
 			...sw('confirmTableRemove', 'Confirm item removal', 'Ask for confirmation before removing items from tables.'),
+			...sw('confirmCloseDirty', 'Confirm closing modified windows', 'Ask before discarding unsaved edits when closing a window.'),
 			h('Table row height'), E('div', {}, [ m("Adjust row's vertical padding.") ]),
 			E('div', { 'class': 'r', 'style': 'margin-top:4px' }, [ rh, reset('tableRowPadding', () => { rh.value = wb.settings.tableRowPadding; }) ])
 		]),
 		E('div', { 'class': 'sh' }, [ tr('Display & panels') ]),
 		E('div', { 'class': 'bd' }, [
 			h('Theme'), wb.radio([ tr('Auto'), tr('Dark'), tr('Light') ], S.themeMode, (i) => wb.set('themeMode', i)),
+			...sw('menuCollapsed', 'Collapse main menu', 'Show icons only in the left navigation bar.'),
 			...sw('resourcePanel', 'Resource panel', 'Router status information in footer.')
 		]),
 		E('div', { 'class': 'sh' }, [ tr('User interface') ]),
 		E('div', { 'class': 'bd' }, [
+			h('Language'),
+			E('div', { 'class': 'r', 'style': 'margin-top:4px;flex-wrap:wrap' }, [
+				langSel,
+				wb.btn({ icon: 'import', cls: 'flat edge', title: tr('Load language pack'), click: async () => {
+					const f = await wb.pickFile('.json');
+
+					if (!f) return;
+					try { const c = wb.i18n.importPack(JSON.parse(await f.text())); wb.set('lang', c); location.reload(); }
+					catch (e) { event(tr('Action failed') + ': ' + nat.clean(e), 'bad'); }
+				} }),
+				wb.btn({ icon: 'export', cls: 'flat edge', title: tr('Export language template'), click: () => {
+					const tpl = wb.i18n.exportTemplate();
+
+					wb.downloadText('winbox-lang-' + tpl.code + '.json', JSON.stringify(tpl, null, 2), 'application/json');
+				} })
+			]),
 			h('GUI font'), E('div', {}, [ m('Font used in interface') ]),
 			E('div', { 'class': 'r', 'style': 'margin-top:4px' }, [ font, reset('fontName', () => font.set('Inter')) ]),
 			E('div', { 'class': 'g4' }, [].concat(row('Regular', 'fontWeight', 300, 600, 10), row('Bold', 'accFontWeightDiff', -100, 300, 10), row('Spacing', 'letterSpacing', -1, 1, .05, (v) => (+v).toFixed(2)))),
-			h('GUI scaling'), wb.btn({ text: tr('Open settings'), click: () => { el.setpop.close(); scalePopup(); } })
+			h('GUI scaling'), wb.btn({ text: tr('Open settings'), click: () => { el.setpop.close(); scalePopup(); } }),
+			E('div', { 'class': 'r', 'style': 'margin-top:12px' }, [
+				wb.btn({ icon: 'export', text: tr('Export'), click: () => wb.downloadText('winbox-settings.json', JSON.stringify(wb.settings, null, 2), 'application/json') }),
+				wb.btn({ icon: 'import', text: tr('Import'), click: async () => {
+					const f = await wb.pickFile('.json');
+
+					if (!f) return;
+					try { wb.importSettings(JSON.parse(await f.text())); el.setpop.close(); event(tr('Settings imported'), 'ok'); }
+					catch (e) { event(tr('Action failed'), 'bad'); }
+				} }),
+				wb.btn({ icon: 'reset', text: tr('Reset'), click: () => { wb.resetSettings(); el.setpop.close(); } })
+			])
 		])
 	]) });
 }
 
 function scalePopup() {
 	const pct = (v) => Math.round(v / 12 * 100) + '%', S = wb.settings;
-	const rows = [ [ 'Global zoom' ], [ 'UI size', 'uiSize' ], [ 'Spacing', 'spacingSize' ] ].map(([ t, key ], i) => {
+	const rows = [ [ 'Global zoom' ], [ 'UI size', 'uiSize' ], [ 'Spacing', 'spacingSize' ] ].map(([ t, key ]) => {
 		const val = E('span', {}, [ pct(key ? S[key] : S.uiSize) ]);
 		const s = wb.slider(8, 30, 1, key ? S[key] : S.uiSize, (v) => {
 			key ? wb.set(key, v) : (wb.set('uiSize', v), wb.set('spacingSize', v));
@@ -936,17 +1204,22 @@ function shortcutsPopup() {
 	const key = (t, ...k) => { t && g.appendChild(E('div', { 'class': 'ln' })); g.append(E('span', { 'class': 'm', 'style': 'color:var(--fade)' }, [ t ? tr(t) : '' ]), E('span', { 'style': 'text-align:right' }, k.map((x) => E('kbd', {}, [ x ])))); };
 
 	group('Application');
-	key('Zoom in', 'Ctrl', '+'); key('Zoom out', 'Ctrl', '-'); key('Zoom reset', 'Ctrl', '0'); key('Toggle fullscreen', 'F11');
+	key('Zoom in', 'Ctrl', '+'); key('Zoom out', 'Ctrl', '-'); key('Zoom reset', 'Ctrl', '0'); key('', 'Ctrl', tr('Wheel')); key('Toggle fullscreen', 'F11'); key('Collapse main menu', 'Alt', 'M');
 	group('Workspace');
-	key('Menu search', 'Alt', 'F'); key('Close active window', 'Alt', 'W'); key('', 'Esc'); key('Switch active window', 'Alt', 'S'); key('Switch active window backwards', 'Alt', 'A');
+	key('Menu search', 'Alt', 'F'); key('Undo', 'Ctrl', 'Z'); key('Redo', 'Ctrl', 'Shift', 'Z'); key('', 'Ctrl', 'Y');
+	key('Close active window', 'Alt', 'W'); key('', 'Esc'); key('', 'Ctrl', 'F4');
+	key('Switch active window', 'Alt', 'S'); key('Switch active window backwards', 'Alt', 'A');
 
 	if (pages.terminal(tree))
 		key('Open new terminal window', 'Alt', 'T');
 
-	key('Next tab in active window', 'Alt', 'PgDn'); key('Previous tab in active window', 'Alt', 'PgUp');
+	key('Next tab in active window', 'Alt', 'PgDn'); key('', 'Ctrl', 'Tab'); key('Previous tab in active window', 'Alt', 'PgUp'); key('Open multiple tabs', 'Shift', tr('Click'));
 	group('Table');
-	key('Find text', 'Ctrl', 'F'); key('Select all rows', 'Ctrl', 'A'); key('Add new item', 'Insert'); key('Remove selected rows', 'Delete'); key('Enable selected rows', 'Ctrl', 'E'); key('Disable selected rows', 'Ctrl', 'Shift', 'E');
-	key('Open current row', 'Enter'); key('Reload', 'F5'); key('Move cursor to bottom', 'End'); key('Move cursor to top', 'Home'); key('Move cursor page down', 'Page Down'); key('Move cursor page up', 'Page Up'); key('Multi column sort', 'Shift', tr('Click'));
+	key('Find text', 'Ctrl', 'F'); key('Open row', 'Ctrl', 'Enter'); key('Select all rows', 'Ctrl', 'A'); key('Copy Row', 'Ctrl', 'C');
+	key('Add new item', 'Insert'); key('', 'Ctrl', 'N'); key('Remove selected rows', 'Delete');
+	key('Enable selected rows', 'Ctrl', 'E'); key('Disable selected rows', 'Ctrl', 'Shift', 'E'); key('Comment', 'Ctrl', 'M');
+	key('Open current row', 'Enter'); key('Reload', 'F5'); key('Move cursor to bottom', 'End'); key('Move cursor to top', 'Home');
+	key('Move cursor page down', 'Page Down'); key('Move cursor page up', 'Page Up'); key('Multi column sort', 'Shift', tr('Click'));
 
 	wb.popup({ x: innerWidth, y: 6, cls: 'form', content: E('div', { 'class': 'wbset' }, [ E('div', { 'class': 'sh' }, [ tr('Keyboard shortcuts') ]), E('div', { 'class': 'bd' }, [ g ]) ]) });
 }
@@ -998,6 +1271,7 @@ function shortcut(ev) {
 
 	if (ev.altKey && !ctrl) {
 		if (k == 'f') return menuSearch(), true;
+		if (k == 'm') return wb.set('menuCollapsed', !wb.settings.menuCollapsed), true;
 		if (k == 'w') return active?.close(), true;
 		if (k == 's' || k == 'a') return windowList(!switcher, k == 's' ? 1 : -1), true;
 		if (k == 't') { const t = pages.terminal(tree); return t && open(t, { fresh: true }), !!t; }
@@ -1006,6 +1280,7 @@ function shortcut(ev) {
 
 	if (ctrl && !ev.altKey) {
 		if (k == 'z' && !ev.target.closest?.('input, textarea')) return step(!ev.shiftKey), true;
+		if (k == 'y' && !ev.target.closest?.('input, textarea')) return step(false), true;
 		if (k == '=' || k == '+') return zoom(1), true;
 		if (k == '-') return zoom(-1), true;
 		if (k == '0') return zoom(0), true;
@@ -1038,13 +1313,18 @@ function build() {
 	el.logo = E('a', { 'id': 'wb-logo', 'href': L.url(), 'click': (ev) => { ev.preventDefault(); open('@resources'); } }, [ mark(), E('b', { 'style': 'margin-left:6px;font-size:calc(17 * var(--f));font-weight:var(--w7);letter-spacing:-.2px' }, [ 'OpenWrt' ]) ]);
 
 	workspace = wb.store('wsname') || '<own>';
-	el.ws = wb.combo({ items: workspaceItems(), value: workspace, width: 130, onchange: (v) => setWorkspace(v), footer: (close) => E('div', { 'style': 'border-top:1px solid var(--border);margin-top:4px;padding:10px 10px 4px;display:flex;gap:4px' }, [
+	el.ws = wb.combo({ items: workspaceItems(), value: workspace, width: 130, onchange: (v) => setWorkspace(v), footer: (close) => E('div', { 'style': 'border-top:1px solid var(--border);margin-top:4px;padding:8px 8px 4px;display:flex;flex-wrap:wrap;gap:4px' }, [
 		b({ text: tr('Save'), click: () => { close(); if (workspace[0] == '<') return newWorkspace(); const l = wb.store('wslist') || {}; l[workspace] = snapshot(); wb.store('wslist', l); event(tr('Workspace') + ': ' + workspace, 'ok'); } }),
-		b({ text: tr('New Workspace'), click: () => { close(); newWorkspace(); } })
+		b({ text: tr('New Workspace'), click: () => { close(); newWorkspace(); } }),
+		b({ icon: 'export', cls: 'flat', title: tr('Export'), click: () => { close(); exportWorkspace(); } }),
+		b({ icon: 'import', cls: 'flat', title: tr('Import'), click: () => { close(); importWorkspace(); } })
 	]) });
 
+	el.sideBtn = b({ icon: 'sidebar', cls: 'flat p3', title: tr('Collapse main menu') + ' (Alt+M)', click: () => wb.set('menuCollapsed', !wb.settings.menuCollapsed) });
 	el.wins = b({ icon: 'windows', text: '0', cls: 'flat p6', title: tr('Opened windows') + ' (Alt+S, Alt+A)', click: () => windowList() });
 	el.search = b({ icon: 'find', cls: 'flat p6', title: tr('Menu search') + ' (Alt+F)', click: () => menuSearch() });
+	el.update = b({ text: '', cls: 'green', title: tr('Packages'), click: () => open('@packages/installed') });
+	el.update.hidden = true;
 	el.changes = b({ text: '', cls: 'green', click: changesPopup });
 	el.changes.hidden = true;
 	const next = (back) => { const h = data.history(); return h.list[back ? h.at - 1 : h.at]?.label; };
@@ -1052,17 +1332,25 @@ function build() {
 	el.undo = b({ icon: 'undo', cls: 'flat p3', title: () => tr('Undo') + ' (Ctrl+Z)' + (next(true) ? '\n' + next(true) : ''), click: () => step(true) });
 	el.redo = b({ icon: 'redo', cls: 'flat p3', title: () => tr('Redo') + ' (Ctrl+Shift+Z)' + (next(false) ? '\n' + next(false) : ''), click: () => step(false) });
 	el.busy = E('span', { 'class': 'spinning busy', 'hidden': true });
-	el.undo.disabled = el.redo.disabled = true;
-	el.safe = wb.toggle(tr('Safe Mode'), wb.store('safe') !== false, (on) => wb.store('safe', on), 'safe');
-	wb.tip(el.safe, () => tr(el.safe.on ? 'Changes that cut off the connection are undone automatically.' : 'Changes take effect without rollback protection.'));
+	el.undo.disabled = !data.undoable();
+	el.redo.disabled = !data.redoable();
+
+	el.safe = wb.toggle(tr('Safe Mode'), !!data.safeState()?.active, (on) => toggleSafe(on), 'safe');
+	el.safeCnt = E('span', { 'class': 'safe-cnt', 'hidden': true, 'click': safePopup });
+	wb.tip(el.safe, () => tr(el.safe.on ? 'Safe Mode active: changes roll back on disconnect; turn off to commit.' : 'Enable Safe Mode to guard changes with automatic rollback.'));
+	wb.tip(el.safeCnt, tr('Manage Safe Mode session'));
+
 	el.out = b({ icon: 'logout', icls: 'two', cls: 'flat p3', title: tr('Disconnect'), click: logout });
 	el.newapp = b({ icon: 'newapp', cls: 'flat p3', title: tr('Open new WinBox window'), click: () => window.open(L.url(), '_blank', 'popup,width=1200,height=700') });
 	el.set = b({ icon: 'system', cls: 'flat p3', title: tr('Settings'), click: settingsMenu });
 
 	el.hdr = E('header', { 'id': 'wb-hdr' }, [
 		b({ icon: 'menu', cls: 'flat burger', title: tr('Menu'), click: () => el.app.classList.toggle('menu') }),
+		el.sideBtn,
 		E('span', { 'class': 'ws' }, [ tr('Workspace:') ]), el.ws, el.wins, el.search, E('span', { 'class': 'sp' }),
-		el.busy, el.changes, vl(), el.undo, el.redo, el.safe, el.out, vl(), el.newapp, el.set
+		el.busy, el.update, el.changes, vl(), el.undo, el.redo,
+		E('span', { 'class': 'safe-wrap' }, [ el.safe, el.safeCnt ]),
+		el.out, vl(), el.newapp, el.set
 	]);
 	el.ws.classList.add('ws');
 
@@ -1074,25 +1362,47 @@ function build() {
 			return;
 
 		ev.preventDefault();
-		wb.menu(ev.clientX, ev.clientY, [ { text: tr('Close All Windows'), enabled: apps.length > 0, click: closeAll } ]);
+		wb.menu(ev.clientX, ev.clientY, [
+			{ text: tr('Close All Windows'), icon: 'close', enabled: apps.length > 0, click: closeAll },
+			'-',
+			{ text: tr('Cascade Windows'), enabled: apps.length > 1, click: cascadeAll },
+			{ text: tr('Tile Windows'), enabled: apps.length > 1, click: tileAll }
+		]);
 	});
 	new ResizeObserver(() => apps.forEach((a) => a.win.layout())).observe(el.mdi);
 
-	const panel = () => { el.res.hidden = !wb.settings.resourcePanel; el.res.style.display = wb.settings.resourcePanel ? '' : 'none'; };
+	let lastZoom = wb.settings.uiSize + '|' + wb.settings.spacingSize;
+	const panel = () => {
+		const z = wb.settings.uiSize + '|' + wb.settings.spacingSize;
+
+		if (z != lastZoom) {
+			lastZoom = z;
+			resButtons.forEach((n) => { n.style.minWidth = ''; });
+		}
+
+		el.app.classList.toggle('collapsed', !!wb.settings.menuCollapsed);
+		el.res.hidden = !wb.settings.resourcePanel;
+		el.res.style.display = wb.settings.resourcePanel ? '' : 'none';
+		syncResItems();
+	};
 
 	wb.watch(() => { panel(); apps.forEach((a) => a.win.layout()); });
 	panel();
+	syncSafe();
 
 	document.addEventListener('keydown', (ev) => { if (!ev.defaultPrevented && !document.querySelector('.wbov') && shortcut(ev)) ev.preventDefault(); });
 	document.addEventListener('keyup', keyup);
+	window.addEventListener('blur', () => { if (switcher?.keyed) switcher.pop.close(); });
 	document.addEventListener('wheel', (ev) => { if (ev.ctrlKey) { ev.preventDefault(); zoom(ev.deltaY < 0 ? 1 : -1); } }, { passive: false });
 	window.addEventListener('beforeunload', save);
 
 	nat.init({ host: el.mdi, apps, raise, remove, push, save, event, open, has: (p) => !!nodeAt(p.split('/')) });
 	data.safe = () => el.safe.on;
+	data.onsafe = syncSafe;
 	data.onerror = (t) => { event(t, 'bad', null, 30000); refreshChanges(); };
 	data.onwait = () => event(tr('Another session is applying changes, waiting...'), '', null, 10000);
 	data.onhistory = () => { el.undo.disabled = !data.undoable(); el.redo.disabled = !data.redoable(); };
+	if (pkgm.api) pkgm.api.onupdate = setUpdates;
 
 	/* only show that something is going on when it takes a moment */
 	let busy = null;
@@ -1107,8 +1417,9 @@ return baseclass.extend({
 	__init__() {
 		build();
 		resources();
+		syncResItems();
 
-		const hash = decodeURIComponent(location.hash.slice(1)), first = data.resume().then(() => data.load('board', 'protos', 'uci:wireless', 'uci:network', 'uci:firewall', 'uci:dhcp', 'uci:system', 'leds', 'ifdump', 'netdev')).catch(() => {});
+		const hash = decodeURIComponent(location.hash.slice(1)), first = data.resume().then(() => data.load('board', 'protos', 'uci:wireless', 'uci:network', 'uci:firewall', 'uci:dhcp', 'uci:system', 'leds', 'ifdump', 'netdev', 'sensors')).catch(() => {});
 
 		Promise.all([ ui.menu.load(), first ]).then(([ t ]) => {
 			const board = data.get('board') || {};
@@ -1132,7 +1443,7 @@ return baseclass.extend({
 
 		/* a changed host name shows up everywhere */
 		data.watch([ 'board' ], () => { const n = data.get('board')?.hostname; if (n && n != el.host) { el.host = n; el.rid.set(n); } });
-		data.watch([ 'info', 'stat' ], showRes);
+		data.watch([ 'info', 'stat', 'sensors' ], showRes);
 		refreshChanges();
 		setInterval(showClock, 1000);
 

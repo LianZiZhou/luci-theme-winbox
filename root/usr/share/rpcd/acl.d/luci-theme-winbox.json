@@ -2,7 +2,7 @@
 	"luci-theme-winbox": {
 		"description": "Grant access to the native windows of the WinBox theme",
 		"read": {
-			"cgi-io": [ "exec" ],
+			"cgi-io": [ "backup", "download", "exec" ],
 			"ubus": {
 				"file": [ "exec", "list", "read", "stat" ],
 				"iwinfo": [ "assoclist", "countrylist", "freqlist", "info", "scan" ],
@@ -19,8 +19,17 @@
 			},
 			"file": {
 				"/proc/stat": [ "read" ],
+				"/proc/net/nf_conntrack": [ "read" ],
+				"/proc/sys/net/netfilter/nf_conntrack_count": [ "read" ],
+				"/proc/sys/net/netfilter/nf_conntrack_max": [ "read" ],
 				"/sys/class/net/*/brforward": [ "read" ],
 				"/sys/class/net/*/brport/port_no": [ "read" ],
+				"/sys/class/thermal": [ "list" ],
+				"/sys/class/thermal/*": [ "list", "read" ],
+				"/sys/class/thermal/*/*": [ "read" ],
+				"/sys/class/hwmon": [ "list" ],
+				"/sys/class/hwmon/*": [ "list", "read" ],
+				"/sys/class/hwmon/*/*": [ "read" ],
 				"/etc/crontabs/root": [ "read" ],
 				"/etc/dropbear/authorized_keys": [ "read" ],
 				"/etc/rc.local": [ "read" ],
@@ -32,13 +41,15 @@
 				"/bin/traceroute": [ "exec", "list" ],
 				"/usr/bin/ping": [ "exec", "list" ],
 				"/usr/bin/traceroute": [ "exec", "list" ],
-				"/usr/bin/nslookup": [ "exec", "list" ]
+				"/usr/bin/nslookup": [ "exec", "list" ],
+				"/usr/sbin/tcpdump": [ "exec", "list" ]
 			},
 			"uci": [ "dhcp", "dropbear", "firewall", "network", "system", "uhttpd", "wireless" ]
 		},
 		"write": {
+			"cgi-io": [ "upload" ],
 			"ubus": {
-				"file": [ "exec", "write" ],
+				"file": [ "exec", "remove", "write" ],
 				"hostapd.*": [ "del_client" ],
 				"luci": [ "setLocaltime", "setPassword" ],
 				"luci.wireguard": [ "generateKeyPair", "generatePsk" ],
@@ -48,10 +59,22 @@
 			},
 			"file": {
 				"/bin/kill": [ "exec" ],
+				"/bin/mkdir": [ "exec" ],
+				"/bin/mv": [ "exec" ],
+				"/bin/tar": [ "exec" ],
 				"/etc/init.d/cron reload": [ "exec" ],
 				"/sbin/ifdown": [ "exec" ],
 				"/sbin/ifup": [ "exec" ],
 				"/sbin/wifi": [ "exec" ],
+				"/sbin/poweroff": [ "exec" ],
+				"/sbin/sysupgrade": [ "exec" ],
+				"/sbin/firstboot": [ "exec" ],
+				"/usr/sbin/nft": [ "exec" ],
+				"/usr/sbin/conntrack": [ "exec" ],
+				"/usr/bin/etherwake": [ "exec", "list" ],
+				"/usr/bin/wol": [ "exec", "list" ],
+				"/usr/bin/ucode": [ "exec" ],
+				"/proc/sys/net/netfilter/nf_conntrack_max": [ "write" ],
 				"/etc/crontabs/root": [ "write" ],
 				"/etc/dropbear/authorized_keys": [ "write" ],
 				"/etc/rc.local": [ "write" ]

@@ -150,6 +150,9 @@ class TableWin extends Pane {
 			canReorder: !!t.move, onMove: (rows, target, after) => run(() => t.move(rows, target, after)),
 			onComment: t.comment && ((rows, text) => run(() => t.comment(rows, text))),
 			comment: t.comment && ((r) => r.comment || ''),
+			commentCol: t.commentCol,
+			quickFilter: t.quickFilter,
+			oncopy: () => sh.event(tr('Copied to clipboard'), 'ok', null, 1800),
 			onLive: t.live === false ? null : (on) => w.pause(!on),
 			status: t.status, stick: t.stick
 		};
@@ -221,6 +224,8 @@ class TableWin extends Pane {
 		}
 	}
 
+	getState() { return this.views[this.tab?.id]?.table.getState(); }
+	setState(s) { this.views[this.tab?.id]?.table.setState(s); }
 	go(path) { const i = this.tabs.findIndex((t) => t.id == path.split('/')[1]); if (i >= 0 && this.tabs[i] !== this.tab) this.show(i); }
 	next(d) { if (this.tabs.length > 1) this.show((this.r.tab + d + this.tabs.length) % this.tabs.length); }
 	focusIn() { if (!this.win.el.contains(document.activeElement)) this.views[this.tab.id].table.el.focus({ preventScroll: true }); }
@@ -257,17 +262,18 @@ class ObjWin extends Pane {
 
 		this.d = d;
 		this.err = E('div', { 'class': 'err', 'hidden': true });
+		this.cmbar = E('div', { 'class': 'cmbar', 'hidden': true, 'click': () => this.editComment() });
 		this.flags = E('div', { 'class': 'flg' });
 		this.form = new fm.Form({ tabs: d.tabs, values: d.read(), ro: d.ro, onchange: () => { this.state(); this.grow(); }, onshow: () => this.grow() });
 		this.side = E('div', { 'class': 'rt', 'hidden': true });
 
 		const ro = d.ro || !d.save;
 
-		this.cancel = wb.btn({ text: tr(ro ? 'Close' : 'Cancel'), cls: 'w64', click: () => this.close() });
+		this.cancel = wb.btn({ text: tr(ro ? 'Close' : 'Cancel'), cls: 'w64', click: () => this.close(true) });
 		this.apply = ro || d.only ? '' : wb.btn({ text: tr('Apply'), cls: 'w64', click: () => this.save(false) });
 		this.ok = ro ? '' : wb.btn({ text: tr(d.ok || 'OK'), cls: 'w64', click: () => this.save(true) });
 		this.win.body.replaceChildren(E('div', { 'class': 'wbobj' }, [
-			this.form.top, E('div', { 'class': 'md' }, [ this.form.box, this.side ]), this.err,
+			this.cmbar, this.form.top, E('div', { 'class': 'md' }, [ this.form.box, this.side ]), this.err,
 			E('div', { 'class': 'bt' }, [ this.flags, this.cancel, this.apply, this.ok ])
 		]));
 		this.win.setTabs([], 0);
@@ -278,7 +284,7 @@ class ObjWin extends Pane {
 		this.win.el.addEventListener('keydown', (ev) => {
 			if (ev.key == 'Enter' && !ev.defaultPrevented && !ev.target.matches('textarea, button') && !ev.target.closest('.wbt')) {
 				ev.preventDefault();
-				ro ? this.close() : this.save(true);
+				ro ? this.close(true) : this.save(true);
 			}
 		});
 
@@ -288,21 +294,42 @@ class ObjWin extends Pane {
 	}
 
 	/* height that shows the open tab completely */
-	want() { return this.form.content() + this.form.top.offsetHeight + this.cancel.offsetHeight + 11 + (this.err.hidden ? 0 : this.err.offsetHeight); }
+	want() { return this.form.content() + this.form.top.offsetHeight + (this.cmbar.hidden ? 0 : this.cmbar.offsetHeight) + this.cancel.offsetHeight + 11 + (this.err.hidden ? 0 : this.err.offsetHeight); }
 
-	/* a taller tab makes room for itself as long as the user has not chosen a size */
+	/* a taller tab or multi-panel Shift+click makes room for itself as long as the user has not chosen a size */
 	grow() {
 		if (!this.auto || this.win.expanded)
 			return;
 
-		const l = this.win.limits(), m = this.win.m, h = Math.min(this.want() + this.win.head.offsetHeight + 1, l.h - 24);
+		const l = this.win.limits(), m = this.win.m, openCnt = this.form.openTabs().length;
+		const wantW = openCnt > 1 ? Math.min(l.w - 24, Math.max(m.w, openCnt * 300 * wb.settings.uiSize / 12 + (this.side.hidden ? 0 : this.side.offsetWidth))) : m.w;
+		const h = Math.min(this.want() + this.win.head.offsetHeight + 1, l.h - 24);
 
-		if (h <= m.h)
+		if (h <= m.h && wantW <= m.w)
 			return;
 
-		m.y = Math.max(0, Math.min(m.y, l.h - h - 8));
-		this.win.setSize(m.w, h);
+		m.x = Math.max(0, Math.min(m.x, l.w - Math.max(m.w, wantW) - 8));
+		m.y = Math.max(0, Math.min(m.y, l.h - Math.max(m.h, h) - 8));
+		this.win.setSize(Math.max(m.w, wantW), Math.max(m.h, h));
 		this.auto = this.win.rect();
+	}
+
+	commentFieldId() {
+		return this.d.commentField || this.form.fields.find((x) => x.f.comment || x.f.id == 'comment')?.f.id || null;
+	}
+
+	async editComment() {
+		const cid = this.commentFieldId();
+
+		if (!cid || this.d.ro)
+			return;
+
+		const i = E('input', { 'type': 'text', 'class': 'wbf', 'autofocus': true, 'style': 'width:calc(320 * var(--f))' });
+
+		i.value = this.form.values[cid] || '';
+
+		if (await wb.dialog({ title: tr('Comment'), body: i, enter: true }))
+			this.form.put(cid, i.value.trim());
 	}
 
 	buildSide() {
@@ -315,14 +342,27 @@ class ObjWin extends Pane {
 
 		const std = [];
 
+		if (this.commentFieldId() && !d.ro)
+			std.push(flat('Comment', 'comment', () => this.editComment()));
+
 		if (d.copy && !d.isNew)
 			std.push(flat('Copy', 'copy', () => openObject(d.copy(this.form.values))));
 
 		if (d.remove && !d.isNew)
 			std.push(flat('Remove', 'close', async () => {
 				if (await wb.dialog({ body: E('span', {}, [ tr('Do you want to delete "%s" ?').replace('%s', d.name) ]) }))
-					this.act(() => d.remove().then(() => this.close()));
+					this.act(() => d.remove().then(() => this.close(true)));
 			}));
+
+		if (!d.ro && d.save) {
+			this.resetBtn = flat('Reset', 'reset', () => {
+				this.form.reset();
+				if (this.sw) this.sw.set(this.form.values['.on']);
+				this.fail('');
+				this.state();
+			});
+			std.push(this.resetBtn);
+		}
 
 		if (std.length)
 			g.push(E('div', { 'class': 'st' }, std));
@@ -331,7 +371,7 @@ class ObjWin extends Pane {
 			list = (list || []).filter((a) => a && (!a.show || a.show()));
 
 			if (list.length && !d.isNew)
-				g.push(E('div', { 'class': 'wbrm' }, [ E('div', { 'class': 'hh' }, [ wb.icon(icon), tr(title) ]), ...list.map((a) => flat(a.text, null, () => this.act(() => a.click(this)))) ]));
+				g.push(E('div', { 'class': 'wbrm' }, [ E('div', { 'class': 'hh' }, [ wb.icon(icon), tr(title) ]), ...list.map((a) => flat(a.text, a.icon || null, () => this.act(() => a.click(this)))) ]));
 		};
 
 		group('Actions', 'acts', d.actions);
@@ -367,7 +407,7 @@ class ObjWin extends Pane {
 	}
 
 	state() {
-		const on = this.form.dirty.size > 0 || this.d.isNew;
+		const dirty = this.form.dirty.size > 0, on = dirty || this.d.isNew;
 
 		[ this.apply, this.ok ].forEach((b) => b && b.classList.toggle('accent', on));
 
@@ -377,7 +417,23 @@ class ObjWin extends Pane {
 		if (this.ok)
 			this.ok.disabled = !!this.saving;
 
+		if (this.resetBtn)
+			this.resetBtn.disabled = !dirty || !!this.saving;
+
+		const cid = this.commentFieldId(), ctext = cid ? String(this.form.values[cid] || '').trim() : '';
+
+		this.cmbar.hidden = !ctext;
+		if (ctext)
+			this.cmbar.replaceChildren(E('b', {}, [ ';;;' ]), E('span', {}, [ ctext ]));
+
 		this.flags.replaceChildren(...(this.d.flags && !this.d.isNew ? this.d.flags(this.form.values) : []).filter((f) => f && f[1]).map((f) => E('span', { 'class': f[2] || '' }, [ tr(f[0]) ])));
+	}
+
+	guard() {
+		if (!wb.settings.confirmCloseDirty || this.d.ro || !this.d.save || !this.form.dirty.size)
+			return Promise.resolve(true);
+
+		return wb.dialog({ title: tr('Confirmation needed'), ok: tr('Discard'), body: E('span', {}, [ tr('Discard unsaved changes in this window?') ]) });
 	}
 
 	async save(close) {
@@ -390,7 +446,7 @@ class ObjWin extends Pane {
 			return;
 
 		if (!f.dirty.size && !this.d.isNew)
-			return close && this.close();
+			return close && this.close(true);
 
 		this.fail('');
 		this.saving = true;
@@ -405,7 +461,7 @@ class ObjWin extends Pane {
 			this.saving = false;
 
 			if (close || this.d.isNew)
-				this.close();
+				this.close(true);
 
 			/* Apply on a new object keeps it open as an existing one */
 			if (!close && this.d.isNew && this.d.reopen)
@@ -423,11 +479,13 @@ class ObjWin extends Pane {
 		}
 	}
 
+	getState() { return { tabs: this.form.openTabs() }; }
+	setState(s) { if (s?.tabs) this.form.setOpenTabs(s.tabs); }
 	go() {}
 	next(d) { this.form.next(d); }
 	focusIn() { if (!this.win.el.contains(document.activeElement)) this.win.el.focus({ preventScroll: true }); }
 	reload() { data.refresh(...this.d.src || []); }
-	dispose() { this.w.stop(); }
+	dispose() { this.w.stop(); this.form.destroy(); }
 }
 
 /* -------------------------------------------------------------------- tools */
@@ -442,7 +500,7 @@ class ToolWin extends Pane {
 		this.rows = [];
 		this.err = E('div', { 'class': 'err', 'hidden': true });
 		this.form = new fm.Form({ tabs: [ { fields: d.fields } ], values: Object.assign({}, d.values) });
-		this.table = new tbl.Table({ key: 'n.' + def.id, cls: 'sub', actions: d.actions, status: () => this.text || '', stick: d.stick, onOpen: d.open && ((r) => d.open(r)) });
+		this.table = new tbl.Table({ key: 'n.' + def.id, cls: 'sub', actions: d.actions, status: () => this.text || '', stick: d.stick, onOpen: d.open && ((r) => d.open(r)), oncopy: () => sh.event(tr('Copied to clipboard'), 'ok', null, 1800) });
 		this.cols = d.cols.map((c) => Object.assign({}, c, { text: tr(c.text) }));
 		this.go1 = wb.btn({ text: '', icon: 'playf', icls: 'white', cls: 'w64 green', click: () => this.toggle() });
 		this.win.body.replaceChildren(E('div', { 'class': 'wbobj tool' }, [
@@ -521,7 +579,7 @@ class ToolWin extends Pane {
 	next() {}
 	focusIn() { if (!this.win.el.contains(document.activeElement)) this.form.focus(); }
 	reload() { this.job || this.toggle(); }
-	dispose() { if (this.job) this.job.stopped = true; this.table.destroy(); }
+	dispose() { if (this.job) this.job.stopped = true; this.form.destroy(); this.table.destroy(); }
 }
 
 /* ------------------------------------------------------------- UCI helpers */
@@ -653,6 +711,8 @@ function openObject(d, o) {
 	const a = new ObjWin(d, o?.geo);
 
 	a.added = o?.added;
+	if (o?.geo?.s)
+		a.setState?.(o.geo.s);
 	sh.push(a);
 
 	if (d.isNew || d.focus)
@@ -703,7 +763,11 @@ function open(path, o) {
 		return true;
 	}
 
-	sh.push(def.tool ? new ToolWin(def, o?.arg, o?.geo) : new TableWin(def, arg, o?.geo));
+	const w = def.tool ? new ToolWin(def, o?.arg, o?.geo) : new TableWin(def, arg, o?.geo);
+
+	if (o?.geo?.s)
+		w.setState?.(o.geo.s);
+	sh.push(w);
 
 	return true;
 }

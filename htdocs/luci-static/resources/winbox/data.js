@@ -124,7 +124,133 @@ const SOURCES = {
 	leases: [ () => ubus.leases(), 3000 ],
 	hints: [ () => ubus.hints(), 8000 ],
 	boardjson: [ () => ubus.boardjson(), 60000 ],
-	conntrack: [ () => ubus.conntrack(), 2000 ],
+	conntrack: [ async () => {
+		const raw = await fs.read('/proc/net/nf_conntrack').catch(() => '');
+
+		if (raw) {
+			const out = [];
+
+			raw.split('\n').forEach((line) => {
+				const p = line.trim().split(/\s+/);
+
+				if (p.length < 7)
+					return;
+
+				const l3 = p[0], l4 = p[2], timeout = +p[4] || 0;
+				let i = 5, st = '';
+
+				if (l4 == 'tcp' && /^[A-Z_]+$/.test(p[i] || ''))
+					st = p[i++];
+
+				const kv = {}, flags = [];
+				let firstBytes = null, firstPkts = null, replyBytes = 0, replyPkts = 0;
+
+				for (; i < p.length; i++) {
+					if (/^\[(.+)\]$/.test(p[i])) {
+						flags.push(p[i].slice(1, -1));
+					}
+					else if (p[i].includes('=')) {
+						const eq = p[i].indexOf('='), k = p[i].slice(0, eq), v = p[i].slice(eq + 1);
+
+						if (k == 'bytes') {
+							if (firstBytes == null) firstBytes = +v; else replyBytes = +v;
+						}
+						else if (k == 'packets') {
+							if (firstPkts == null) firstPkts = +v; else replyPkts = +v;
+						}
+						else if (!(k in kv)) {
+							kv[k] = v;
+						}
+						else if (!('r_' + k in kv)) {
+							kv['r_' + k] = v;
+						}
+					}
+				}
+
+				if (kv.src && kv.dst)
+					out.push({
+						layer3: l3, layer4: l4, state: st, timeout,
+						src: kv.src, dst: kv.dst, sport: kv.sport || '', dport: kv.dport || '',
+						rsrc: kv.r_src || '', rdst: kv.r_dst || '', rsport: kv.r_sport || '', rdport: kv.r_dport || '',
+						obytes: firstBytes || 0, rbytes: replyBytes || 0,
+						bytes: (firstBytes || 0) + (replyBytes || 0),
+						opackets: firstPkts || 0, rpackets: replyPkts || 0,
+						packets: (firstPkts || 0) + (replyPkts || 0),
+						flags
+					});
+			});
+
+			if (out.length)
+				return out;
+		}
+
+		return ubus.conntrack();
+	}, 2000 ],
+	ctstat: [ async () => ({
+		count: +(await fs.read('/proc/sys/net/netfilter/nf_conntrack_count').catch(() => '0')).trim() || 0,
+		max: +(await fs.read('/proc/sys/net/netfilter/nf_conntrack_max').catch(() => '0')).trim() || 0
+	}), 5000 ],
+	sensors: [ async () => {
+		const list = [];
+		let maxTemp = null;
+		const rd = (p) => fs.read(p).then((s) => s.trim()).catch(() => '');
+
+		/* thermal zones */
+		const tz = await ubus.fileList('/sys/class/thermal').catch(() => []);
+
+		for (const e of tz.filter((x) => /^thermal_zone\d+$/.test(x.name))) {
+			const base = '/sys/class/thermal/' + e.name;
+			const raw = +(await rd(base + '/temp'));
+
+			if (!isNaN(raw) && raw > -50000 && raw < 200000 && raw !== 0) {
+				const c = raw > 1000 ? raw / 1000 : raw, name = (await rd(base + '/type')) || e.name;
+
+				list.push({ id: e.name, name, kind: 'temperature', value: c.toFixed(1) + ' °C', raw: c });
+				if (maxTemp == null || c > maxTemp) maxTemp = c;
+			}
+		}
+
+		/* hwmon sensors (temperatures, fans, voltages) */
+		const hm = await ubus.fileList('/sys/class/hwmon').catch(() => []);
+
+		for (const e of hm.filter((x) => /^hwmon\d+$/.test(x.name))) {
+			const base = '/sys/class/hwmon/' + e.name;
+			const chip = (await rd(base + '/name')) || e.name;
+			const entries = await ubus.fileList(base).catch(() => []);
+
+			for (const f of entries) {
+				const m = /^(temp|fan|in)(\d+)_input$/.exec(f.name);
+
+				if (!m)
+					continue;
+
+				const raw = +(await rd(base + '/' + f.name));
+
+				if (isNaN(raw))
+					continue;
+
+				const lbl = await rd(base + '/' + m[1] + m[2] + '_label');
+				const name = chip + (lbl ? ' / ' + lbl : ' ' + m[1] + m[2]);
+
+				if (m[1] == 'temp' && raw > 0 && raw < 200000) {
+					const c = raw > 1000 ? raw / 1000 : raw;
+
+					if (!list.some((x) => x.kind == 'temperature' && Math.abs(x.raw - c) < 0.05 && x.name == chip)) {
+						list.push({ id: e.name + '_' + f.name, name, kind: 'temperature', value: c.toFixed(1) + ' °C', raw: c });
+						if (maxTemp == null || c > maxTemp) maxTemp = c;
+					}
+				}
+				else if (m[1] == 'fan') {
+					list.push({ id: e.name + '_' + f.name, name, kind: 'fan', value: raw + ' RPM', raw });
+				}
+				else if (m[1] == 'in' && raw > 0) {
+					list.push({ id: e.name + '_' + f.name, name, kind: 'voltage', value: (raw / 1000).toFixed(2) + ' V', raw: raw / 1000 });
+				}
+			}
+		}
+
+		return { list, maxTemp };
+	}, 5000 ],
 	procs: [ () => ubus.procs(), 2000 ],
 	mounts: [ () => ubus.mounts(), 5000 ],
 	leds: [ () => ubus.leds(), 3000 ],
@@ -326,8 +452,28 @@ const section = (cfg, sid) => get('uci:' + cfg)[sid];
  */
 const HOLD = Math.max(4000, (L.env.apply_holdoff || 4) * 1000);
 const RISKY = { network: HOLD, wireless: HOLD, uhttpd: 3000, firewall: 2500 };
-const history = [];
-let at = 0, queue = Promise.resolve(), pendingCommits = 0;
+const HIST_KEY = 'winbox.history', SAFE_KEY = 'winbox.safe';
+let history = [], at = 0, safeSession = null;
+
+try {
+	const saved = JSON.parse(sessionStorage.getItem(HIST_KEY));
+
+	if (saved && Array.isArray(saved.list)) {
+		history = saved.list.slice(-50);
+		at = Math.max(0, Math.min(+saved.at || 0, history.length));
+	}
+
+	const ss = JSON.parse(sessionStorage.getItem(SAFE_KEY));
+
+	if (ss && ss.active)
+		safeSession = ss;
+}
+catch (e) {}
+
+const saveHistory = () => { try { sessionStorage.setItem(HIST_KEY, JSON.stringify({ at, list: history })); } catch (e) {} };
+const saveSafe = () => { try { safeSession ? sessionStorage.setItem(SAFE_KEY, JSON.stringify(safeSession)) : sessionStorage.removeItem(SAFE_KEY); } catch (e) {} };
+
+let queue = Promise.resolve(), pendingCommits = 0;
 
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const empty = (v) => v == null || v === '' || (Array.isArray(v) && !v.length);
@@ -538,9 +684,19 @@ function commit(label, build) {
 			if (same(before, after))
 				return;
 
-			const entry = { label, before, after, time: Date.now() };
+			const entry = { kind: 'uci', label, before, after, time: Date.now() };
 
 			rewire(before, after);
+
+			if (safeSession?.active) {
+				for (const c in before)
+					if (!(c in safeSession.base))
+						safeSession.base[c] = before[c];
+
+				safeSession.count = (safeSession.count || 0) + 1;
+				saveSafe();
+				api.onsafe(safeSession);
+			}
 
 			history.splice(at);
 			history.push(entry);
@@ -549,6 +705,7 @@ function commit(label, build) {
 				history.shift();
 
 			at = history.length;
+			saveHistory();
 			api.onhistory(at, history);
 
 			return () => {
@@ -557,11 +714,103 @@ function commit(label, build) {
 				if (i >= 0) {
 					history.splice(i);
 					at = Math.min(at, i);
+					saveHistory();
 					api.onhistory(at, history);
+				}
+
+				if (safeSession?.active && safeSession.count > 0) {
+					safeSession.count--;
+					saveSafe();
+					api.onsafe(safeSession);
 				}
 			};
 		});
 	});
+}
+
+/* write a router file and record it in Undo / Redo / History */
+function commitFile(label, path, after, o) {
+	return serial(async () => {
+		const before = await fs.read(path).catch(() => null);
+
+		if (before === after)
+			return;
+
+		await fs.write(path, after, o?.mode);
+		if (o?.reload)
+			await exec(o.reload[0], o.reload.slice(1)).catch(() => {});
+
+		if (o?.src)
+			await refresh(...[].concat(o.src));
+
+		const entry = { kind: 'file', label, path, mode: o?.mode, before, after, src: o?.src, reload: o?.reload, time: Date.now() };
+
+		history.splice(at);
+		history.push(entry);
+
+		if (history.length > 50)
+			history.shift();
+
+		at = history.length;
+		saveHistory();
+		api.onhistory(at, history);
+	});
+}
+
+/* WinBox session-scoped Safe Mode: start, commit (exit), or revert all session changes */
+function startSafe() {
+	if (!safeSession?.active) {
+		safeSession = { active: true, base: {}, count: 0, since: Date.now() };
+		saveSafe();
+		api.onsafe(safeSession);
+	}
+}
+
+function commitSafe() {
+	const count = safeSession?.count || 0;
+
+	safeSession = null;
+	saveSafe();
+	api.onsafe(null);
+
+	return count;
+}
+
+function revertSafe() {
+	const base = safeSession?.base || {}, cfgs = Object.keys(base);
+
+	if (!cfgs.length) {
+		commitSafe();
+
+		return Promise.resolve(0);
+	}
+
+	const count = safeSession.count || cfgs.length;
+
+	return serial(async () => {
+		const tx = new Tx(), before = await snap(cfgs);
+
+		for (const c of cfgs)
+			await restore(tx, c, base[c]);
+
+		return perform(tx, cfgs, async () => {
+			const after = await snap(cfgs);
+
+			rewire(before, after);
+			safeSession = null;
+			saveSafe();
+			api.onsafe(null);
+
+			const entry = { kind: 'uci', label: tr('Safe Mode revert'), before, after, time: Date.now() };
+
+			history.splice(at);
+			history.push(entry);
+			if (history.length > 50) history.shift();
+			at = history.length;
+			saveHistory();
+			api.onhistory(at, history);
+		});
+	}).then(() => count);
 }
 
 /* daemons need a moment to pick up a change, look again soon */
@@ -610,6 +859,27 @@ function step(back) {
 	if (!h)
 		return Promise.resolve(null);
 
+	if (h.kind == 'file') {
+		return serial(async () => {
+			const goal = back ? h.before : h.after;
+
+			if (goal == null)
+				await fs.remove(h.path).catch(() => {});
+			else
+				await fs.write(h.path, goal, h.mode);
+
+			if (h.reload)
+				await exec(h.reload[0], h.reload.slice(1)).catch(() => {});
+
+			if (h.src)
+				await refresh(...[].concat(h.src));
+
+			at += back ? -1 : 1;
+			saveHistory();
+			api.onhistory(at, history);
+		}).then(() => h.label);
+	}
+
 	return serial(async () => {
 		const tx = new Tx(), goal = back ? h.before : h.after;
 
@@ -618,6 +888,7 @@ function step(back) {
 
 		return perform(tx, Object.keys(goal), () => {
 			at += back ? -1 : 1;
+			saveHistory();
 			api.onhistory(at, history);
 			rewire(back ? h.after : h.before, goal);
 		});
@@ -681,11 +952,12 @@ function hostName(key) {
 const flush = (cfgs) => serial(() => perform({ run: async () => {} }, cfgs, () => {}));
 
 const api = {
-	ubus, exec, watch, get, resume: () => quick('uci', 'confirm'), stalled, probe, restoring: () => deadline, refresh, sections, section, commit, step, flush, fmt, rates, list, empty, same, sleep, hostName,
+	ubus, exec, watch, get, resume: () => quick('uci', 'confirm'), stalled, probe, restoring: () => deadline, refresh, sections, section, commit, commitFile, step, flush, fmt, rates, list, empty, same, sleep, hostName,
 	ip4, ip4s, maskbits, network4,
 	code, error: (name) => state[name]?.error,
 	undoable: () => at > 0, redoable: () => at < history.length,
 	history: () => ({ at, list: history }),
+	startSafe, commitSafe, revertSafe, safeState: () => safeSession,
 	load: (...n) => Promise.all(n.map((x) => state[x]?.at ? null : load(x))),
 
 	/* further sources next to the windows that use them */
@@ -693,7 +965,7 @@ const api = {
 	kick: (ifname, addr) => call('hostapd.' + ifname, 'del_client', [ 'addr', 'deauth', 'reason', 'ban_time' ])(addr, true, 5, 0),
 
 	/* hooks set by the shell */
-	safe: () => true, onhistory() {}, onbusy() {}, onerror() {}, onwait() {}
+	safe: () => !!safeSession?.active, onsafe() {}, onhistory() {}, onbusy() {}, onerror() {}, onwait() {}
 };
 
 return baseclass.extend({ __init__() { this.api = api; } });

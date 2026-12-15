@@ -1,5 +1,6 @@
 'use strict';
 'require baseclass';
+'require fs';
 'require winbox.wb as wbm';
 'require winbox.data as dm';
 'require winbox.native as nm';
@@ -149,17 +150,18 @@ const routeTab = (six) => ({
 			if (c)
 				used.add(c);
 
-			const dead = list(r.flags).some((f) => /dead|linkdown/.test(f));
+			const dead = list(r.flags).some((f) => /dead|linkdown/.test(f)), tbl = tableName(r.table);
 
-			return { id: [ r.dst, r.gateway, r.dev, r.metric, r.table ].join('|'), name: r.dst, sid: c?.s['.name'], fixed: !c, dst: r.dst, v: {
+			return { id: [ r.dst, r.gateway, r.dev, r.metric, r.table ].join('|'), name: r.dst, sid: c?.s['.name'], fixed: !c, dst: r.dst, rtable: tbl, v: {
 				f: flag((c ? '' : 'D') + (dead ? 'I' : 'A') + (r.protocol == 'kernel' ? 'C' : r.protocol == 'ra' ? 'R' : c ? 'S' : r.protocol == 'static' ? 'S' : '')),
-				dst: { t: r.dst == 'default' ? (six ? '::/0' : '0.0.0.0/0') : r.dst, icon: 'route', icls: dead ? 'fade' : r.dst == 'default' ? 'orange' : 'green' }, gw: r.gateway || '', d: dev(r.dev), i: ifOf(r.dev), m: r.metric ?? 0, t: tableName(r.table), src: r.prefsrc, p: r.protocol } };
+				dst: { t: r.dst == 'default' ? (six ? '::/0' : '0.0.0.0/0') : r.dst, icon: 'route', icls: dead ? 'fade' : r.dst == 'default' ? 'orange' : 'green' }, gw: r.gateway || '', d: dev(r.dev), i: ifOf(r.dev), m: r.metric ?? 0, t: tbl, src: r.prefsrc, p: r.protocol } };
 		});
 
-		cfg.filter((c) => !used.has(c)).forEach((c) => { const off = nat.isOn(c.s.disabled); rows.push({ id: c.s['.name'], sid: c.s['.name'], name: target(c.s), disabled: off, v: { f: flag(off ? 'XS' : 'IS'), dst: { t: target(c.s), icon: 'route', icls: 'fade' }, gw: c.s.gateway, d: dev(c.d), i: c.s['interface'], m: c.s.metric ?? 0, t: tableName(c.s.table), src: c.s.source } }); });
+		cfg.filter((c) => !used.has(c)).forEach((c) => { const off = nat.isOn(c.s.disabled), tbl = tableName(c.s.table); rows.push({ id: c.s['.name'], sid: c.s['.name'], name: target(c.s), disabled: off, rtable: tbl, v: { f: flag(off ? 'XS' : 'IS'), dst: { t: target(c.s), icon: 'route', icls: 'fade' }, gw: c.s.gateway, d: dev(c.d), i: c.s['interface'], m: c.s.metric ?? 0, t: tbl, src: c.s.source } }); });
 
 		return rows;
 	},
+	quickFilter: { id: 'table', width: 110, title: 'Routing Table', items: (rows) => [ { value: '', text: tr('All tables') } ].concat(uniq(rows.map((r) => r.rtable)).sort((a, b) => a == 'main' ? -1 : b == 'main' ? 1 : a < b ? -1 : a > b ? 1 : 0).map((t) => ({ value: t, text: t }))), match: (r, v) => r.rtable == v },
 	open: (r) => r.sid ? routeObject(r.sid, six) : null, canOpen: (r) => !!r.sid, add: () => routeObject(null, six),
 	toggle: (rows, on) => nat.uci.toggle('network', rows, on, { o: 'disabled', inv: true }), remove: (rows) => nat.uci.remove('network', rows)
 });
@@ -302,12 +304,13 @@ const dhcp = {
 			id: 'leases', title: 'Leases', src: [ 'leases', 'uci:dhcp', 'hints' ],
 			cols: [ { id: 'f', text: '' }, { id: 'ip', text: 'Address' }, { id: 'mac', text: 'MAC Address' }, { id: 'host', text: 'Hostname' }, { id: 'exp', text: 'Expires After', align: 'right' }, { id: 's', text: 'Status' } ],
 			rows: () => {
-				const l = get('leases')?.dhcp_leases || [], used = new Set(), out = l.map((x) => { const h = hostOf(x.macaddr); if (h) used.add(h['.name']); return { id: 'l' + x.macaddr, sid: h?.['.name'], fixed: !h, name: x.hostname || x.ipaddr, ip: x.ipaddr, mac: String(x.macaddr).toUpperCase(), host: x.hostname, v: { f: flag(h ? 'S' : 'D'), ip: { t: x.ipaddr, icon: 'host', icls: 'green' }, mac: String(x.macaddr).toUpperCase(), host: x.hostname || h?.name || '', exp: expires(x), s: tr('bound') } }; });
+				const l = get('leases')?.dhcp_leases || [], used = new Set(), out = l.map((x) => { const h = hostOf(x.macaddr); if (h) used.add(h['.name']); return { id: 'l' + x.macaddr, sid: h?.['.name'], fixed: !h, name: x.hostname || x.ipaddr, ip: x.ipaddr, mac: String(x.macaddr).toUpperCase(), host: x.hostname, st: 'bound', v: { f: flag(h ? 'S' : 'D'), ip: { t: x.ipaddr, icon: 'host', icls: 'green' }, mac: String(x.macaddr).toUpperCase(), host: x.hostname || h?.name || '', exp: expires(x), s: tr('bound') } }; });
 
-				hostsCfg().filter((h) => !used.has(h['.name'])).forEach((h) => out.push({ id: 's' + h['.name'], sid: h['.name'], name: h.name || h.ip, ip: h.ip, mac: macs(h)[0], v: { f: flag('S'), ip: { t: h.ip || '', icon: 'host', icls: 'fade' }, mac: macs(h).join(', '), host: h.name, s: tr('waiting') } }));
+				hostsCfg().filter((h) => !used.has(h['.name'])).forEach((h) => out.push({ id: 's' + h['.name'], sid: h['.name'], name: h.name || h.ip, ip: h.ip, mac: macs(h)[0], st: 'waiting', v: { f: flag('S'), ip: { t: h.ip || '', icon: 'host', icls: 'fade' }, mac: macs(h).join(', '), host: h.name, s: tr('waiting') } }));
 
 				return out;
 			},
+			quickFilter: { id: 'status', width: 96, title: 'Status', items: [ { value: '', text: tr('All') }, { value: 'bound', text: tr('bound') }, { value: 'waiting', text: tr('waiting') } ], match: (r, v) => r.st == v },
 			open: (r) => r.sid ? hostObject(r.sid) : hostObject(null, { mac: [ r.mac ], ip: r.ip, name: r.host || '' }), add: () => hostObject(null), remove: (rows) => nat.uci.remove('dhcp', rows),
 			actions: (rows) => [
 				{ text: 'Make Static', enabled: rows.length > 0 && rows.some((r) => !r.sid), click: () => nat.run(() => data.commit(tr('make static') + ': ' + rows.map((r) => r.ip).join(', '), (tx) => rows.filter((r) => !r.sid).forEach((r) => tx.add('dhcp', 'host', null, { mac: [ r.mac ], ip: r.ip, name: /^[a-z0-9-]+$/i.test(r.host || '') ? r.host : null })))) },
@@ -391,6 +394,7 @@ const hasPort = (v) => !v.proto.length || v.proto.some((p) => /^(tcp|udp|tcpudp|
 const proto = (s, def) => s.proto == null ? def : list(s.proto).map((p) => p.toLowerCase()).filter((p) => !/^(all|any|\*)$/.test(p));
 const putProto = (def) => (tx, id, v) => tx.set('firewall', id, { proto: v.length ? (data.same(v, def) ? null : v) : [ 'all' ] });
 const counter = (s) => (get('nft') || {})[s.name] || null;
+const resetCounters = () => nat.run(() => data.exec('/usr/sbin/nft', [ 'reset', 'rules' ]).then(() => data.refresh('nft')).then(() => nat.event(tr('Counters reset'), 'ok', null, 2000)));
 const ports = (s, k) => list(s[k]).join(', ');
 const hosts = (s, k) => list(s[k]).join(', ');
 const zoneCell = (z) => z && (z == '*' ? { t: tr('any') } : { t: z, icon: 'zone', icls: net.zoneColor(z) });
@@ -414,19 +418,20 @@ function filterObject(sid, preset) {
 	const s = data.section('firewall', sid) || {}, P = [ 'tcp', 'udp' ];
 
 	return nat.uciObject({
-		cfg: 'firewall', type: 'rule', sid, kind: 'fwrule', title: 'Firewall Rule', icon: 'firewall', name: s.name || (sid ? '#' : ''), namer: (v) => v.name, preset: Object.assign({ '.on': true }, preset), path: sid ? '@firewall/rule:' + sid : null, src: [ 'nft' ], toggle: { o: 'enabled' }, copy: (v) => filterObject(null, v),
+		cfg: 'firewall', type: 'rule', sid, kind: 'fwrule', title: 'Firewall Rule', icon: 'firewall', name: s.name || (sid ? '#' : ''), namer: (v) => v.name, preset: Object.assign({ '.on': true }, preset), path: sid ? '@firewall/rule:' + sid : null, src: [ 'nft' ], toggle: { o: 'enabled' }, commentField: 'name', copy: (v) => filterObject(null, v),
+		actions: [ { text: 'Reset Counters', icon: 'reset', click: resetCounters } ],
 		tabs: [
 			{ title: 'General', fields: [
 				{ label: 'Chain', live: (v) => chain(v) },
 				{ id: 'src', label: 'Src. Zone', type: 'combo', def: '', items: net.zoneItems([ { value: '', text: tr('this router') }, ANY ]) }, { id: 'dest', label: 'Dst. Zone', type: 'combo', def: '', items: net.zoneItems([ { value: '', text: tr('this router') }, ANY ]) },
-				{ id: 'src_ip', label: 'Src. Address', multi: true, valid: 'notnet' }, { id: 'dest_ip', label: 'Dst. Address', multi: true, valid: 'notnet' },
+				{ id: 'src_ip', label: 'Src. Address', multi: true, negate: true, valid: 'notnet' }, { id: 'dest_ip', label: 'Dst. Address', multi: true, negate: true, valid: 'notnet' },
 				{ id: 'proto', label: 'Protocol', type: 'combo', custom: true, multi: true, items: PROTOS, get: (x) => proto(x, sid ? P : []), put: putProto(P) },
-				{ id: 'src_port', label: 'Src. Port', multi: true, valid: 'ports', show: hasPort }, { id: 'dest_port', label: 'Dst. Port', multi: true, valid: 'ports', show: hasPort },
+				{ id: 'src_port', label: 'Src. Port', multi: true, negate: true, valid: 'ports', show: hasPort }, { id: 'dest_port', label: 'Dst. Port', multi: true, negate: true, valid: 'ports', show: hasPort },
 				{ id: 'icmp_type', label: 'ICMP Type', type: 'combo', custom: true, multi: true, items: ICMP, show: (v) => v.proto.some((p) => /icmp/.test(p)) },
 				{ id: 'name', label: 'Comment' }
 			] },
 			{ title: 'Advanced', fields: [
-				{ id: 'family', label: 'Family', type: 'combo', def: '', items: FAMILY }, { id: 'src_mac', label: 'Src. MAC Address', multi: true, valid: 'notmac' }, { id: 'ipset', label: 'Address List', type: 'combo', custom: true, def: '', items: () => [ { value: '', text: '' } ].concat(sets().map((x) => x.name)) },
+				{ id: 'family', label: 'Family', type: 'combo', def: '', items: FAMILY }, { id: 'src_mac', label: 'Src. MAC Address', multi: true, negate: true, valid: 'notmac' }, { id: 'ipset', label: 'Address List', type: 'combo', custom: true, def: '', items: () => [ { value: '', text: '' } ].concat(sets().map((x) => x.name)) },
 				{ id: 'device', label: 'Device', type: 'combo', custom: true, def: '', items: net.devItems() }, { id: 'direction', label: 'Direction', type: 'combo', def: '', items: [ { value: '', text: '' }, { value: 'in', text: tr('inbound') }, { value: 'out', text: tr('outbound') } ], show: (v) => !!v.device },
 				{ id: 'mark', label: 'Packet Mark', opt: true }, { id: 'dscp', label: 'DSCP', opt: true }, { id: 'helper', label: 'Connection Helper', opt: true }
 			] },
@@ -446,19 +451,20 @@ function dnatObject(sid, preset) {
 	const s = data.section('firewall', sid) || {}, P = [ 'tcp', 'udp' ];
 
 	return nat.uciObject({
-		cfg: 'firewall', type: 'redirect', sid, kind: 'dnat', title: 'Port Forward', icon: 'firewall', name: s.name || (sid ? '#' : ''), namer: (v) => v.name, preset: Object.assign({ '.on': true }, preset), path: sid ? '@firewall/dnat:' + sid : null, src: [ 'nft', 'leases', 'uci:dhcp' ], toggle: { o: 'enabled' }, copy: (v) => dnatObject(null, v),
+		cfg: 'firewall', type: 'redirect', sid, kind: 'dnat', title: 'Port Forward', icon: 'firewall', name: s.name || (sid ? '#' : ''), namer: (v) => v.name, preset: Object.assign({ '.on': true }, preset), path: sid ? '@firewall/dnat:' + sid : null, src: [ 'nft', 'leases', 'uci:dhcp' ], toggle: { o: 'enabled' }, commentField: 'name', copy: (v) => dnatObject(null, v),
+		actions: [ { text: 'Reset Counters', icon: 'reset', click: resetCounters } ],
 		after: (tx, id, v, fresh) => { if (fresh) tx.set('firewall', id, { target: 'DNAT' }); },
 		tabs: [
 			{ title: 'General', fields: [
 				{ label: 'Chain', live: () => 'dstnat' }, { id: 'src', label: 'In. Zone', type: 'combo', def: '', items: net.zoneItems(), req: true, keep: true },
 				{ id: 'proto', label: 'Protocol', type: 'combo', custom: true, multi: true, items: PROTOS, get: (x) => proto(x, P), put: putProto(P) },
-				{ id: 'src_dport', label: 'Dst. Port', valid: 'ports', show: hasPort, help: 'Port on the router that is forwarded' }, { id: 'src_dip', label: 'Dst. Address', opt: true, valid: 'notnet' }, { id: 'src_ip', label: 'Src. Address', multi: true, valid: 'notnet' },
+				{ id: 'src_dport', label: 'Dst. Port', negate: true, valid: 'ports', show: hasPort, help: 'Port on the router that is forwarded' }, { id: 'src_dip', label: 'Dst. Address', opt: true, negate: true, valid: 'notnet' }, { id: 'src_ip', label: 'Src. Address', multi: true, negate: true, valid: 'notnet' },
 				{ type: 'sep' },
-				{ id: 'dest', label: 'To Zone', type: 'combo', def: '', items: net.zoneItems([ { value: '', text: tr('auto') } ]) }, { id: 'dest_ip', label: 'To Address', type: 'combo', custom: true, items: helperItems, valid: 'ip', help: 'Empty redirects to the router itself' }, { id: 'dest_port', label: 'To Port', opt: true, valid: 'ports', show: hasPort },
+				{ id: 'dest', label: 'To Zone', type: 'combo', def: '', items: net.zoneItems([ { value: '', text: tr('auto') } ]) }, { id: 'dest_ip', label: 'To Address', type: 'combo', custom: true, items: helperItems, valid: 'ip', help: 'Empty redirects to the router itself' }, { id: 'dest_port', label: 'To Port', opt: true, negate: true, valid: 'ports', show: hasPort },
 				{ id: 'name', label: 'Comment' }
 			] },
 			{ title: 'Advanced', fields: [
-				{ id: 'family', label: 'Family', type: 'combo', def: '', items: FAMILY }, { id: 'src_mac', label: 'Src. MAC Address', multi: true, valid: 'notmac' }, { id: 'src_port', label: 'Src. Port', opt: true, valid: 'ports', show: hasPort }, { id: 'ipset', label: 'Address List', type: 'combo', custom: true, def: '', items: () => [ { value: '', text: '' } ].concat(sets().map((x) => x.name)) },
+				{ id: 'family', label: 'Family', type: 'combo', def: '', items: FAMILY }, { id: 'src_mac', label: 'Src. MAC Address', multi: true, negate: true, valid: 'notmac' }, { id: 'src_port', label: 'Src. Port', opt: true, negate: true, valid: 'ports', show: hasPort }, { id: 'ipset', label: 'Address List', type: 'combo', custom: true, def: '', items: () => [ { value: '', text: '' } ].concat(sets().map((x) => x.name)) },
 				{ id: 'reflection', label: 'Hairpin NAT', type: 'check', def: true, help: 'Make the forward reachable from the local network through the public address' }, { id: 'reflection_src', label: 'Hairpin Source', type: 'combo', def: 'internal', items: [ 'internal', 'external' ], show: (v) => v.reflection }, { id: 'helper', label: 'Connection Helper', opt: true }, { id: 'mark', label: 'Packet Mark', opt: true }
 			] },
 			schedule, counters(sid)
@@ -470,11 +476,12 @@ function snatObject(sid, preset) {
 	const s = data.section('firewall', sid) || {};
 
 	return nat.uciObject({
-		cfg: 'firewall', type: 'nat', sid, kind: 'snat', title: 'Source NAT', icon: 'firewall', name: s.name || (sid ? '#' : ''), namer: (v) => v.name, preset: Object.assign({ '.on': true }, preset), path: sid ? '@firewall/snat:' + sid : null, src: [ 'nft' ], toggle: { o: 'enabled' }, copy: (v) => snatObject(null, v),
+		cfg: 'firewall', type: 'nat', sid, kind: 'snat', title: 'Source NAT', icon: 'firewall', name: s.name || (sid ? '#' : ''), namer: (v) => v.name, preset: Object.assign({ '.on': true }, preset), path: sid ? '@firewall/snat:' + sid : null, src: [ 'nft' ], toggle: { o: 'enabled' }, commentField: 'name', copy: (v) => snatObject(null, v),
+		actions: [ { text: 'Reset Counters', icon: 'reset', click: resetCounters } ],
 		tabs: [
 			{ title: 'General', fields: [
 				{ label: 'Chain', live: () => 'srcnat' }, { id: 'src', label: 'Out. Zone', type: 'combo', def: '', items: net.zoneItems([ ANY ]), req: true, keep: true }, { id: 'proto', label: 'Protocol', type: 'combo', custom: true, multi: true, items: PROTOS, get: (x) => proto(x, []), put: putProto([ 'all' ]) },
-				{ id: 'src_ip', label: 'Src. Address', multi: true, valid: 'notnet' }, { id: 'src_port', label: 'Src. Port', opt: true, valid: 'ports', show: (v) => v.proto.length && hasPort(v) }, { id: 'dest_ip', label: 'Dst. Address', multi: true, valid: 'notnet' }, { id: 'dest_port', label: 'Dst. Port', opt: true, valid: 'ports', show: (v) => v.proto.length && hasPort(v) }, { id: 'name', label: 'Comment' }
+				{ id: 'src_ip', label: 'Src. Address', multi: true, negate: true, valid: 'notnet' }, { id: 'src_port', label: 'Src. Port', opt: true, negate: true, valid: 'ports', show: (v) => v.proto.length && hasPort(v) }, { id: 'dest_ip', label: 'Dst. Address', multi: true, negate: true, valid: 'notnet' }, { id: 'dest_port', label: 'Dst. Port', opt: true, negate: true, valid: 'ports', show: (v) => v.proto.length && hasPort(v) }, { id: 'name', label: 'Comment' }
 			] },
 			{ title: 'Advanced', fields: [ { id: 'family', label: 'Family', type: 'combo', def: '', items: FAMILY }, { id: 'device', label: 'Out. Device', type: 'combo', custom: true, def: '', items: net.devItems() }, { id: 'mark', label: 'Packet Mark', opt: true } ] },
 			schedule,
@@ -519,12 +526,80 @@ function setObject(sid, preset) {
 	const s = data.section('firewall', sid) || {};
 
 	return nat.uciObject({
-		cfg: 'firewall', type: 'ipset', sid, kind: 'ipset', title: 'Address List', icon: 'firewall', name: s.name, namer: (v) => v.name, preset: Object.assign({ '.on': true, match: [ 'net' ] }, preset), path: sid ? '@firewall/list:' + sid : null, toggle: { o: 'enabled' }, copy: (v) => setObject(null, Object.assign({}, v, { name: '' })),
+		cfg: 'firewall', type: 'ipset', sid, kind: 'ipset', title: 'Address List', icon: 'firewall', name: s.name, namer: (v) => v.name, preset: Object.assign({ '.on': true, match: [ 'net' ] }, preset), path: sid ? '@firewall/list:' + sid : null, toggle: { o: 'enabled' }, commentField: 'comment', copy: (v) => setObject(null, Object.assign({}, v, { name: '' })),
 		tabs: [ { title: 'General', fields: [
 			{ id: 'name', label: 'Name', req: true, valid: (v) => /^[a-z_][a-z0-9_]*$/i.test(v) ? null : tr('letters, digits and "_"') }, { id: 'family', label: 'Family', type: 'combo', def: 'ipv4', items: [ { value: 'ipv4', text: 'IPv4' }, { value: 'ipv6', text: 'IPv6' } ] }, { id: 'match', label: 'Match', type: 'combo', custom: true, multi: true, req: true, items: [ 'net', 'ip', 'mac', 'port', 'src_net', 'dest_net', 'src_ip', 'dest_ip', 'src_mac', 'src_port', 'dest_port' ] },
 			{ id: 'entry', label: 'Entries', multi: true }, { id: 'loadfile', label: 'Load File', opt: true }, { id: 'timeout', label: 'Timeout', opt: true, valid: 'uint', post: 's' }, { id: 'maxelem', label: 'Max Entries', opt: true, valid: 'uint' }, { id: 'comment', label: 'Comment' }
 		] } ]
 	});
+}
+
+const CTMAX = '/proc/sys/net/netfilter/nf_conntrack_max';
+
+function trackingObject() {
+	const ct = () => get('ctstat') || {}, canWrite = () => !!ct().max && typeof(fs.write) == 'function';
+
+	return {
+		kind: 'ctrack', path: '@firewall/tracking:1', title: 'Connection Tracking', icon: 'conns', name: '', fixed: true, gone: () => false, src: [ 'ctstat' ], ro: !canWrite(),
+		read: () => ({ max: ct().max ? String(ct().max) : '' }),
+		tabs: [ { title: 'General', fields: [
+			{ label: 'Total Connections', type: ct().max ? 'bar' : null, live: () => { const c = ct().count || (get('conntrack') || []).length, m = ct().max || 0; return [ fmt.num(c), m ? 100 * c / m : 0 ]; } },
+			{ id: 'max', label: 'Max Entries', req: true, valid: (v) => /^\d+$/.test(v) && +v > 0 ? null : tr('number'), ro: () => !canWrite() }
+		] } ],
+		save: canWrite() ? (v) => fs.write(CTMAX, String(v.max).trim() + '\n').then(() => data.refresh('ctstat')) : null
+	};
+}
+
+const openTracking = () => nat.run(() => data.load('ctstat').then(() => nat.openObject(trackingObject())));
+
+async function dropConns(rows) {
+	for (const r of rows) {
+		const c = r.c, args = [ '-D' ];
+
+		if (c.layer3 == 'ipv6' || String(c.src || '').includes(':'))
+			args.push('-f', 'ipv6');
+
+		if (c.layer4)
+			args.push('-p', c.layer4);
+
+		if (c.src)
+			args.push('-s', c.src);
+
+		if (c.dst)
+			args.push('-d', c.dst);
+
+		if (c.sport)
+			args.push('--sport', String(c.sport));
+
+		if (c.dport)
+			args.push('--dport', String(c.dport));
+
+		let res;
+
+		try {
+			res = await fs.exec('/usr/sbin/conntrack', args);
+		}
+		catch (e) {
+			if (data.code(e) == 4 || /not found|no such file|enoent/i.test(String(e?.message || e))) {
+				nat.event(tr('conntrack utility is not installed'), 'bad');
+
+				return;
+			}
+
+			throw e;
+		}
+
+		if (res.code == 127 || /not found|no such file/i.test(res.stderr || '')) {
+			nat.event(tr('conntrack utility is not installed'), 'bad');
+
+			return;
+		}
+
+		if (res.code && !/0 flow entries have been deleted/i.test(res.stderr || ''))
+			throw new Error((res.stderr || '').trim() || tr('Action failed'));
+	}
+
+	await data.refresh('conntrack');
 }
 
 const fwSettings = () => nat.uciObject({
@@ -544,23 +619,27 @@ const common = { comment: (rows, text) => nat.uci.comment('firewall', rows, text
 const firewall = {
 	id: 'firewall', title: 'Firewall', icon: 'firewall',
 	pages: { 'admin/network/firewall': 'filter', 'admin/network/firewall/zones': 'zones', 'admin/network/firewall/forwards': 'nat', 'admin/network/firewall/rules': 'filter', 'admin/network/firewall/snats': 'nat', 'admin/network/firewall/ipsets': 'lists' },
-	objects: { rule: { src: [ 'uci:firewall' ], make: (s) => filterObject(s) }, dnat: { src: [ 'uci:firewall' ], make: (s) => dnatObject(s) }, snat: { src: [ 'uci:firewall' ], make: (s) => snatObject(s) }, zone: { src: [ 'uci:firewall', 'uci:network' ], make: (s) => zoneObject(s) }, list: { src: [ 'uci:firewall' ], make: (s) => setObject(s) }, settings: { src: [ 'uci:firewall' ], make: fwSettings } },
+	objects: { rule: { src: [ 'uci:firewall' ], make: (s) => filterObject(s) }, dnat: { src: [ 'uci:firewall' ], make: (s) => dnatObject(s) }, snat: { src: [ 'uci:firewall' ], make: (s) => snatObject(s) }, zone: { src: [ 'uci:firewall', 'uci:network' ], make: (s) => zoneObject(s) }, list: { src: [ 'uci:firewall' ], make: (s) => setObject(s) }, settings: { src: [ 'uci:firewall' ], make: fwSettings }, tracking: { src: [ 'ctstat' ], make: trackingObject } },
 	tabs: [
 		Object.assign({}, common, {
-			id: 'filter', title: 'Filter Rules', src: [ 'uci:firewall', 'nft' ], quiet: true,
+			id: 'filter', title: 'Filter Rules', src: [ 'uci:firewall', 'nft' ], quiet: true, commentCol: 'name',
 			cols: ruleCols.concat([ { id: 'sz', text: 'Src. Zone' }, { id: 'dz', text: 'Dst. Zone' }, { id: 'sa', text: 'Src. Address' }, { id: 'da', text: 'Dst. Address' }, { id: 'pr', text: 'Protocol' }, { id: 'sp', text: 'Src. Port', autohide: true }, { id: 'dp', text: 'Dst. Port' }, { id: 'fam', text: 'Family', autohide: true } ], statCols),
-			rows: () => data.sections('firewall', 'rule').map((s) => fwRow(s, { act: act(s.target), ch: chain(s), sz: zoneCell(s.src), dz: zoneCell(s.dest), sa: hosts(s, 'src_ip') || (s.ipset ? '@' + s.ipset : ''), da: hosts(s, 'dest_ip'), pr: proto(s, [ 'tcp', 'udp' ]).join(', ') + (list(s.icmp_type).length == 1 ? ' (' + s.icmp_type + ')' : ''), sp: ports(s, 'src_port'), dp: ports(s, 'dest_port'), fam: s.family })),
+			rows: () => data.sections('firewall', 'rule').map((s) => Object.assign(fwRow(s, { act: act(s.target), ch: chain(s), sz: zoneCell(s.src), dz: zoneCell(s.dest), sa: hosts(s, 'src_ip') || (s.ipset ? '@' + s.ipset : ''), da: hosts(s, 'dest_ip'), pr: proto(s, [ 'tcp', 'udp' ]).join(', ') + (list(s.icmp_type).length == 1 ? ' (' + s.icmp_type + ')' : ''), sp: ports(s, 'src_port'), dp: ports(s, 'dest_port'), fam: s.family }), { chain: chain(s) })),
+			quickFilter: { id: 'chain', width: 110, title: 'Chain', items: [ { value: '', text: tr('All chains') }, { value: 'input', text: 'input' }, { value: 'forward', text: 'forward' }, { value: 'output', text: 'output' }, { value: 'prerouting', text: 'prerouting' } ], match: (r, v) => r.chain == v },
 			open: (r) => filterObject(r.sid), add: () => filterObject(null, { src: 'wan', target: 'ACCEPT', proto: [ 'tcp' ] }), move: (rows, t, after) => nat.uci.move('firewall', rows, t, after),
+			actions: () => [ { text: 'Reset Counters', icon: 'reset', click: resetCounters } ],
 			config: () => [ { text: 'Settings', config: true, click: () => nat.openObject(fwSettings()) } ]
 		}),
 		Object.assign({}, common, {
-			id: 'nat', title: 'NAT', src: [ 'uci:firewall', 'nft' ], quiet: true,
+			id: 'nat', title: 'NAT', src: [ 'uci:firewall', 'nft' ], quiet: true, commentCol: 'name',
 			cols: ruleCols.concat([ { id: 'iz', text: 'In. Zone' }, { id: 'oz', text: 'Out. Zone' }, { id: 'sa', text: 'Src. Address' }, { id: 'da', text: 'Dst. Address' }, { id: 'pr', text: 'Protocol' }, { id: 'dp', text: 'Dst. Port' }, { id: 'ta', text: 'To Addresses' }, { id: 'tp', text: 'To Ports' } ], statCols),
-			rows: () => data.sections('firewall', 'redirect').map((s) => Object.assign(fwRow(s, { act: act(s.target || 'DNAT'), ch: 'dstnat', iz: zoneCell(s.src), sa: hosts(s, 'src_ip'), da: s.src_dip, pr: proto(s, [ 'tcp', 'udp' ]).join(', '), dp: ports(s, 'src_dport'), ta: s.dest_ip || tr('this router'), tp: ports(s, 'dest_port') }), { type: 'dnat' }))
-				.concat(data.sections('firewall', 'nat').map((s) => Object.assign(fwRow(s, { act: act(s.target || 'MASQUERADE'), ch: 'srcnat', oz: zoneCell(s.src), sa: hosts(s, 'src_ip'), da: hosts(s, 'dest_ip'), pr: proto(s, []).join(', '), dp: ports(s, 'dest_port'), ta: s.snat_ip, tp: s.snat_port }), { type: 'snat' })))
+			rows: () => data.sections('firewall', 'redirect').map((s) => Object.assign(fwRow(s, { act: act(s.target || 'DNAT'), ch: 'dstnat', iz: zoneCell(s.src), sa: hosts(s, 'src_ip'), da: s.src_dip, pr: proto(s, [ 'tcp', 'udp' ]).join(', '), dp: ports(s, 'src_dport'), ta: s.dest_ip || tr('this router'), tp: ports(s, 'dest_port') }), { type: 'dnat', chain: 'dstnat' }))
+				.concat(data.sections('firewall', 'nat').map((s) => Object.assign(fwRow(s, { act: act(s.target || 'MASQUERADE'), ch: 'srcnat', oz: zoneCell(s.src), sa: hosts(s, 'src_ip'), da: hosts(s, 'dest_ip'), pr: proto(s, []).join(', '), dp: ports(s, 'dest_port'), ta: s.snat_ip, tp: s.snat_port }), { type: 'snat', chain: 'srcnat' })))
 				/* masquerading of zones, edited there */
-				.concat(net.zones().filter((z) => nat.isOn(z.masq)).map((z) => ({ id: 'z' + z['.name'], zone: z['.name'], fixed: true, v: { act: act('MASQUERADE'), ch: 'srcnat', oz: zoneCell(z.name), name: tr('zone setting') } }))),
+				.concat(net.zones().filter((z) => nat.isOn(z.masq)).map((z) => ({ id: 'z' + z['.name'], zone: z['.name'], fixed: true, chain: 'srcnat', v: { act: act('MASQUERADE'), ch: 'srcnat', oz: zoneCell(z.name), name: tr('zone setting') } }))),
+			quickFilter: { id: 'chain', width: 110, title: 'Chain', items: [ { value: '', text: tr('All chains') }, { value: 'dstnat', text: 'dstnat' }, { value: 'srcnat', text: 'srcnat' } ], match: (r, v) => r.chain == v },
 			open: (r) => r.zone ? zoneObject(r.zone) : r.type == 'dnat' ? dnatObject(r.sid) : snatObject(r.sid), add: [ { text: 'Port Forward', make: () => dnatObject(null, { src: 'wan', dest: 'lan', proto: [ 'tcp' ] }) }, { text: 'Source NAT', make: () => snatObject(null, { src: 'wan' }) } ],
+			actions: () => [ { text: 'Reset Counters', icon: 'reset', click: resetCounters } ],
 			move: (rows, t, after) => nat.uci.move('firewall', rows.filter((r) => r.sid), t.sid ? t : rows[0], after)
 		}),
 		Object.assign({}, common, {
@@ -571,14 +650,17 @@ const firewall = {
 			remove: (rows) => nat.uci.remove('firewall', rows, (tx, r) => data.sections('firewall', 'forwarding').filter((x) => x.src == r.name || x.dest == r.name).forEach((x) => tx.del('firewall', x['.name'])))
 		}),
 		Object.assign({}, common, {
-			id: 'lists', title: 'Address Lists', src: [ 'uci:firewall' ], comment: null, cols: [ { id: 'name', text: 'Name' }, { id: 'fam', text: 'Family' }, { id: 'm', text: 'Match' }, { id: 'n', text: 'Entries', align: 'right' }, { id: 'e', text: 'Addresses' }, { id: 'c', text: 'Comment' } ],
-			rows: () => sets().map((s) => ({ id: s['.name'], sid: s['.name'], name: s.name, disabled: !nat.isOn(s.enabled, true), v: { name: { t: s.name || '', icon: 'list', icls: 'cyan' }, fam: s.family == 'ipv6' ? 'IPv6' : 'IPv4', m: list(s.match).join(', '), n: list(s.entry).length, e: Array.isArray(s.entry) ? s.entry.join(', ') : s.entry, c: s.comment } })),
+			id: 'lists', title: 'Address Lists', src: [ 'uci:firewall' ], comment: (rows, text) => nat.uci.comment('firewall', rows, text, 'comment'), commentCol: 'c', cols: [ { id: 'name', text: 'Name' }, { id: 'fam', text: 'Family' }, { id: 'm', text: 'Match' }, { id: 'n', text: 'Entries', align: 'right' }, { id: 'e', text: 'Addresses' }, { id: 'c', text: 'Comment' } ],
+			rows: () => sets().map((s) => ({ id: s['.name'], sid: s['.name'], name: s.name, comment: s.comment || '', disabled: !nat.isOn(s.enabled, true), v: { name: { t: s.name || '', icon: 'list', icls: 'cyan' }, fam: s.family == 'ipv6' ? 'IPv6' : 'IPv4', m: list(s.match).join(', '), n: list(s.entry).length, e: Array.isArray(s.entry) ? s.entry.join(', ') : s.entry, c: s.comment } })),
 			open: (r) => setObject(r.sid), add: () => setObject(null)
 		}),
 		{
 			id: 'connections', title: 'Connections', src: [ 'conntrack', 'hints' ],
-			cols: [ { id: 'p', text: 'Protocol' }, { id: 's', text: 'Src. Address' }, { id: 'd', text: 'Dst. Address' }, { id: 'sh', text: 'Src. Host' }, { id: 'to', text: 'Timeout', align: 'right' }, { id: 'r', text: 'Rate', align: 'right' }, { id: 'by', text: 'Bytes', align: 'right' }, { id: 'pk', text: 'Packets', align: 'right' } ],
-			rows: () => { const now = Date.now(), seen = {}; return (get('conntrack') || []).map((c) => { const b = (a, p) => (c.layer3 == 'ipv6' ? '[' + a + ']' : a) + (p ? ':' + p : ''), id = [ c.layer4, b(c.src, c.sport), b(c.dst, c.dport) ].join('|'), old = flows[id], rate = old && now > old.at ? Math.max(0, (c.bytes - old.b) * 8000 / (now - old.at)) : 0; seen[id] = { b: c.bytes, at: now, r: rate }; return { id, name: id, v: { p: { t: c.layer4, k: c.layer4 }, s: b(c.src, c.sport), d: b(c.dst, c.dport), sh: data.hostName(c.src), to: fmt.time(c.timeout), r: rate ? fmt.bps(rate) : '', by: { t: fmt.bytes(c.bytes) }, pk: fmt.num(c.packets) } }; }).concat((flows = seen, [])); }
+			cols: [ { id: 'f', text: '' }, { id: 'p', text: 'Protocol' }, { id: 'st', text: 'TCP State' }, { id: 's', text: 'Src. Address' }, { id: 'd', text: 'Dst. Address' }, { id: 'sh', text: 'Src. Host' }, { id: 'to', text: 'Timeout', align: 'right' }, { id: 'r', text: 'Rate', align: 'right' }, { id: 'ob', text: 'Orig. Bytes', align: 'right', autohide: true }, { id: 'rb', text: 'Repl. Bytes', align: 'right', autohide: true }, { id: 'by', text: 'Bytes', align: 'right' }, { id: 'pk', text: 'Packets', align: 'right' } ],
+			rows: () => { const now = Date.now(), seen = {}; return (get('conntrack') || []).map((c) => { const b = (a, p) => (c.layer3 == 'ipv6' ? '[' + a + ']' : a) + (p ? ':' + p : ''), src = b(c.src, c.sport), dst = b(c.dst, c.dport), pr = String(c.layer4 || '').toLowerCase(), id = [ pr, src, dst ].join('|'), bytes = +c.bytes || 0, old = flows[id], rate = old && now > old.at ? Math.max(0, (bytes - old.b) * 8000 / (now - old.at)) : 0, fl = list(c.flags); seen[id] = { b: bytes, at: now, r: rate }; return { id, name: (pr ? pr + ' ' : '') + src + ' -> ' + dst, proto: pr, c, v: { f: flag((fl.includes('OFFLOAD') ? 'F' : '') + (fl.includes('ASSURED') ? 'A' : '')), p: { t: c.layer4, k: pr }, st: c.state || '', s: src, d: dst, sh: data.hostName(c.src), to: c.timeout != null ? fmt.time(c.timeout) : '', r: rate ? fmt.bps(rate) : '', ob: c.obytes != null ? fmt.bytes(c.obytes) : '', rb: c.rbytes != null ? fmt.bytes(c.rbytes) : '', by: { t: fmt.bytes(bytes) }, pk: fmt.num(c.packets || 0) } }; }).concat((flows = seen, [])); },
+			quickFilter: { id: 'proto', width: 96, title: 'Protocol', items: [ { value: '', text: tr('All') }, { value: 'tcp', text: 'tcp' }, { value: 'udp', text: 'udp' }, { value: 'icmp', text: 'icmp' }, { value: 'icmpv6', text: 'icmpv6' } ], match: (r, v) => r.proto == v },
+			remove: dropConns,
+			config: () => [ { text: 'Tracking', config: true, click: () => openTracking() } ]
 		}
 	]
 };

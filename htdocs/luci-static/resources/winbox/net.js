@@ -79,6 +79,7 @@ function deviceObject(name, preset) {
 		path: isNew ? null : '@interfaces/dev:' + name, src: [ 'netdev', 'ifdump' ], gone: () => !devs()[name] && !devSection(name), reopen: (sid, v) => deviceObject(v.name),
 		namer: (v) => v.name, preset: Object.assign({ '.on': true }, preset),
 		flags: () => [ [ 'running', d().link?.carrier && d().up ], [ 'slave', !!masterOf(name) ] ],
+		actions: [ { text: 'Torch', click: () => nat.open('@torch', { fresh: true, arg: { dev: name } }) } ],
 		tabs: [
 			{ title: 'General', fields: [
 				{ id: 'name', label: 'Name', req: true, valid: 'dev', ro: !isNew, get: () => name || '' , keep: true },
@@ -214,7 +215,9 @@ function ifaceObject(name, preset) {
 		flags: () => [ [ 'running', l()?.up ], [ 'pending', l()?.pending, 'o' ], [ 'disabled', nat.isOn(s().disabled), 'd' ], [ 'dynamic', dyn || l()?.dynamic, 'd' ] ],
 		actions: [
 			{ text: 'Restart', click: () => data.exec('/sbin/ifup', [ name ]).then(() => data.refresh('ifdump')) },
-			{ text: 'Disconnect', show: () => l()?.up && name != 'loopback', click: () => data.exec('/sbin/ifdown', [ name ]).then(() => data.refresh('ifdump')) }
+			{ text: 'Renew', show: () => s().proto == 'dhcp' || s().proto == 'dhcpv6', click: () => data.exec('/sbin/ifup', [ name ]).then(() => data.refresh('ifdump')) },
+			{ text: 'Disconnect', show: () => l()?.up && name != 'loopback', click: () => data.exec('/sbin/ifdown', [ name ]).then(() => data.refresh('ifdump')) },
+			{ text: 'Torch', show: () => !!devOf(name), click: () => nat.open('@torch', { fresh: true, arg: { dev: devOf(name) } }) }
 		],
 		config: [
 			{ text: 'Device', show: () => !!devOf(name), click: () => nat.open('@interfaces/dev:' + devOf(name)) },
@@ -287,7 +290,7 @@ function ifaceObject(name, preset) {
 	});
 }
 
-const newIface = (proto, base, zone) => ({ text: PROTO[proto], make: () => ifaceObject(null, { proto, name: freeName(base), zone: zones().some((z) => z.name == zone) ? zone : '', ipaddr: [], device: '' }) });
+const newIface = (proto, base, zone) => ({ text: PROTO[proto] || proto, make: () => ifaceObject(null, { proto, name: freeName(base), zone: zones().some((z) => z.name == zone) ? zone : '', ipaddr: [], device: '' }) });
 
 const globals = () => {
 	const g = () => data.sections('network', 'globals')[0];
@@ -323,7 +326,7 @@ const ifaces = {
 				return names.map((n) => {
 					const s = data.section('network', n), i = live(n), dev = devOf(n), off = nat.isOn(s?.disabled), z = zoneOf(n), proto = s?.proto || i?.proto || 'none';
 
-					return { id: n, name: n, sid: s && n, disabled: off, fixed: !s || n == 'loopback', v: Object.assign({
+					return { id: n, name: n, sid: s && n, zone: z, disabled: off, fixed: !s || n == 'loopback', v: Object.assign({
 						f: flag((off ? 'X' : '') + (i?.dynamic || !s ? 'D' : '') + (i?.up ? 'R' : '')),
 						name: { t: n, icon: ifIcon(n, proto), icls: i?.up ? 'green' : 'fade' }, proto: protoName(proto), dev,
 						zone: z && { t: z, icon: 'zone', icls: zoneColor(z) }, addr: v4(i).join(', '), addr6: v6(i).join(', '),
@@ -331,8 +334,15 @@ const ifaces = {
 					}, trafficCells(dev)) };
 				});
 			},
+			quickFilter: { id: 'zone', width: 110, title: 'Zone', items: (rows) => [ { value: '', text: tr('All zones') } ].concat(uniq(rows.map((r) => r.zone)).map((z) => ({ value: z, text: z, icon: 'zone', icls: zoneColor(z) }))), match: (r, v) => r.zone == v },
 			open: (r) => ifaceObject(r.id), canToggle: true,
-			add: [ newIface('dhcp', 'wan', 'wan'), newIface('static', 'lan', 'lan'), newIface('pppoe', 'wan', 'wan'), newIface('dhcpv6', 'wan6', 'wan'), newIface('wireguard', 'wg', 'lan'), newIface('none', 'net', '') ],
+			get add() {
+				const base = [ newIface('dhcp', 'wan', 'wan'), newIface('static', 'lan', 'lan'), newIface('pppoe', 'wan', 'wan'), newIface('dhcpv6', 'wan6', 'wan'), newIface('wireguard', 'wg', 'lan'), newIface('none', 'net', '') ];
+				const extra = Object.keys(get('protos') || {}).filter((p) => !OWN.test(p)).sort((a, b) => protoName(a) < protoName(b) ? -1 : 1)
+					.map((p) => newIface(p, p.replace(/[^a-z0-9_]/gi, '_').slice(0, 12) || 'net', /^(pptp|l2tp|ppp|6in4|6to4|6rd|qmi|ncm|mbim|3g|modemmanager|wwan)$/.test(p) ? 'wan' : ''));
+
+				return base.concat(extra);
+			},
 			toggle: (rows, on) => nat.uci.toggle('network', rows, on, { o: 'disabled', inv: true }),
 			remove: (rows) => data.commit(tr('remove') + ': ' + rows.map((r) => r.id).join(', '), (tx) => rows.forEach((r) => {
 				tx.del('network', r.id);
@@ -342,9 +352,13 @@ const ifaces = {
 			})),
 			actions: (rows) => [
 				{ text: 'Restart', enabled: rows.length > 0, click: () => nat.run(async () => { for (const r of rows) await data.exec('/sbin/ifup', [ r.id ]); await data.refresh('ifdump'); }) },
-				{ text: 'Disconnect', enabled: rows.length > 0 && rows.every((r) => r.id != 'loopback'), click: () => nat.run(async () => { for (const r of rows) await data.exec('/sbin/ifdown', [ r.id ]); await data.refresh('ifdump'); }) }
+				{ text: 'Disconnect', enabled: rows.length > 0 && rows.every((r) => r.id != 'loopback'), click: () => nat.run(async () => { for (const r of rows) await data.exec('/sbin/ifdown', [ r.id ]); await data.refresh('ifdump'); }) },
+				{ text: 'Torch', enabled: rows.length == 1 && !!devOf(rows[0].id), click: () => nat.open('@torch', { fresh: true, arg: { dev: devOf(rows[0].id) } }) }
 			],
-			config: () => [ { text: 'Settings', config: true, click: () => nat.openObject(globals()) } ]
+			config: () => [
+				{ text: 'Settings', config: true, click: () => nat.openObject(globals()) },
+				{ text: 'Traffic Monitor', config: true, click: () => nat.open('@traffic') }
+			]
 		},
 		{
 			id: 'device', title: 'Device', src: [ 'netdev', 'ifdump', 'uci:network' ],
@@ -352,14 +366,18 @@ const ifaces = {
 			rows: () => uniq(Object.keys(devs()).concat(data.sections('network', 'device').map((s) => s.name))).map((n) => {
 				const d = devs()[n], s = devSection(n), m = masterOf(n), t = devType(n);
 
-				return { id: n, name: n, sid: s?.['.name'], fixed: !s, v: Object.assign({
+				return { id: n, name: n, sid: s?.['.name'], dtype: t, fixed: !s, v: Object.assign({
 					f: flag((s ? '' : 'D') + (d?.up && d?.link?.carrier !== false ? 'R' : '') + (m ? 'S' : '')), name: { t: n, icon: devIcon(n), icls: d?.up && d?.link?.carrier !== false ? 'green' : 'fade' },
 					type: tr(TYPES[t] || t), mtu: d?.mtu, rate: d ? speed(d) || (d.link?.carrier ? '' : tr('no link')) : '', mac: d?.mac, used: m || (get('ifdump') || []).filter((i) => i.device == n || i.l3_device == n).map((i) => i['interface']).join(', ')
 				}, trafficCells(n)) };
 			}).sort((a, b) => a.id < b.id ? -1 : 1),
+			quickFilter: { id: 'type', width: 110, title: 'Type', items: (rows) => [ { value: '', text: tr('All types') } ].concat(uniq(rows.map((r) => r.dtype)).map((t) => ({ value: t, text: tr(TYPES[t] || t) }))), match: (r, v) => r.dtype == v },
 			open: (r) => deviceObject(r.id),
 			add: [ 'bridge', '8021q', '8021ad', 'macvlan' ].map((type) => ({ text: TYPES[type], make: () => deviceObject(null, { type, name: type == 'bridge' ? freeBridge() : '', ports: [] }) })),
-			remove: (rows) => nat.uci.remove('network', rows)
+			remove: (rows) => nat.uci.remove('network', rows),
+			actions: (rows) => [
+				{ text: 'Torch', enabled: rows.length == 1, click: () => nat.open('@torch', { fresh: true, arg: { dev: rows[0].id } }) }
+			]
 		}
 	]
 };
@@ -469,12 +487,52 @@ const wgIfs = () => data.sections('network', 'interface').filter((s) => s.proto 
 const wgLive = (n) => (get('wg') || {})[n] || {};
 const wgPeer = (s) => list(wgLive(s['.type'].slice(10)).peers).find((p) => p.public_key == s.public_key) || {};
 
+async function exportPeerConfig(sid) {
+	await data.load('ifdump', 'wg').catch(() => {});
+
+	const s = data.section('network', sid);
+
+	if (!s)
+		return;
+
+	const ifn = s['.type'].slice(10), ifaceSec = data.section('network', ifn) || {}, w = wgLive(ifn), ifs = get('ifdump') || [];
+	const lanIp = live('lan')?.['ipv4-address']?.[0]?.address || ifs.find((i) => /^lan/.test(i['interface']) && i['ipv4-address']?.length)?.['ipv4-address'][0].address || '1.1.1.1';
+	const wanIf = ifs.find((i) => i.up && i['ipv4-address']?.length && (i.route || []).some((r) => r.target == '0.0.0.0' && r.mask === 0)) || live('wan') || ifs.find((i) => /^wan/.test(i['interface']) && i['ipv4-address']?.length);
+	const host = wanIf?.['ipv4-address']?.[0]?.address || location.hostname;
+	const port = w.listen_port || ifaceSec.listen_port || 51820;
+	const conf = [
+		'[Interface]',
+		'PrivateKey = ' + (s.private_key || '<CLIENT_PRIVATE_KEY>'),
+		'Address = ' + list(s.allowed_ips).join(', '),
+		'DNS = ' + lanIp,
+		'',
+		'[Peer]',
+		'PublicKey = ' + (w.public_key || '<SERVER_PUBLIC_KEY>'),
+		s.preshared_key ? 'PresharedKey = ' + s.preshared_key : null,
+		'AllowedIPs = 0.0.0.0/0, ::/0',
+		'Endpoint = ' + host + ':' + port,
+		'PersistentKeepalive = ' + (s.persistent_keepalive || 25)
+	].filter((l) => l != null).join('\n');
+	const qr = wb.qrSvg(conf, 220);
+
+	wb.dialog({
+		title: tr('Client Configuration'),
+		body: E('div', { 'class': 'wbqr' }, [ qr ? E('div', { 'class': 'qbox' }, [ qr ]) : '', E('pre', {}, [ conf ]) ]),
+		buttons: [
+			{ text: tr('Copy'), click: () => { wb.copyText(conf); nat.event(tr('Copied to clipboard'), 'ok', null, 1800); } },
+			{ text: tr('Download'), click: () => wb.downloadText((s.description || 'wireguard') + '.conf', conf) },
+			{ text: tr('Close'), focus: true }
+		]
+	});
+}
+
 function peerObject(sid, preset) {
 	const isNew = !sid, s = data.section('network', sid), ifn = s?.['.type'].slice(10);
 
 	return nat.uciObject({
 		cfg: 'network', type: 'wireguard_' + (ifn || preset?.iface || ''), sid, kind: 'wgpeer', title: 'WireGuard Peer', icon: 'wg', name: s?.description || s?.public_key?.slice(0, 10), namer: (v) => v.description, preset: Object.assign({ '.on': true }, preset),
-		path: isNew ? null : '@wireguard/peer:' + sid, src: [ 'wg' ], toggle: { o: 'disabled', inv: true }, copy: (v) => peerObject(null, Object.assign({}, v, { public_key: '', private_key: '' })),
+		path: isNew ? null : '@wireguard/peer:' + sid, src: [ 'wg', 'ifdump' ], toggle: { o: 'disabled', inv: true }, commentField: 'description', copy: (v) => peerObject(null, Object.assign({}, v, { public_key: '', private_key: '' })),
+		actions: [ { text: 'Export Config / QR', icon: 'qr', click: () => exportPeerConfig(sid) } ],
 		tabs: [ { title: 'General', fields: [
 			{ id: 'description', label: 'Name' },
 			{ id: 'iface', label: 'Interface', o: false, type: 'combo', ro: true, get: () => ifn || '', items: () => wgIfs().map((i) => ({ value: i['.name'], text: i['.name'], icon: 'wg' })) },
@@ -496,7 +554,7 @@ function peerObject(sid, preset) {
 
 const wireguard = {
 	id: 'wireguard', title: 'WireGuard', icon: 'wg', need: () => 'wireguard' in (get('protos') || {}), pages: { 'admin/status/wireguard': 'peers' },
-	objects: { peer: { src: [ 'uci:network', 'wg' ], make: (s) => peerObject(s) } },
+	objects: { peer: { src: [ 'uci:network', 'wg', 'ifdump' ], make: (s) => peerObject(s) } },
 	tabs: [
 		{
 			id: 'wireguard', title: 'WireGuard', src: [ 'uci:network', 'ifdump', 'netdev', 'uci:firewall', 'protos', 'wg' ], quiet: true,
@@ -506,10 +564,12 @@ const wireguard = {
 			remove: (rows) => nat.uci.remove('network', rows, (tx, r) => { setZone(tx, r.id, null); data.sections('network', 'wireguard_' + r.id).forEach((x) => tx.del('network', x['.name'])); })
 		},
 		{
-			id: 'peers', title: 'Peers', src: [ 'uci:network', 'wg' ], quiet: true,
+			id: 'peers', title: 'Peers', src: [ 'uci:network', 'wg', 'ifdump' ], quiet: true,
 			cols: [ { id: 'f', text: '' }, { id: 'name', text: 'Name' }, { id: 'iface', text: 'Interface' }, { id: 'key', text: 'Public Key' }, { id: 'ep', text: 'Endpoint' }, { id: 'ips', text: 'Allowed Address' }, { id: 'rx', text: 'Rx', align: 'right' }, { id: 'tx', text: 'Tx', align: 'right' }, { id: 'hs', text: 'Last Handshake', align: 'right' } ],
-			rows: () => data.sections('network').filter((s) => /^wireguard_/.test(s['.type'])).map((s) => { const p = wgPeer(s), off = nat.isOn(s.disabled), age = +p.latest_handshake ? Date.now() / 1000 - p.latest_handshake : null; return { id: s['.name'], sid: s['.name'], name: s.description || s.public_key, disabled: off, v: { f: flag((off ? 'X' : '') + (age != null && age < 180 ? 'R' : '')), name: { t: s.description || '', icon: 'user', icls: age != null && age < 180 ? 'green' : 'fade' }, iface: s['.type'].slice(10), key: s.public_key, ep: p.endpoint && p.endpoint != '(none)' ? p.endpoint : s.endpoint_host ? s.endpoint_host + ':' + (s.endpoint_port || 51820) : '', ips: list(s.allowed_ips).join(', '), rx: p.transfer_rx != null ? fmt.bytes(+p.transfer_rx) : '', tx: p.transfer_tx != null ? fmt.bytes(+p.transfer_tx) : '', hs: age != null ? fmt.time(age) : '' } }; }),
-			open: (r) => peerObject(r.sid), add: () => peerObject(null, { iface: wgIfs()[0]?.['.name'] || '', allowed_ips: [] }), toggle: (rows, on) => nat.uci.toggle('network', rows, on, { o: 'disabled', inv: true }), remove: (rows) => nat.uci.remove('network', rows)
+			rows: () => data.sections('network').filter((s) => /^wireguard_/.test(s['.type'])).map((s) => { const p = wgPeer(s), off = nat.isOn(s.disabled), age = +p.latest_handshake ? Date.now() / 1000 - p.latest_handshake : null; return { id: s['.name'], sid: s['.name'], name: s.description || s.public_key, comment: s.description || '', disabled: off, v: { f: flag((off ? 'X' : '') + (age != null && age < 180 ? 'R' : '')), name: { t: s.description || '', icon: 'user', icls: age != null && age < 180 ? 'green' : 'fade' }, iface: s['.type'].slice(10), key: s.public_key, ep: p.endpoint && p.endpoint != '(none)' ? p.endpoint : s.endpoint_host ? s.endpoint_host + ':' + (s.endpoint_port || 51820) : '', ips: list(s.allowed_ips).join(', '), rx: p.transfer_rx != null ? fmt.bytes(+p.transfer_rx) : '', tx: p.transfer_tx != null ? fmt.bytes(+p.transfer_tx) : '', hs: age != null ? fmt.time(age) : '' } }; }),
+			open: (r) => peerObject(r.sid), add: () => peerObject(null, { iface: wgIfs()[0]?.['.name'] || '', allowed_ips: [] }), toggle: (rows, on) => nat.uci.toggle('network', rows, on, { o: 'disabled', inv: true }), remove: (rows) => nat.uci.remove('network', rows),
+			comment: (rows, text) => nat.uci.comment('network', rows, text, 'description'),
+			actions: (rows) => [ { text: 'Export Config / QR', icon: 'qr', enabled: rows.length == 1, click: () => exportPeerConfig(rows[0].sid) } ]
 		}
 	]
 };

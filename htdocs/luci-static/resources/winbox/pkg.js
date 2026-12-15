@@ -63,7 +63,19 @@ data.define('pkga', () => read('list-available'), NEVER);
 
 const inst = () => get('pkgi') || {}, avail = () => get('pkga') || {};
 const newer = (n) => avail()[n] && inst()[n] && compare(avail()[n].version, inst()[n].version) > 0 ? avail()[n].version : '';
-let job = '';
+let job = '', onupdate = null, lastUp = -1;
+
+function notify() {
+	if (!onupdate)
+		return;
+
+	const n = Object.keys(inst()).filter((k) => newer(k)).length;
+
+	if (n !== lastUp) {
+		lastUp = n;
+		onupdate(n);
+	}
+}
 
 async function run(action, names, label) {
 	if (job)
@@ -91,6 +103,7 @@ async function run(action, names, label) {
 
 	job = '';
 	await data.refresh(...(action == 'update' ? [ 'pkga' ] : [ 'pkgi' ]));
+	notify();
 }
 
 let redraw = () => {};
@@ -126,7 +139,7 @@ const common = () => [ { text: 'Update Lists', config: true, enabled: !job, clic
 const row = (n, p, own) => {
 	const up = newer(n), has = !!inst()[n];
 
-	return { id: n, name: n, v: { f: net.flag((own ? '' : has ? 'I' : '') + (up ? 'U' : '')), n: { t: n, icon: 'svc', icls: up ? 'orange' : has ? 'green' : 'fade' }, v: p.version, u: up, s: { t: fmt.bytes(own ? p.isize : p.size), k: String(1e12 + (+(own ? p.isize : p.size) || 0)) }, c: p.sect, d: { t: p.desc || '', title: p.deps.length ? tr('Depends on') + ': ' + p.deps.join(', ') : null } } };
+	return { id: n, name: n, upgradable: !!up, sect: p.sect || '', v: { f: net.flag((own ? '' : has ? 'I' : '') + (up ? 'U' : '')), n: { t: n, icon: 'svc', icls: up ? 'orange' : has ? 'green' : 'fade' }, v: p.version, u: up, s: { t: fmt.bytes(own ? p.isize : p.size), k: String(1e12 + (+(own ? p.isize : p.size) || 0)) }, c: p.sect, d: { t: p.desc || '', title: p.deps.length ? tr('Depends on') + ': ' + p.deps.join(', ') : null } } };
 };
 const sorted = (o, own) => Object.keys(o).sort().map((n) => row(n, o[n], own));
 
@@ -136,13 +149,15 @@ const packages = {
 		{
 			id: 'installed', title: 'Installed', src: [ 'pkgi', 'pkga' ], wait: [ 'pkgi' ], live: false, alwaysConfirm: true, status,
 			cols: [ { id: 'f', text: '' }, { id: 'n', text: 'Name' }, { id: 'v', text: 'Version' }, { id: 'u', text: 'Available Version' }, { id: 's', text: 'Size', align: 'right' }, { id: 'c', text: 'Section', autohide: true }, { id: 'd', text: 'Description', max: 420 } ],
-			rows: () => sorted(inst(), true), remove,
+			quickFilter: { id: 'up', width: 110, value: '', items: [ { value: '', text: tr('All') }, { value: '1', text: tr('Upgradable') } ], match: (r) => r.upgradable },
+			rows: () => { notify(); return sorted(inst(), true); }, remove,
 			actions: (rows) => [ { text: 'Upgrade', enabled: !job && rows.some((r) => newer(r.id)), click: () => { const l = rows.filter((r) => newer(r.id)); run('upgrade', names(l), tr('Upgrade') + ' ' + short(l)); } } ], config: common
 		},
 		{
 			id: 'available', title: 'Available', empty: 'The package lists are empty, use "Update Lists"', src: [ 'pkga', 'pkgi' ], live: false, status,
 			cols: [ { id: 'f', text: '' }, { id: 'n', text: 'Name' }, { id: 'v', text: 'Version' }, { id: 's', text: 'Size', align: 'right' }, { id: 'c', text: 'Section' }, { id: 'd', text: 'Description', max: 520 } ],
-			rows: () => sorted(avail()), open: (r) => { if (!inst()[r.id]) confirm([ r ]); },
+			quickFilter: { id: 'sect', width: 120, value: '', items: (rows) => [ { value: '', text: tr('All sections') } ].concat([ ...new Set(rows.map((r) => r.sect).filter(Boolean)) ].sort().map((s) => ({ value: s, text: s }))), match: (r, v) => r.sect == v },
+			rows: () => { notify(); return sorted(avail()); }, open: (r) => { if (!inst()[r.id]) confirm([ r ]); },
 			actions: (rows) => [ { text: 'Install', enabled: !job && rows.some((r) => !inst()[r.id]), click: () => confirm(rows.filter((r) => !inst()[r.id])) } ], config: common
 		}
 	]
@@ -159,5 +174,6 @@ return baseclass.extend({
 	__init__() {
 		redraw = () => nat.redraw('@packages');
 		nat.define(packages);
+		this.api = { set onupdate(fn) { onupdate = fn; lastUp = -1; notify(); } };
 	}
 });

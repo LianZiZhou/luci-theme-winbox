@@ -36,7 +36,7 @@ function textWidth(s) {
 	return sum + (rest ? ruler.measureText(rest).width : 0);
 }
 
-/* natural order: numbers, addresses and durations compare by value */
+/* natural order: numbers, addresses, sizes, rates and durations compare by value */
 function sortKey(text) {
 	const s = String(text ?? '').trim();
 	let m;
@@ -47,14 +47,49 @@ function sortKey(text) {
 	if ((m = /^(?:(\d+)d\s*)?(?:(\d+)h\s*)?(?:(\d+)m(?:in)?\s*)?(?:(\d+)s)?$/.exec(s)) && s && /[dhms]/.test(s))
 		return [ 0, (+(m[1] ?? 0)) * 86400 + (+(m[2] ?? 0)) * 3600 + (+(m[3] ?? 0)) * 60 + +(m[4] ?? 0), s ];
 
-	if ((m = /^(-?\d+(?:\.\d+)?)\s*([KMGT]?)(i?)(?:B|bit|Bit)?(?:\/s)?\b/.exec(s)))
-		return [ 0, +m[1] * Math.pow(m[3] ? 1024 : 1000, ' KMGT'.indexOf(m[2] || ' ')), s ];
+	if ((m = /^(\d+)d\s+(\d+):(\d+):(\d+)$/.exec(s)))
+		return [ 0, +m[1] * 86400 + +m[2] * 3600 + +m[3] * 60 + +m[4], s ];
+
+	if ((m = /^(-?\d+(?:\.\d+)?)\s*([kKMGT]?)(i?)(?:B|bps|bit|Bit|p\/s|dBm|ms|°C|RPM|V|%)?\b/.exec(s))) {
+		const u = (m[2] || ' ').toUpperCase();
+		const idx = ' KMGT'.indexOf(u);
+
+		return [ 0, +m[1] * Math.pow(m[3] ? 1024 : 1000, idx < 0 ? 0 : idx), s ];
+	}
 
 	return [ 1, 0, s.toLowerCase() ];
 }
 
 function cmp(a, b) {
 	return (a[0] - b[0]) || (a[1] - b[1]) || (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0);
+}
+
+function parseIp6(s) {
+	if (!s || !s.includes(':'))
+		return null;
+
+	const halves = s.split('::');
+
+	if (halves.length > 2)
+		return null;
+
+	const left = halves[0] ? halves[0].split(':') : [], right = halves[1] ? halves[1].split(':') : [];
+	const miss = 8 - left.length - right.length;
+
+	if (miss < 0 || (halves.length == 1 && miss != 0))
+		return null;
+
+	const parts = left.concat(new Array(miss).fill('0'), right);
+	let v = 0n;
+
+	for (const p of parts) {
+		if (!/^[0-9a-f]{1,4}$/i.test(p))
+			return null;
+
+		v = (v << 16n) | BigInt(parseInt(p, 16));
+	}
+
+	return v;
 }
 
 function inList(text, list) {
@@ -68,9 +103,27 @@ function inList(text, list) {
 			return (ip(m) & mask) == (ip(t) & mask);
 		}
 
+		const m6 = /^([0-9a-f:]+)\/(\d+)$/i.exec(v), t6 = /([0-9a-f:]*:[0-9a-f:]+)/i.exec(text);
+
+		if (m6 && t6) {
+			const a = parseIp6(m6[1]), b = parseIp6(t6[1]), bits = +m6[2];
+
+			if (a != null && b != null && bits >= 0 && bits <= 128) {
+				const shift = BigInt(128 - bits);
+
+				return bits == 0 || (a >> shift) == (b >> shift);
+			}
+		}
+
 		return text.toLowerCase() == v.toLowerCase();
 	});
 }
+
+const numCmp = (t, v) => {
+	const a = sortKey(t), b = sortKey(v);
+
+	return a[0] == 0 && b[0] == 0 ? a[1] - b[1] : null;
+};
 
 const OPS = [
 	[ 'contains', (t, v) => t.toLowerCase().includes(v.toLowerCase()) ],
@@ -78,14 +131,19 @@ const OPS = [
 	[ 'is', (t, v) => t.toLowerCase() == v.toLowerCase() ],
 	[ 'is not', (t, v) => t.toLowerCase() != v.toLowerCase() ],
 	[ 'in', inList ],
-	[ 'not in', (t, v) => !inList(t, v) ]
+	[ 'not in', (t, v) => !inList(t, v) ],
+	[ '>', (t, v) => { const d = numCmp(t, v); return d != null && d > 0; } ],
+	[ '>=', (t, v) => { const d = numCmp(t, v); return d != null && d >= 0; } ],
+	[ '<', (t, v) => { const d = numCmp(t, v); return d != null && d < 0; } ],
+	[ '<=', (t, v) => { const d = numCmp(t, v); return d != null && d <= 0; } ]
 ];
 
 /*
  * opts: {
- *   key, add: { text, click, popup() }, canToggle, onToggle(rows, on), canRemove(rows), onRemove(rows),
+ *   key, add: { text, click, popup(), menu() }, canToggle, onToggle(rows, on), canRemove(rows), onRemove(rows),
  *   onOpen(row), actions(rows) -> [{ text, click, enabled, config }], canReorder, onMove(rows, target, after),
- *   onLive(on), names(rows), status, alwaysConfirm
+ *   onComment(rows, text), comment(row), commentCol, quickFilter: { items(rows), match(row, val), value },
+ *   onLive(on), names(rows), status, alwaysConfirm, oncopy(text)
  * }
  */
 class Table {
@@ -96,18 +154,51 @@ class Table {
 		this.view = [];
 		this.sel = new Set();
 		this.cur = null;
+		this.lastCol = null;
 		this.pool = new Map();
 		this.hits = [];
 		this.hit = -1;
 		this.filters = null;
+		this.qvals = {};
 		this.live = true;
-		this.st = Object.assign({ order: null, hidden: {}, widths: {}, sort: [], tools: 0 }, o.key ? wb.store('tbl.' + o.key) : null);
+		this.st = Object.assign({ order: null, hidden: {}, widths: {}, sort: [], tools: 0, inlineComments: 0, seps: 0 }, o.key ? wb.store('tbl.' + o.key) : null);
 		this.build();
 	}
 
 	save() {
 		if (this.o.key)
 			wb.store('tbl.' + this.o.key, this.st);
+	}
+
+	getState() {
+		return { qvals: Object.assign({}, this.qvals), filters: this.filters ? this.filters.map((f) => Object.assign({}, f)) : null, find: this.findText || '' };
+	}
+
+	setState(s) {
+		if (!s)
+			return;
+
+		if (s.qvals) {
+			Object.assign(this.qvals, s.qvals);
+			(this.qcombos || []).forEach((q) => { if (q.def.id in s.qvals) q.el.set(s.qvals[q.def.id]); });
+		}
+
+		if (s.filters?.length) {
+			this.frows = s.filters.map((f) => Object.assign({}, f));
+			this.filters = s.filters.map((f) => Object.assign({}, f));
+			this.flt.hidden = false;
+			this.fltBtn.classList.add('chk');
+			this.drawFilter();
+		}
+
+		if (s.find) {
+			this.openFind();
+			const inp = this.fnd?.querySelector('input');
+
+			if (inp) { inp.value = s.find; this.findText = s.find; }
+		}
+
+		this.refresh();
 	}
 
 	/* ------------------------------------------------------------- structure */
@@ -165,16 +256,21 @@ class Table {
 				this.seps();
 				this.pool.forEach((r) => r.el.remove());
 				this.pool.clear();
+				this.headDirty = true;
 				this.refresh();
 				this.buildTools();
 			}
 		});
 	}
 
-	seps() { this.el.classList.toggle('seps', wb.settings.hasTableColumnSeparator); }
+	showSeps() { return this.st.seps ? this.st.seps == 1 : wb.settings.hasTableColumnSeparator; }
+	seps() { this.el.classList.toggle('seps', this.showSeps()); }
+	inlineComments() { return this.st.inlineComments ? this.st.inlineComments == 1 : wb.settings.inlineComments; }
+	hasCommentRows() { return !this.inlineComments() && (this.o.onComment || this.o.commentCol) && this.rows.some((r) => r.comment); }
 
 	destroy() {
 		this.ro.disconnect();
+		wb.unwatch(this.watcher);
 		this.el.remove();
 	}
 
@@ -211,9 +307,34 @@ class Table {
 		this.tools = E('span', { 'style': 'display:contents' });
 		this.findBtn = wb.btn({ icon: 'find', text: tr('Find'), cls: 'flat', icls: 's12', title: tr('Find text') + ' (Ctrl+F)\n' + tr('Open row') + ' (Ctrl+Enter)', click: () => this.openFind() });
 		this.fltBtn = wb.btn({ icon: 'filter', text: tr('Filter'), cls: 'flat', click: () => this.toggleFilter() });
+
+		/* static / quick filter combo boxes in toolbar (WinBox 4 spec §5) */
+		this.qcombos = [];
+		const qfs = o.quickFilter ? [].concat(o.quickFilter) : [];
+		const qels = qfs.map((qf, idx) => {
+			const def = Object.assign({ id: qf.id || 'q' + idx }, qf);
+			const init = def.value ?? '';
+
+			this.qvals[def.id] = init;
+
+			const items = () => (typeof(def.items) == 'function' ? def.items(this.rows) : def.items) || [];
+			const c = wb.combo({
+				cls: 'qf', width: def.width || 110, value: init, items: items(),
+				reload: items,
+				onchange: (v) => { this.qvals[def.id] = v; this.refresh(); }
+			});
+
+			if (def.title)
+				wb.tip(c, tr(def.title));
+
+			this.qcombos.push({ def, el: c, items });
+
+			return c;
+		});
+
 		this.panBtn = wb.btn({ icon: 'panel', cls: 'flat', title: () => tr(this.toolsRight() ? 'Collapse tools' : 'Expand tools'), click: () => { this.st.tools = this.toolsRight() ? 2 : 1; this.save(); this.buildTools(); } });
 		this.panBtn.hidden = true;
-		b.append(this.tools, E('span', { 'class': 'sp' }), this.findBtn, this.fltBtn, this.panBtn);
+		b.append(this.tools, E('span', { 'class': 'sp' }), this.findBtn, this.fltBtn, ...qels, this.panBtn);
 	}
 
 	toolsRight() { return this.st.tools ? this.st.tools == 1 : !wb.settings.tableToolsInToolbar && !this.narrow; }
@@ -345,12 +466,14 @@ class Table {
 		this.ft.append(E('span', { 'class': 'sp' }), this.stat);
 	}
 
+	dataView() { return this.view.filter((r) => !r.isComment); }
+
 	foot() {
-		const f = this.view.length != this.rows.length, s = this.sel.size;
+		const dv = this.dataView(), f = dv.length != this.rows.length, s = this.sel.size;
 
 		this.cnt.textContent = this.rows.length;
 		this.ficon.style.display = this.fcnt.style.display = f ? '' : 'none';
-		this.fcnt.textContent = this.view.length;
+		this.fcnt.textContent = dv.length;
 		this.sicon.style.display = this.scnt.style.display = s ? '' : 'none';
 		this.scnt.textContent = s;
 		this.stat.textContent = this.o.status?.() || '';
@@ -360,7 +483,7 @@ class Table {
 		if (this.remBtn)
 			this.remBtn.disabled = !s || (this.o.canRemove && !this.o.canRemove(this.selected()));
 
-		this.em.hidden = this.view.length > 0;
+		this.em.hidden = dv.length > 0;
 		this.em.textContent = this.rows.length ? tr('no item found...') : (this.placeholder || tr('No entries'));
 	}
 
@@ -381,6 +504,12 @@ class Table {
 		else {
 			this.columns = columns;
 		}
+
+		/* refresh quick filter items if dynamic */
+		(this.qcombos || []).forEach((q) => {
+			if (typeof(q.def.items) == 'function')
+				q.el.setItems(q.items(), this.qvals[q.def.id]);
+		});
 
 		/* a log stays at its end while the user looks at the end */
 		const stick = this.o.stick && this.bd.scrollTop + this.bd.clientHeight >= this.cv.offsetHeight - 4;
@@ -405,6 +534,14 @@ class Table {
 		this.buildTools();
 	}
 
+	colLabel(c) {
+		if (c.id == SEL) return tr('Selection');
+		if (c.id == ORD) return '#';
+		if (c.id == 'f' && !c.text) return tr('Flags');
+
+		return c.text || c.id;
+	}
+
 	cols() {
 		const all = [ { id: SEL, text: '', fixed: true } ];
 
@@ -413,8 +550,14 @@ class Table {
 
 		const order = this.st.order || [];
 		const pos = (c, i) => { const p = order.indexOf(c.id); return p < 0 ? 1000 + i : p; };
+		const hideCommentCol = this.o.commentCol && !this.inlineComments();
 
-		return all.concat(this.columns.map((c, i) => [ pos(c, i), c ]).sort((a, b) => a[0] - b[0]).map((x) => x[1])).filter((c) => !this.st.hidden[c.id] && !(c.autohide && this.st.hidden[c.id] === undefined));
+		return all.concat(this.columns.map((c, i) => [ pos(c, i), c ]).sort((a, b) => a[0] - b[0]).map((x) => x[1])).filter((c) => {
+			if (hideCommentCol && c.id == this.o.commentCol && this.st.hidden[c.id] === undefined)
+				return false;
+
+			return !this.st.hidden[c.id] && !(c.autohide && this.st.hidden[c.id] === undefined);
+		});
 	}
 
 	font(w) { const cs = getComputedStyle(document.body); return '%s %s %s'.format(w || cs.fontWeight, cs.fontSize, cs.fontFamily); }
@@ -464,6 +607,9 @@ class Table {
 	}
 
 	cellText(r, id) {
+		if (r.isComment)
+			return r.text || '';
+
 		if (id == ORD)
 			return String(this.rows.indexOf(r));
 
@@ -472,16 +618,28 @@ class Table {
 
 	recalcView() {
 		let v = this.rows;
+
+		/* static / quick toolbar filters */
+		(this.qcombos || []).forEach((q) => {
+			const val = this.qvals[q.def.id];
+
+			if (val !== '' && val != null)
+				v = v.filter((r) => q.def.match(r, val));
+		});
+
 		const f = this.filters?.filter((x) => x.value !== '');
 
 		if (f?.length)
 			v = v.filter((r) => f.every((x) => {
-				const fn = OPS[x.op][1], neg = /not/.test(OPS[x.op][0]);
+				const fn = OPS[x.op]?.[1], neg = /not/.test(OPS[x.op]?.[0] || '');
+
+				if (!fn)
+					return true;
 
 				if (x.col)
 					return fn(this.cellText(r, x.col), x.value);
 
-				return neg ? this.columns.every((c) => fn(this.cellText(r, c.id), x.value)) : this.columns.some((c) => fn(this.cellText(r, c.id), x.value));
+				return neg ? this.columns.every((c) => fn(this.cellText(r, c.id), x.value)) : this.columns.some((c) => fn(this.cellText(r, c.id), x.value)) || (r.comment && fn(r.comment, x.value));
 			}));
 
 		const sort = this.st.sort.filter((s) => s.id == ORD || this.columns.some((c) => c.id == s.id));
@@ -503,6 +661,19 @@ class Table {
 			});
 		}
 
+		/* classic WinBox ;;; comment row above each commented entry when inlineComments is off */
+		if (!this.inlineComments() && (this.o.onComment || this.o.commentCol)) {
+			const out = [];
+
+			v.forEach((r) => {
+				if (r.comment)
+					out.push({ id: '__cm_' + r.id, isComment: true, forRow: r, text: r.comment });
+
+				out.push(r);
+			});
+			v = out;
+		}
+
 		this.view = v;
 
 		if (this.findText)
@@ -518,8 +689,9 @@ class Table {
 		this.layout = cols.map((c) => { const w = Math.round(this.width(c)), r = { c, x, w }; x += w; return r; });
 		this.total = x;
 
+		const dv = this.dataView();
 		/* live updates leave an unchanged header alone */
-		const sig = JSON.stringify([ this.layout.map((l) => [ l.c.id, l.c.text, l.x, l.w ]), this.st.sort, this.view.length > 0 && this.view.every((r) => this.sel.has(r.id)), this.sel.size > 0 ]);
+		const sig = JSON.stringify([ this.layout.map((l) => [ l.c.id, l.c.text, l.x, l.w ]), this.st.sort, dv.length > 0 && dv.every((r) => this.sel.has(r.id)), this.sel.size > 0 ]);
 
 		if (sig == this.headSig && !this.headDirty)
 			return;
@@ -532,7 +704,7 @@ class Table {
 			const el = E('div', { 'class': 'hc' + (c.id == SEL ? ' sc' : ''), 'style': 'left:%dpx;width:%dpx'.format(l.x, l.w), 'data-i': i });
 
 			if (c.id == SEL) {
-				const n = this.view.length && this.view.every((r) => this.sel.has(r.id));
+				const n = dv.length && dv.every((r) => this.sel.has(r.id));
 
 				this.allBox = E('i', { 'class': 'wbcb' + (n ? ' on' : this.sel.size ? ' part' : '') });
 				el.appendChild(this.allBox);
@@ -584,10 +756,17 @@ class Table {
 			p.el.style.height = rh + 'px';
 			p.el.style.width = '100%';
 			p.el.dataset.i = i;
-			p.el.className = 'ro' + (this.sel.has(r.id) ? ' se' : '') + (r.disabled ? ' dis' : '') + (r.cls ? ' ' + r.cls : '');
 
-			if (force || !p.sig)
-				this.fillRow(p, r, i);
+			if (r.isComment) {
+				p.el.className = 'ro cm' + (this.sel.has(r.forRow.id) ? ' se' : '');
+				if (force || !p.sig)
+					this.fillComment(p, r);
+			}
+			else {
+				p.el.className = 'ro' + (this.sel.has(r.id) ? ' se' : '') + (r.disabled ? ' dis' : '') + (r.cls ? ' ' + r.cls : '');
+				if (force || !p.sig)
+					this.fillRow(p, r, i);
+			}
 		}
 
 		this.pool.forEach((p, id) => {
@@ -597,11 +776,25 @@ class Table {
 			}
 		});
 
-		const ci = this.cur == null ? -1 : this.view.findIndex((r) => r.id == this.cur);
+		const ci = this.cur == null ? -1 : this.view.findIndex((r) => !r.isComment && r.id == this.cur);
 
 		this.cu.classList.toggle('on', ci >= 0);
 		this.cu.style.top = (ci * rh - (ci ? 1 : 0)) + 'px';
 		this.cu.style.height = (rh + (ci ? 1 : 0)) + 'px';
+	}
+
+	fillComment(p, r) {
+		const hit = this.hits[this.hit];
+		const sig = 'cm:' + r.text + '|' + (this.findText || '') + (hit && hit.r === r ? hit.s : '');
+
+		if (p.sig === sig)
+			return;
+
+		p.sig = sig;
+		const tx = E('span', { 'class': 'cmtx' }, [ E('b', {}, [ ';;;' ]) ]);
+
+		this.mark(tx, r.text, r, '__cm');
+		p.el.replaceChildren(tx);
 	}
 
 	fillRow(p, r, i) {
@@ -706,7 +899,7 @@ class Table {
 	/* ------------------------------------------------------------- selection */
 
 	selected() { return this.rows.filter((r) => this.sel.has(r.id)); }
-	index(id) { return this.view.findIndex((r) => r.id == id); }
+	index(id) { return this.view.findIndex((r) => !r.isComment && r.id == id); }
 
 	select(ids, cur) {
 		this.sel = new Set(ids);
@@ -720,7 +913,10 @@ class Table {
 	range(a, b) {
 		const i = this.index(a), j = this.index(b);
 
-		return this.view.slice(Math.min(i, j), Math.max(i, j) + 1).map((r) => r.id);
+		if (i < 0 || j < 0)
+			return [];
+
+		return this.view.slice(Math.min(i, j), Math.max(i, j) + 1).filter((r) => !r.isComment).map((r) => r.id);
 	}
 
 	selChanged() {
@@ -732,11 +928,12 @@ class Table {
 	}
 
 	click(ev, r, right) {
-		const on = this.sel.has(r.id);
+		const target = r.isComment ? r.forRow : r;
+		const on = this.sel.has(target.id);
 
 		if (right) {
 			if (!on)
-				this.select([ r.id ], r.id);
+				this.select([ target.id ], target.id);
 
 			return;
 		}
@@ -744,16 +941,52 @@ class Table {
 		if (ev.ctrlKey || ev.metaKey) {
 			const s = new Set(this.sel);
 
-			on ? s.delete(r.id) : s.add(r.id);
-			this.select(s, r.id);
+			on ? s.delete(target.id) : s.add(target.id);
+			this.select(s, target.id);
 		}
 		else if (ev.shiftKey) {
-			this.select(this.range(this.cur ?? r.id, r.id), r.id);
+			this.select(this.range(this.cur ?? target.id, target.id), target.id);
 		}
 		else {
-			this.select([ r.id ], r.id);
+			this.select([ target.id ], target.id);
 		}
 	}
+
+	/* ------------------------------------------------------------- clipboard */
+
+	copyValue() {
+		const rows = this.selected();
+
+		if (!rows.length || !this.lastCol || this.lastCol == SEL)
+			return false;
+
+		const text = rows.map((r) => this.cellText(r, this.lastCol)).filter(Boolean).join('\n');
+
+		if (!text)
+			return false;
+
+		wb.copyText(text);
+		this.o.oncopy?.(text);
+
+		return true;
+	}
+
+	copyRows() {
+		const rows = this.selected();
+
+		if (!rows.length)
+			return false;
+
+		const cols = this.cols().filter((c) => c.id != SEL);
+		const text = rows.map((r) => cols.map((c) => this.cellText(r, c.id)).join('\t')).join('\n');
+
+		wb.copyText(text);
+		this.o.oncopy?.(text);
+
+		return true;
+	}
+
+	/* ----------------------------------------------------------------- mouse */
 
 	mouse() {
 		let press = null;
@@ -761,14 +994,20 @@ class Table {
 
 		this.bd.addEventListener('pointerdown', (ev) => {
 			const r = rowAt(ev);
+			const ce = ev.target.closest('.ce');
+
+			this.lastCol = ce?.dataset.c || null;
 
 			if (!r || ev.button == 1)
 				return;
 
 			this.el.focus({ preventScroll: true });
 
+			if (r.isComment)
+				return this.click(ev, r, ev.button == 2);
+
 			/* the check box column toggles single rows */
-			if (ev.target.closest('.ce')?.dataset.c == SEL && !ev.button) {
+			if (ce?.dataset.c == SEL && !ev.button) {
 				const s = new Set(this.sel);
 
 				s.has(r.id) ? s.delete(r.id) : s.add(r.id);
@@ -779,7 +1018,7 @@ class Table {
 			if (ev.target.closest('a[href]') && !ev.button)
 				return;
 
-			const box = ev.target.closest('.wbcb') && r.cells[ev.target.closest('.ce').dataset.c];
+			const box = ev.target.closest('.wbcb') && r.cells[ce.dataset.c];
 
 			if (box?.toggle && !ev.button)
 				return box.toggle();
@@ -802,7 +1041,9 @@ class Table {
 				if (Math.abs(ev.clientY - press.y) < 4)
 					return;
 
-				press.drag = E('div', { 'class': 'drag' });
+				const sel = this.selected(), lbl = sel.length == 1 ? (sel[0].name || '#' + this.rows.indexOf(sel[0])) : tr('%d items').replace('%d', sel.length);
+
+				press.drag = E('div', { 'class': 'drag' }, [ tr('Move') + ': ' + lbl ]);
 				this.el.appendChild(press.drag);
 				this.bd.setPointerCapture(press.id);
 			}
@@ -837,7 +1078,10 @@ class Table {
 				p.drag.remove();
 				this.pool.forEach((x) => x.el.classList.remove('dt'));
 
-				const target = p.to == -1 ? this.view[0] : this.view[p.to];
+				let target = p.to == -1 ? this.dataView()[0] : this.view[p.to];
+
+				if (target?.isComment)
+					target = target.forRow;
 
 				if (ev.type == 'pointerup' && target && !this.sel.has(target.id))
 					this.o.onMove(this.selected(), target, p.to != -1);
@@ -852,16 +1096,51 @@ class Table {
 		this.bd.addEventListener('dblclick', (ev) => {
 			const r = rowAt(ev);
 
-			if (r && ev.target.closest('.ce')?.dataset.c != SEL)
+			if (!r)
+				return;
+
+			if (r.isComment) {
+				this.select([ r.forRow.id ], r.forRow.id);
+
+				return this.comBtn ? this.doComment() : this.o.onOpen?.(r.forRow);
+			}
+
+			if (ev.target.closest('.ce')?.dataset.c != SEL)
 				this.o.onOpen?.(r);
 		});
 		this.bd.addEventListener('contextmenu', (ev) => {
 			ev.preventDefault();
+			this.lastCol = ev.target.closest('.ce')?.dataset.c || this.lastCol;
 			this.context(ev.clientX, ev.clientY);
 		});
 
-		/* header: sort, resize, reorder */
+		/* header: sort, resize, reorder, context menu */
 		let h = null, last = 0;
+
+		this.hclip.addEventListener('contextmenu', (ev) => {
+			const hc = ev.target.closest('.hc');
+
+			ev.preventDefault();
+			if (!hc)
+				return this.settingsPopup(null, ev.clientX, ev.clientY);
+
+			const l = this.layout[+hc.dataset.i], c = l?.c;
+
+			if (!c)
+				return;
+
+			wb.menu(ev.clientX, ev.clientY, [
+				!c.fixed ? { text: tr('Sort Ascending'), click: () => { this.st.sort = [ { id: c.id, desc: false } ]; this.save(); this.refresh(); } } : null,
+				!c.fixed ? { text: tr('Sort Descending'), click: () => { this.st.sort = [ { id: c.id, desc: true } ]; this.save(); this.refresh(); } } : null,
+				this.st.sort.length ? { text: tr('Clear Sort'), click: () => { this.st.sort = []; this.save(); this.refresh(); } } : null,
+				'-',
+				c.id != SEL ? { text: tr('Auto-fit Column'), click: () => { this.st.widths[c.id] = this.natural(c, true) * 12 / wb.settings.uiSize; this.save(); this.drawHead(); this.paint(true); } } : null,
+				{ text: tr('Reset column widths'), click: () => { this.st.widths = {}; this.auto = {}; this.save(); this.refresh(); } },
+				c.id != SEL ? { text: tr('Hide Column'), click: () => { this.st.hidden[c.id] = true; this.save(); this.refresh(); } } : null,
+				'-',
+				{ text: tr('Table settings'), click: () => this.settingsPopup(null, ev.clientX, ev.clientY) }
+			]);
+		});
 
 		this.hclip.addEventListener('pointerdown', (ev) => {
 			const hc = ev.target.closest('.hc');
@@ -953,7 +1232,9 @@ class Table {
 				this.paint(true);
 			}
 			else if (p.l.c.id == SEL) {
-				this.select(this.view.every((r) => this.sel.has(r.id)) ? [] : this.view.map((r) => r.id));
+				const dv = this.dataView();
+
+				this.select(dv.every((r) => this.sel.has(r.id)) ? [] : dv.map((r) => r.id));
 			}
 			else {
 				this.sortBy(p.l.c.id, ev.shiftKey);
@@ -1048,15 +1329,19 @@ class Table {
 	}
 
 	context(x, y) {
-		const list = this.actionList || [], o = this.o, n = this.sel.size;
+		const list = this.actionList || [], o = this.o, n = this.sel.size, sel = this.selected();
+		const cellVal = n && this.lastCol && this.lastCol != SEL ? this.cellText(sel[0], this.lastCol) : '';
 
 		wb.menu(x, y, [
-			{ text: tr('Table settings'), click: () => this.settingsPopup(null, x, y) },
-			n && o.onOpen && (!o.canOpen || o.canOpen(this.selected()[0])) ? { text: tr('Open'), click: () => o.onOpen(this.selected()[0]) } : null,
-			n && o.canToggle ? { text: tr('Enable'), click: () => this.doToggle(true) } : null,
-			n && o.canToggle ? { text: tr('Disable'), click: () => this.doToggle(false) } : null,
-			n && o.onRemove ? { text: tr('Remove'), enabled: !this.remBtn.disabled, click: () => this.doRemove() } : null,
-			n && o.onComment ? { text: tr('Comment'), enabled: !this.comBtn.disabled, click: () => this.doComment() } : null,
+			{ text: tr('Table settings'), icon: 'wrench', click: () => this.settingsPopup(null, x, y) },
+			n && o.onOpen && (!o.canOpen || o.canOpen(sel[0])) ? { text: tr('Open'), icon: 'edit', shortcut: 'Enter', click: () => o.onOpen(sel[0]) } : null,
+			n && o.canToggle ? { text: tr('Enable'), icon: 'play', icls: 'green', shortcut: 'Ctrl+E', click: () => this.doToggle(true) } : null,
+			n && o.canToggle ? { text: tr('Disable'), icon: 'pause', shortcut: 'Ctrl+Shift+E', click: () => this.doToggle(false) } : null,
+			n && o.onRemove ? { text: tr('Remove'), icon: 'close', icls: 'red', shortcut: 'Del', enabled: !this.remBtn.disabled, click: () => this.doRemove() } : null,
+			n && o.onComment ? { text: tr('Comment'), icon: 'comment', shortcut: 'Ctrl+M', enabled: !this.comBtn.disabled, click: () => this.doComment() } : null,
+			n ? '-' : null,
+			cellVal ? { text: tr('Copy Value'), icon: 'copy', click: () => this.copyValue() } : null,
+			n ? { text: tr(n > 1 ? 'Copy Rows' : 'Copy Row'), icon: 'copy', shortcut: 'Ctrl+C', click: () => this.copyRows() } : null,
 			list.length ? '-' : null
 		].concat(list.map((a) => ({ text: a.text, enabled: a.enabled, click: a.click }))));
 	}
@@ -1075,15 +1360,39 @@ class Table {
 			[].forEach.call(tabs.children, (t, i) => t.classList.toggle('on', i == n));
 
 			if (n == 0) {
-				const all = [ { id: SEL, text: '[ ]' } ].concat(this.o.canReorder ? [ { id: ORD, text: '#' } ] : [], this.columns);
+				const all = [ { id: SEL, text: '' } ].concat(this.o.canReorder ? [ { id: ORD, text: '#' } ] : [], this.columns);
+				const search = E('input', { 'type': 'text', 'class': 'wbf fsearch', 'placeholder': tr('Find') + '...', 'spellcheck': 'false' });
+				const list = E('div', { 'style': 'display:flex;flex-direction:column' });
+				const drawList = () => {
+					const q = search.value.trim().toLowerCase();
 
-				body.replaceChildren(...all.map((c) => box(c.text || c.id, !(this.st.hidden[c.id] ?? c.autohide), (on) => { this.st.hidden[c.id] = !on; this.save(); this.refresh(); })),
-					wb.btn({ text: tr('Reset column widths'), cls: 'left', click: () => { this.st.widths = {}; this.st.order = null; this.auto = {}; this.save(); this.refresh(); } }));
-				body.lastChild.style.marginTop = '8px';
+					list.replaceChildren(...all.filter((c) => !q || this.colLabel(c).toLowerCase().includes(q)).map((c) => {
+						const vis = !(this.st.hidden[c.id] ?? (c.autohide || (this.o.commentCol == c.id && !this.inlineComments())));
+
+						return box(this.colLabel(c), vis, (on) => { this.st.hidden[c.id] = !on; this.save(); this.refresh(); });
+					}));
+				};
+
+				search.addEventListener('input', drawList);
+				drawList();
+				body.replaceChildren(
+					all.length > 8 ? search : '',
+					list,
+					E('div', { 'class': 'cacts' }, [
+						wb.btn({ text: tr('Show All'), click: () => { all.forEach((c) => { this.st.hidden[c.id] = false; }); this.save(); this.refresh(); drawList(); } }),
+						wb.btn({ text: tr('Reset'), click: () => { this.st.widths = {}; this.st.order = null; this.st.hidden = {}; this.st.sort = []; this.auto = {}; this.save(); this.refresh(); drawList(); } })
+					])
+				);
 			}
 			else {
-				body.replaceChildren(E('div', { 'class': 'h' }, [ tr('Table tools position') ]),
-					wb.radio([ tr('Auto'), tr('Right panel'), tr('Toolbar') ], this.st.tools, (i) => { this.st.tools = i; this.save(); this.toolSig = null; this.buildTools(); }));
+				body.replaceChildren(
+					E('div', { 'class': 'h' }, [ tr('Table tools position') ]),
+					wb.radio([ tr('Auto'), tr('Right panel'), tr('Toolbar') ], this.st.tools, (i) => { this.st.tools = i; this.save(); this.toolSig = null; this.buildTools(); }),
+					E('div', { 'class': 'h' }, [ tr('Comments') ]),
+					wb.radio([ tr('Auto'), tr('Inline'), tr('Above row') ], this.st.inlineComments || 0, (i) => { this.st.inlineComments = i; this.save(); this.pool.forEach((r) => r.el.remove()); this.pool.clear(); this.headDirty = true; this.refresh(); }),
+					E('div', { 'class': 'h' }, [ tr('Table column separator') ]),
+					wb.radio([ tr('Auto'), tr('Show'), tr('Hide') ], this.st.seps || 0, (i) => { this.st.seps = i; this.save(); this.seps(); })
+				);
 			}
 
 			pop?.place();
@@ -1102,6 +1411,7 @@ class Table {
 			return this.fnd.querySelector('input').select();
 
 		const input = E('input', { 'type': 'text', 'class': 'wbx', 'spellcheck': 'false' });
+		const cnt = E('span', { 'class': 'fc' });
 		const b = (icon, title, click, rot) => {
 			const x = wb.btn({ icon, cls: 'flat', title, click });
 
@@ -1114,10 +1424,11 @@ class Table {
 		};
 
 		this.fnd = E('span', { 'class': 'fnd' }, [
-			b('close', tr('Close') + ' (Esc)', () => this.closeFind()), input,
+			b('close', tr('Close') + ' (Esc)', () => this.closeFind()), input, cnt,
 			b('chev', tr('Next') + ' (Enter)', () => this.findStep(1)),
 			b('chev', tr('Previous') + ' (Shift+Enter)', () => this.findStep(-1), true)
 		]);
+		this.fndCnt = cnt;
 		input.addEventListener('input', () => {
 			this.findText = input.value;
 			this.hit = -1;
@@ -1132,7 +1443,7 @@ class Table {
 				this.findStep(ev.shiftKey ? -1 : 1);
 			}
 			else if (ev.key == 'Enter') {
-				const r = this.view.find((v) => v.id == this.cur);
+				const r = this.view.find((v) => !v.isComment && v.id == this.cur);
 
 				if (r)
 					this.o.onOpen?.(r);
@@ -1155,6 +1466,7 @@ class Table {
 	closeFind() {
 		this.fnd?.replaceWith(this.findBtn);
 		this.fnd = null;
+		this.fndCnt = null;
 		this.findText = null;
 		this.hits = [];
 		this.hit = -1;
@@ -1163,34 +1475,57 @@ class Table {
 		this.el.focus({ preventScroll: true });
 	}
 
+	updateFindCount() {
+		if (!this.fnd || !this.fndCnt)
+			return;
+
+		const q = this.findText;
+
+		this.fnd.classList.toggle('none', !!q && !this.hits.length);
+		this.fndCnt.textContent = q ? (this.hits.length ? (this.hit + 1) + '/' + this.hits.length : '0/0') : '';
+	}
+
 	findAll() {
 		const q = this.findText?.toLowerCase();
 
 		this.hits = [];
 
 		if (!q)
-			return;
+			return this.updateFindCount();
 
 		const cols = this.cols().filter((c) => c.id != SEL && c.id != ORD);
 
-		this.view.forEach((r, i) => cols.forEach((c) => {
-			const t = this.cellText(r, c.id).toLowerCase();
+		this.view.forEach((r, i) => {
+			if (r.isComment) {
+				const t = (r.text || '').toLowerCase();
 
-			for (let p = t.indexOf(q); p >= 0; p = t.indexOf(q, p + q.length))
-				this.hits.push({ r, i, c: c.id, s: p });
-		}));
+				for (let p = t.indexOf(q); p >= 0; p = t.indexOf(q, p + q.length))
+					this.hits.push({ r, i, c: '__cm', s: p });
+
+				return;
+			}
+
+			cols.forEach((c) => {
+				const t = this.cellText(r, c.id).toLowerCase();
+
+				for (let p = t.indexOf(q); p >= 0; p = t.indexOf(q, p + q.length))
+					this.hits.push({ r, i, c: c.id, s: p });
+			});
+		});
+		this.updateFindCount();
 	}
 
 	findStep(d) {
 		if (this.hits.length) {
 			this.hit = (this.hit + d + this.hits.length) % this.hits.length;
 
-			const h = this.hits[this.hit];
+			const h = this.hits[this.hit], target = h.r.isComment ? h.r.forRow : h.r;
 
-			this.select([ h.r.id ], h.r.id);
+			this.select([ target.id ], target.id);
 			this.scrollTo(h.i, 'center');
 		}
 
+		this.updateFindCount();
 		this.paint(true);
 	}
 
@@ -1206,12 +1541,32 @@ class Table {
 
 		if (open) {
 			this.drawFilter();
-			this.flt.querySelector('.fr > input')?.focus();
+			this.flt.querySelector('.fr input')?.focus();
 		}
 		else if (this.filters) {
 			this.filters = null;
+			this.fdirty = false;
 			this.refresh();
 		}
+	}
+
+	colSuggestions(colId) {
+		if (!colId)
+			return [];
+
+		const set = new Set();
+
+		for (const r of this.rows) {
+			const t = this.cellText(r, colId).trim();
+
+			if (t) {
+				set.add(t);
+				if (set.size > 40)
+					return [];
+			}
+		}
+
+		return Array.from(set).sort().map((v) => ({ value: v, text: v }));
 	}
 
 	drawFilter() {
@@ -1235,13 +1590,19 @@ class Table {
 		};
 
 		this.frows.forEach((f, i) => {
-			const v = E('input', { 'type': 'text', 'class': 'wbf', 'spellcheck': 'false', 'input': () => { f.value = v.value; dirty(); } });
+			const val = wb.combo({
+				editable: true, value: f.value, items: this.colSuggestions(f.col),
+				reload: () => this.colSuggestions(f.col),
+				onchange: (x) => { f.value = x; dirty(); }
+			});
 
-			v.value = f.value;
+			val.style.flex = '1';
+			val.style.minWidth = '60px';
+
 			rows.appendChild(E('div', { 'class': 'fr' }, [
-				wb.combo({ items: [ { value: '', text: tr('Any column') } ].concat(this.columns.map((c) => ({ value: c.id, text: c.text || c.id }))), value: f.col, fit: true, onchange: (x) => { f.col = x; dirty(); } }),
+				wb.combo({ items: [ { value: '', text: tr('Any column') } ].concat(this.columns.map((c) => ({ value: c.id, text: this.colLabel(c) }))), value: f.col, fit: true, onchange: (x) => { f.col = x; val.setItems(this.colSuggestions(x), f.value); dirty(); } }),
 				wb.combo({ items: OPS.map((x, n) => ({ value: n, text: tr(x[0]) })), value: f.op, fit: true, onchange: (x) => { f.op = x; dirty(); } }),
-				v,
+				val,
 				wb.btn({ icon: 'plus', title: tr('Add'), click: () => { this.frows.splice(i + 1, 0, { col: '', op: 0, value: '' }); dirty(); this.drawFilter(); } }),
 				wb.btn({ icon: 'minus', title: tr('Remove'), click: () => { this.frows.splice(i, 1); this.frows.length || this.frows.push({ col: '', op: 0, value: '' }); dirty(); this.drawFilter(); } })
 			]));
@@ -1260,22 +1621,22 @@ class Table {
 	/* -------------------------------------------------------------- keyboard */
 
 	onkey(ev) {
-		const ctrl = ev.ctrlKey || ev.metaKey, k = ev.key, n = this.view.length;
-		const i = this.index(this.cur), page = Math.max(1, Math.floor(this.bd.clientHeight / this.rh()) - 1);
+		const ctrl = ev.ctrlKey || ev.metaKey, k = ev.key, dv = this.dataView(), n = dv.length;
+		const i = dv.findIndex((r) => r.id == this.cur), page = Math.max(1, Math.floor(this.bd.clientHeight / this.rh()) - 1);
 		let to = null;
 
 		if (ev.altKey || (ev.target !== this.el && !ev.target.closest('.bd, .fnd')))
 			return;
 
 		if (k == 'ArrowDown' || k == 'ArrowUp') to = i < 0 ? 0 : wb.clamp(i + (k == 'ArrowDown' ? 1 : -1), 0, n - 1);
-		else if (k == 'PageDown') to = Math.min(n - 1, i + page);
-		else if (k == 'PageUp') to = Math.max(0, i - page);
+		else if (k == 'PageDown') to = Math.min(n - 1, Math.max(0, i) + page);
+		else if (k == 'PageUp') to = Math.max(0, Math.max(0, i) - page);
 		else if (k == 'Home') to = 0;
 		else if (k == 'End') to = n - 1;
 
 		if (to != null) {
 			if (n) {
-				const id = this.view[to].id;
+				const id = dv[to].id;
 
 				if (ev.shiftKey) {
 					this.anchor = this.anchor ?? this.cur ?? id;
@@ -1294,7 +1655,7 @@ class Table {
 					this.select([ id ], id);
 				}
 
-				this.scrollTo(to);
+				this.scrollTo(this.index(id));
 			}
 		}
 		else if (k == ' ') {
@@ -1307,8 +1668,9 @@ class Table {
 		}
 		else if (k == 'Delete') this.doRemove();
 		else if (k == 'Insert' || (k.toLowerCase() == 'n' && ctrl && !ev.shiftKey)) this.newBtn?.click();
-		else if (k == 'Enter') { const r = this.view[i]; r && this.o.onOpen?.(r); }
-		else if (k.toLowerCase() == 'a' && ctrl) this.select(this.view.map((r) => r.id));
+		else if (k == 'Enter') { const r = dv[i]; r && this.o.onOpen?.(r); }
+		else if (k.toLowerCase() == 'a' && ctrl) this.select(dv.map((r) => r.id));
+		else if (k.toLowerCase() == 'c' && ctrl && !ev.shiftKey && ev.target === this.el) this.copyRows();
 		else if (k.toLowerCase() == 'e' && ctrl && this.o.canToggle) this.doToggle(!ev.shiftKey);
 		else if (k.toLowerCase() == 'f' && ctrl) this.openFind();
 		else if (k.toLowerCase() == 'm' && ctrl && this.comBtn) this.doComment();
@@ -1320,7 +1682,7 @@ class Table {
 
 	/* preferred size, used when the window has no stored geometry */
 	implicit() {
-		const n = wb.clamp(this.rows.length, 8, 16);
+		const n = wb.clamp(this.view.length || this.rows.length, 8, 16);
 
 		return {
 			w: (this.total || 300) + 16 * wb.settings.uiSize / 12 + (this.rt.hidden ? 0 : this.rt.offsetWidth) + 2,
