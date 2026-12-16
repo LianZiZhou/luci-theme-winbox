@@ -1012,16 +1012,18 @@ function tick() {
 
 	watchers.forEach((w) => { if (!w.paused) w.names.forEach((n) => want.add(n)); });
 	want.forEach((n) => {
-		const s = state[n];
+		const s = state[n], ms = source(n)?.[1];
 
-		if (!s || (!s.busy && Date.now() - s.at >= source(n)[1]))
+		if (!s || (!s.busy && (s.at === 1 || (ms > 0 && Date.now() - s.at >= ms))))
 			load(n);
 	});
 }
 
 /*
  * watch([ names ], fn) calls fn whenever one of the sources changed and all are known. With a third
- * argument only the sources listed there have to be known.
+ * argument only the sources listed there have to be known. Sources defined with interval 0 load
+ * once whenever a window first subscribes (0 -> 1 active watcher) and on manual refresh, without
+ * periodic background polling while the window stays open.
  */
 function watch(names, fn, need) {
 	const w = {
@@ -1045,6 +1047,10 @@ function watch(names, fn, need) {
 		stop() { watchers.delete(w); }
 	};
 
+	names.forEach((n) => {
+		if (source(n)?.[1] === 0 && ![ ...watchers ].some((x) => x.names.includes(n)))
+			load(n);
+	});
 	watchers.add(w);
 	tick();
 	w.ready();

@@ -2,6 +2,15 @@
 
 发版时，与 `Makefile` 中 `PKG_VERSION` 对应的一节会成为 Release 说明。
 
+## 2.0.4
+
+修复磁盘与挂载窗口后台轮询导致 NAND `mtdblock` 内核告警刷屏与 `rpcd` 高 CPU 占用的问题：
+
+- **块设备探测改为“打开 / 手动刷新时扫描”**：
+  - 核心数据层 `data.watch` 新增 `interval = 0` 按需订阅模式：仅在窗口首次打开（活跃监听数 `0 -> 1`）、断线重连恢复或手动触发 `data.refresh()` 时拉取一次，窗口保持打开或切换内部页签、打开编辑弹窗期间不再后台定时轮询。
+  - 将 `luci-theme-winbox-addon-lede` 中 `lede_blkdevs`（调用 `luci.getBlockDevices` / `/sbin/block info` 与 `lsblk`）从 `5000ms` 定时轮询改为按需扫描，彻底消除在 NAND 设备上长开 **Disks & Mounts（磁盘与挂载）** 窗口时反复探测 `/dev/mtdblock*` 引起的 `dmesg` 刷屏及 `rpcd` 内核态 CPU 飙高。
+  - 在 **Disks & Mounts** 的 **Block Devices / Mount Points / Swap** 三个页签新增显式 **Refresh（刷新）** 动作按钮（同时支持 `F5` 刷新），扫描期间在状态栏显示加载状态并防止重复点击，同时隐藏块设备页底部非轮询场景下的 `Live` 切换按钮。
+
 ## 2.0.3
 
 原生 `Status` 状态概览窗口、ZWRT PON 1:1 全功能对齐与硬件桥接实时流量修复：

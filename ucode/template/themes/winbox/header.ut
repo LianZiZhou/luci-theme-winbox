@@ -7,7 +7,7 @@
 	import { getuid, getspnam } from 'luci.core';
 
 	const boardinfo = ubus.call('system', 'board') ?? {};
-	const ver = '2.0.3';
+	const ver = '2.0.4';
 	const desktop = !blank_page && ctx.authsession;
 
 	http.prepare_content('text/html; charset=UTF-8');

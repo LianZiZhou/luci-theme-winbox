@@ -1186,7 +1186,7 @@ const api = {
 	event: (...a) => sh.event(...a),
 	openPage: (p) => sh.open(p),
 	hasPage: (p) => sh.has(p),
-	redraw: (key) => sh.apps.forEach((a) => { if (a.key == key && a.views) a.views[a.tab.id].draw(); }),
+	redraw: (key) => sh.apps.forEach((a) => { if (a.key == key && a.views) a.views[a.tab?.id]?.draw(); }),
 	define: (...list) => list.forEach((d) => { defs[d.id] = d; }),
 	register: (id, def) => {
 		if (id && typeof(id) == 'object')

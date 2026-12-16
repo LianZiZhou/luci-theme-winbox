@@ -3753,64 +3753,78 @@ const docker = {
 /* ======================================================== 15. Disks & Mounts */
 
 const ubusBlkDevs = optCall('luci', 'getBlockDevices');
+let blkBusy = false;
+const blkStatus = () => blkBusy ? tr('Loading...') : '';
 
+/* Interval 0: scan only on window open (0 -> 1 watcher) or manual Refresh / F5 to avoid /sbin/block info spamming mtdblock */
 data.define('lede_blkdevs', async () => {
-	const [ ubusRes, lsblk ] = await Promise.all([
-		ubusBlkDevs().catch(() => null),
-		execJson([ '/usr/bin/lsblk', '/bin/lsblk' ], [ '-J', '-b', '-o', 'NAME,KNAME,TYPE,SIZE,FSTYPE,MOUNTPOINT,UUID,LABEL,MODEL,TRAN' ])
-	]);
+	blkBusy = true;
+	if (get('lede_blkdevs') !== undefined)
+		Promise.resolve().then(() => nat.redraw?.('@diskman'));
 
-	const map = new Map();
-	const put = (dev, info) => {
-		const path = dev.startsWith('/dev/') ? dev : '/dev/' + dev;
-		const old = map.get(path) || { dev: path, name: path.replace(/^\/dev\//, ''), type: '', model: '', size: 0, fstype: '', mount: '', uuid: '', label: '' };
+	try {
+		const [ ubusRes, lsblk ] = await Promise.all([
+			ubusBlkDevs().catch(() => null),
+			execJson([ '/usr/bin/lsblk', '/bin/lsblk' ], [ '-J', '-b', '-o', 'NAME,KNAME,TYPE,SIZE,FSTYPE,MOUNTPOINT,UUID,LABEL,MODEL,TRAN' ])
+		]);
 
-		for (const k in info)
-			if (info[k] != null && info[k] !== '' && info[k] !== 0)
-				old[k] = info[k];
+		const map = new Map();
+		const put = (dev, info) => {
+			const path = dev.startsWith('/dev/') ? dev : '/dev/' + dev;
+			const old = map.get(path) || { dev: path, name: path.replace(/^\/dev\//, ''), type: '', model: '', size: 0, fstype: '', mount: '', uuid: '', label: '' };
 
-		map.set(path, old);
-	};
+			for (const k in info)
+				if (info[k] != null && info[k] !== '' && info[k] !== 0)
+					old[k] = info[k];
 
-	const walk = (arr, parentModel) => {
-		(arr || []).forEach((b) => {
-			const mdl = (b.model || '').trim() || parentModel || '';
+			map.set(path, old);
+		};
 
-			put(b.kname || b.name, {
-				name: b.name || b.kname, type: b.type || '', model: mdl,
-				size: +b.size || 0, fstype: b.fstype || '',
-				mount: b.mountpoint || (Array.isArray(b.mountpoints) ? b.mountpoints.filter(Boolean).join(', ') : ''),
-				uuid: b.uuid || '', label: b.label || ''
+		const walk = (arr, parentModel) => {
+			(arr || []).forEach((b) => {
+				const mdl = (b.model || '').trim() || parentModel || '';
+
+				put(b.kname || b.name, {
+					name: b.name || b.kname, type: b.type || '', model: mdl,
+					size: +b.size || 0, fstype: b.fstype || '',
+					mount: b.mountpoint || (Array.isArray(b.mountpoints) ? b.mountpoints.filter(Boolean).join(', ') : ''),
+					uuid: b.uuid || '', label: b.label || ''
+				});
+
+				if (Array.isArray(b.children))
+					walk(b.children, mdl);
 			});
+		};
 
-			if (Array.isArray(b.children))
-				walk(b.children, mdl);
-		});
-	};
+		if (lsblk?.blockdevices)
+			walk(lsblk.blockdevices, '');
 
-	if (lsblk?.blockdevices)
-		walk(lsblk.blockdevices, '');
+		if (ubusRes && typeof(ubusRes) == 'object') {
+			Object.keys(ubusRes).forEach((k) => {
+				const d = ubusRes[k];
 
-	if (ubusRes && typeof(ubusRes) == 'object') {
-		Object.keys(ubusRes).forEach((k) => {
-			const d = ubusRes[k];
+				if (!d || typeof(d) != 'object')
+					return;
 
-			if (!d || typeof(d) != 'object')
-				return;
-
-			put(d.dev || k, {
-				type: d.type || (/\d+$/.test(d.dev || k) ? 'part' : 'disk'),
-				size: +d.size || 0,
-				fstype: d.type && d.type != 'disk' && d.type != 'part' ? d.type : (d.fstype || ''),
-				mount: d.mount || '',
-				uuid: d.uuid || '',
-				label: d.label || ''
+				put(d.dev || k, {
+					type: d.type || (/\d+$/.test(d.dev || k) ? 'part' : 'disk'),
+					size: +d.size || 0,
+					fstype: d.type && d.type != 'disk' && d.type != 'part' ? d.type : (d.fstype || ''),
+					mount: d.mount || '',
+					uuid: d.uuid || '',
+					label: d.label || ''
+				});
 			});
-		});
+		}
+
+		return Array.from(map.values()).sort((a, b) => a.dev < b.dev ? -1 : 1);
 	}
-
-	return Array.from(map.values()).sort((a, b) => a.dev < b.dev ? -1 : 1);
-}, 5000);
+	finally {
+		blkBusy = false;
+		if (get('lede_blkdevs') !== undefined)
+			Promise.resolve().then(() => nat.redraw?.('@diskman'));
+	}
+}, 0);
 
 function fstabMountObj(sid, preset) {
 	const s = data.section('fstab', sid) || {};
@@ -3872,7 +3886,7 @@ const diskman = {
 	pages: { 'admin/system/diskman': 'devices', 'admin/system/mounts': 'mounts' },
 	tabs: [
 		{
-			id: 'devices', title: 'Block Devices', src: [ 'lede_blkdevs', 'mounts' ], wait: [ 'lede_blkdevs' ],
+			id: 'devices', title: 'Block Devices', src: [ 'lede_blkdevs', 'mounts' ], wait: [ 'lede_blkdevs' ], live: false, status: blkStatus,
 			cols: [
 				{ id: 'dev', text: 'Device' }, { id: 't', text: 'Type' }, { id: 'mdl', text: 'Model' },
 				{ id: 'sz', text: 'Size', align: 'right' }, { id: 'fs', text: 'Filesystem' },
@@ -3896,6 +3910,7 @@ const diskman = {
 				});
 			},
 			actions: (rows) => [
+				{ text: 'Refresh', enabled: !blkBusy, click: () => nat.run(() => data.refresh('lede_blkdevs', 'mounts')) },
 				{ text: 'Add Mount Point', enabled: rows.length == 1, click: () => {
 					const d = rows[0].dev;
 
@@ -3937,7 +3952,7 @@ const diskman = {
 			]
 		},
 		{
-			id: 'mounts', title: 'Mount Points', src: [ 'uci:fstab', 'lede_blkdevs', 'mounts' ], wait: [ 'uci:fstab' ],
+			id: 'mounts', title: 'Mount Points', src: [ 'uci:fstab', 'lede_blkdevs', 'mounts' ], wait: [ 'uci:fstab' ], status: blkStatus,
 			cols: [
 				{ id: 'f', text: '' }, { id: 'tgt', text: 'Target' }, { id: 'src', text: 'Device' },
 				{ id: 'fs', text: 'Filesystem' }, { id: 'opt', text: 'Options' }, { id: 'ck', text: 'FS Check' }
@@ -3960,6 +3975,7 @@ const diskman = {
 			toggle: (rows, on) => nat.uci.toggle('fstab', rows, on, { o: 'enabled', def: false }),
 			remove: (rows) => nat.uci.remove('fstab', rows),
 			actions: (rows) => [
+				{ text: 'Refresh', enabled: !blkBusy, click: () => nat.run(() => data.refresh('uci:fstab', 'lede_blkdevs', 'mounts')) },
 				{ text: 'Mount All', click: () => nat.run(async () => {
 					await safeExec('/sbin/block', [ 'mount' ]);
 					await data.refresh('lede_blkdevs', 'mounts');
@@ -3978,7 +3994,7 @@ const diskman = {
 			]
 		},
 		{
-			id: 'swap', title: 'Swap', src: [ 'uci:fstab', 'lede_blkdevs' ], wait: [ 'uci:fstab' ],
+			id: 'swap', title: 'Swap', src: [ 'uci:fstab', 'lede_blkdevs' ], wait: [ 'uci:fstab' ], status: blkStatus,
 			cols: [ { id: 'f', text: '' }, { id: 'src', text: 'Device' }, { id: 'uuid', text: 'UUID' }, { id: 'lbl', text: 'Label' } ],
 			rows: () => data.sections('fstab', 'swap').map((s) => {
 				const off = !nat.isOn(s.enabled, false);
@@ -3993,6 +4009,7 @@ const diskman = {
 			toggle: (rows, on) => nat.uci.toggle('fstab', rows, on, { o: 'enabled', def: false }),
 			remove: (rows) => nat.uci.remove('fstab', rows),
 			actions: () => [
+				{ text: 'Refresh', enabled: !blkBusy, click: () => nat.run(() => data.refresh('uci:fstab', 'lede_blkdevs')) },
 				{ text: 'Apply Swap', click: () => nat.run(async () => {
 					await safeExec('/sbin/block', [ 'swapon' ]);
 					nat.event(tr('Apply Swap') + ': ' + tr('Done'), 'ok', null, 2000);
