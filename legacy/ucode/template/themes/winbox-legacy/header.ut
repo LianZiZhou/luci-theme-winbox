@@ -7,7 +7,7 @@
 	import { getuid, getspnam } from 'luci.core';
 
 	const boardinfo = ubus.call('system', 'board') ?? {};
-	const ver = '2.0.2';
+	const ver = '2.0.3';
 	const desktop = !blank_page && ctx.authsession;
 
 	http.prepare_content('text/html; charset=UTF-8');
@@ -32,9 +32,7 @@
 		{% endif %}
 		<script>window.WB = Object.assign(window.WB || {}, { legacy: true });</script>
 		<script src="{{ dispatcher.build_url('admin/translations', dispatcher.lang) }}"></script>
-		{% if (!blank_page): %}
 		<script src="{{ resource }}/cbi.js?v={{ ver }}"></script>
-		{% endif %}
 		<script>
 			(function(d, r) {
 				var fe = null;

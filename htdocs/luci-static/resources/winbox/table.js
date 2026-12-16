@@ -295,8 +295,15 @@ class Table {
 				this.buildTools();
 			}
 
+			const cw = this.hclip.clientWidth;
+
+			if (this.o.fill && cw > 0 && cw !== this.lastClipW) {
+				this.lastClipW = cw;
+				this.drawHead();
+			}
+
 			this.layoutBar();
-			this.paint();
+			this.paint(true);
 		});
 		this.ro.observe(this.el);
 		this.ro.observe(this.mn);
@@ -604,10 +611,13 @@ class Table {
 					})
 				]);
 				const more = wb.btn({ icon: 'chevs', cls: 'flat more', title: tr('More') + ' ' + g.title, click: () => {
+					if (wb.closeAnchor(more))
+						return;
+
 					const hidden = g.list.filter((a, n) => tg.children[n + 1].hidden);
 					const r = more.getBoundingClientRect();
 
-					wb.menu(r.left, r.bottom, hidden.map((a) => ({ text: a.text, enabled: a.enabled, click: run(a) })));
+					wb.menu(r.left, r.bottom, hidden.map((a) => ({ text: a.text, enabled: a.enabled, click: run(a) })), null, more);
 				} });
 
 				more.hidden = true;
@@ -694,7 +704,11 @@ class Table {
 		const statusText = this.o.status?.() || '';
 
 		if (wb.legacy) {
-			this.sbMain.textContent = `${vis === 1 ? '1 item' : vis + ' items'}${vis !== total ? ' out of ' + total : ''}${s > 0 ? ' (' + s + ' selected)' : ''}`;
+			const cntTxt = vis === 1 ? tr('1 item') : tr('%d items').replace('%d', vis);
+			const outTxt = vis !== total ? ' ' + tr('out of %d').replace('%d', total) : '';
+			const selTxt = s > 0 ? ' (' + tr('%d selected').replace('%d', s) + ')' : '';
+
+			this.sbMain.textContent = cntTxt + outTxt + selTxt;
 			this.sbAux.textContent = statusText;
 			this.sbAux.hidden = !statusText;
 		}
@@ -975,6 +989,36 @@ class Table {
 		let x = 0;
 
 		this.layout = cols.map((c) => { const w = Math.round(this.width(c)), r = { c, x, w }; x += w; return r; });
+
+		if (this.o.fill) {
+			const avail = this.hclip.clientWidth || 0;
+
+			this.lastClipW = avail;
+
+			if (avail > x + 1 && this.layout.length) {
+				const growable = this.layout.filter((l) => l.c.id != SEL && !l.c.noFill && !this.st.widths[l.c.id]);
+				const targets = growable.length ? growable : this.layout.filter((l) => l.c.id != SEL);
+
+				if (targets.length) {
+					const extra = avail - x;
+					const baseSum = targets.reduce((s, l) => s + l.w, 0) || 1;
+					let rem = extra;
+
+					targets.forEach((l, idx) => {
+						const add = idx == targets.length - 1 ? rem : Math.max(0, Math.floor(extra * l.w / baseSum));
+
+						l.w += add;
+						rem -= add;
+					});
+
+					let nx = 0;
+
+					this.layout.forEach((l) => { l.x = nx; nx += l.w; });
+					x = nx;
+				}
+			}
+		}
+
 		this.total = x;
 		this.th.hidden = !!this.detailMode;
 		this.computeOffsets();
@@ -1774,12 +1818,15 @@ class Table {
 	/* --------------------------------------------------------------- actions */
 
 	doAdd() {
+		if (this.newBtn && wb.closeAnchor(this.newBtn))
+			return;
+
 		const a = this.o.add;
 
 		if (a.menu) {
 			const r = this.newBtn.getBoundingClientRect();
 
-			return wb.menu(r.left, r.bottom, a.menu());
+			return wb.menu(r.left, r.bottom, a.menu(), null, this.newBtn);
 		}
 
 		if (a.popup) {
@@ -1801,6 +1848,9 @@ class Table {
 	}
 
 	async doComment() {
+		if (!wb.legacy && this.comBtn && wb.closeAnchor(this.comBtn))
+			return;
+
 		const rows = this.selected();
 
 		if (!rows.length || !this.o.onComment)
@@ -1906,6 +1956,9 @@ class Table {
 	}
 
 	showColumnsMenu(anchor, x, y) {
+		if (anchor && wb.closeAnchor(anchor))
+			return;
+
 		if (anchor) {
 			const r = anchor.getBoundingClientRect();
 
@@ -1913,7 +1966,7 @@ class Table {
 			y = r.bottom;
 		}
 
-		return wb.menu(x ?? 0, y ?? 0, this.columnMenuItems());
+		return wb.menu(x ?? 0, y ?? 0, this.columnMenuItems(), null, anchor || null);
 	}
 
 	context(x, y) {
@@ -2043,6 +2096,9 @@ class Table {
 	}
 
 	settingsPopup(anchor, x, y) {
+		if (anchor && wb.closeAnchor(anchor))
+			return;
+
 		const body = E('div', { 'class': 'p' });
 		const tabs = E('div', { 'class': 'wbtabs' });
 		const box = (text, on, fn) => {

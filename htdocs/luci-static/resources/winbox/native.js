@@ -781,20 +781,44 @@ class CustomWin extends Pane {
 
 		const defW = def.width || def.w || 780, defH = def.height || def.h || 500;
 
-		if (this.tabs.length) {
-			this.r.tabs = this.tabs.map((t) => ({ text: tr(t.title), path: '@' + def.id + '/' + t.id, href: '#' + def.id + '/' + t.id }));
-
-			const idx = Math.max(0, this.tabs.findIndex((t) => t.id == this.arg || t.id == this.arg.split('/')[0]));
-
-			this.win.setTabs(this.r.tabs, idx, (n) => this.show(n), (n) => open(this.r.tabs[n].path, { fresh: true }));
+		if (this.tabs.length || (Array.isArray(def.tabs) && def.tabs.length)) {
+			this.syncTabs(true);
 			this.fit(defW, defH);
-			this.show(idx, true);
+			if (this.tabs.length)
+				this.show(Math.max(0, this.tabs.findIndex((t) => t.id == this.arg || t.id == this.arg.split('/')[0])), true);
 		}
 		else {
 			this.win.setTabs([], 0);
 			this.fit(defW, defH);
 			this.mountSingle();
 		}
+
+		if (Array.isArray(def.src) && def.src.length && Array.isArray(def.tabs) && def.tabs.some((t) => t.need))
+			this._tabWatch = data.watch(def.src, () => this.syncTabs(false));
+	}
+
+	syncTabs(initial) {
+		if (!Array.isArray(this.def.tabs))
+			return;
+
+		const next = this.def.tabs.filter((t) => !t.need || t.need());
+		const same = next.length === this.tabs.length && next.every((t, i) => t.id === this.tabs[i]?.id);
+
+		if (!initial && same)
+			return;
+
+		const curId = this.tab?.id;
+
+		this.tabs = next;
+		this.r.tabs = this.tabs.map((t) => ({ text: tr(t.title), path: '@' + this.def.id + '/' + t.id, href: '#' + this.def.id + '/' + t.id }));
+
+		const idx = Math.max(0, curId ? this.tabs.findIndex((t) => t.id === curId) : this.tabs.findIndex((t) => t.id == this.arg || t.id == this.arg.split('/')[0]));
+
+		this.r.tab = idx;
+		this.win.setTabs(this.r.tabs, idx, (n) => this.show(n), (n) => open(this.r.tabs[n].path, { fresh: true }));
+
+		if (!initial && this.tabs[idx] && this.tabs[idx] !== this.tab)
+			this.show(idx, true);
 	}
 
 	makeCtx(el, tab, view) {
@@ -949,6 +973,7 @@ class CustomWin extends Pane {
 
 	dispose() {
 		this._disposed = true;
+		this._tabWatch?.stop();
 
 		const drop = (v) => {
 			if (!v)

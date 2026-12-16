@@ -2,6 +2,21 @@
 
 发版时，与 `Makefile` 中 `PKG_VERSION` 对应的一节会成为 Release 说明。
 
+## 2.0.3
+
+原生 `Status` 状态概览窗口、ZWRT PON 1:1 全功能对齐与硬件桥接实时流量修复：
+
+- **新增原生 `Status`（状态）自适应多标签窗口（固定于左侧菜单 `Quick Set` 正下方）**：
+  - 统一适配 WinBox 4（明/暗模式 + 实时内联迷你柱状趋势）与 WinBox 3.43 Legacy（`miw` 3D 分组框与凹陷状态框），与原版 OpenWrt / ZWRT `Status -> Overview` 颗粒度 1:1 对齐，支持全窗口宽高自适应与表格列宽自动铺满（`fill: true`）。
+  - 五大实时页签：**概览**（内置物理端口卡片、系统硬件/固件/负载/温度/NPU 卸载流数、内存与存储独立进度条、IPv4/IPv6 上联详情与活动连接/带宽统计）、**端口状态**（纯物理网口/光口卡片与完整 10 项硬件收发计数表）、**DHCP 租约**（支持在线设备实时监控、单终端限速与一键设为静态租约）、**无线**（射频状态与已关联无线终端）、**动态 DNS 与 UPnP**。
+- **ZWRT `PON 接入`（`luci-theme-winbox-addon-zwrt`）1:1 全功能对齐与实时流量精准计量**：
+  - **修复实时流量失真**：彻底解决裸 `pon` 接口统计 OLT 分光器下行组播背景帧（虚高约 20 Mbps）以及 D-13 PPU 全光二层硬件桥接/NPU 卸载绕过软件计数导致上行恒为 `0 bps` 的问题，新增按活动 D-13 硬件桥接物理端口（自动剔除 `br-lan` 本地管理流量）及活动 L3/VLAN 子接口实时计量引擎，并标注当前生效的数据通路。
+  - **链路与光路补齐**：补齐主开关关闭态识别、BOSA 芯片/I2C/校准分区/A2 页/APD LUT/DDM 偏移硬件元数据条、8 项物理层信号状态格（`LOS / OPSD / TX / PLL / CDR / SYNC / KEYS / MIC`）以及 GPON/XG-PON/XGS-PON 与 EPON/10G-EPON 完整协议与可靠性计数器。
+  - **数据通道与一键绑定弹窗对齐**：修复 XGEM/T-CONT/VLAN 流表与 D-13 硬件网桥合并视图、新增 PON 网络接口与 VLAN 卸载表、防火墙 WAN 区域缺失告警与一键修复，以及与 `zte-pon-mgr` 100% 协议兼容的 **快速绑定 WAN**（支持 PPPoE 三种 IPv6 模式与冲突自动解绑）、**绑定业务/组播 IPTV**（支持自动识别 OLT 组播 VLAN）和 **配置 D-13 全光二层桥接 / 单线多业务 VLAN Trunk**（支持物理网口速率芯片选择、防失联保护与批量多 VLAN Trunk）弹窗。
+  - **参数配置与诊断备份对齐**：补齐出厂硬件标识条与一键从出厂分区填充、基于光模块能力的 PON 模式自适应过滤、补齐 `device / i2c_bus / ctc_oui / onu_model` 字段、修正 `enh_sec_mode / omci_tx_mode / omci_ik_mode / epon_auth_mode` 内核真实枚举值，新增 `TAGH0201` 出厂信息与分区备份中心及 `fs.read_direct` 二进制直传下载。
+- **登录页、弹窗切换与多语言修复**：修复 OpenWrt 23.05/25.12 登录页缺失 `cbi.js`（`String.prototype.format`）导致登录脚本初始化中断的问题；修复窗口标签栏折叠三角等下拉弹窗重复点击无法收起的切换 Bug；补齐全部 6 国语言（`en / zh-CN / zh-TW / es / fr / ru`）完整翻译词条。
+- **文档与界面预览完善**：重构中英双语 `README.md`、`docs/i18n.md`、`docs/winbox4-spec.md`，新增 `PREVIEW.md` 并附 36 张脱敏 1440×900 英文实机截图。
+
 ## 2.0.2
 
 WinBox 3.43 Legacy `miw` 引擎逐像素 1:1 复刻与 WinBox 4 QML 全细节深度补齐：

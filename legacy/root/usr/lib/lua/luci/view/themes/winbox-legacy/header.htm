@@ -14,7 +14,7 @@
 		end
 	end
 
-	local ver = '2.0.2'
+	local ver = '2.0.3'
 	local sys = require "luci.sys"
 	local util = require "luci.util"
 	local http = require "luci.http"
@@ -90,7 +90,7 @@
 		<% if has_xhr_js then %>
 		<script src="<%= esc(res_url) %>/xhr.js?v=<%= ver %>"></script>
 		<% end %>
-		<% if has_cbi_js and not blank_page then %>
+		<% if has_cbi_js then %>
 		<script src="<%= esc(res_url) %>/cbi.js?v=<%= ver %>"></script>
 		<% end %>
 		<script>
@@ -233,7 +233,7 @@
 		<% if has_xhr_js then %>
 		<script src="<%= esc(res_url) %>/xhr.js?v=<%= ver %>"></script>
 		<% end %>
-		<% if has_cbi_js and not blank_page then %>
+		<% if has_cbi_js then %>
 		<script src="<%= esc(res_url) %>/cbi.js?v=<%= ver %>"></script>
 		<% end %>
 		<style>

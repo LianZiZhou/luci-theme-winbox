@@ -112,11 +112,14 @@ class Win {
 		this.tabs = tabs;
 		this.tab = active;
 		this.onselect = onselect;
+		this.onnewTab = onnew;
 		this.tabsEl.hidden = !hasTabs;
 		this.el.classList.toggle('has-tabs', hasTabs);
 		this.newBtn && (this.newBtn.hidden = !hasTabs);
 
 		if (!hasTabs) {
+			if (this.tabMore) wb.closeAnchor(this.tabMore);
+			if (this.tabDrop) wb.closeAnchor(this.tabDrop);
 			this.tabMore = null;
 			this.tabDrop = null;
 			this.tabsEl.style.maxWidth = '';
@@ -129,18 +132,22 @@ class Win {
 
 		const tabLinks = tabs.map((t, i) => E('a', {
 			'href': t.href, 'class': i == active ? 'on' : '', 'title': t.text,
-			'click': (ev) => { if (!ev.ctrlKey && !ev.metaKey) { ev.preventDefault(); onselect(i); } }
+			'click': (ev) => { if (!ev.ctrlKey && !ev.metaKey) { ev.preventDefault(); this.onselect?.(i); } }
 		}, [ t.text ]));
 
 		if (wb.legacy) {
 			this.tabDrop = null;
-			const more = this.tabMore = E('button', {
+			const more = this.tabMore = this.tabMore || E('button', {
 				'type': 'button', 'class': 'drop more', 'hidden': true,
 				'style': 'margin-left:auto;width:auto;min-width:18px;padding:0 4px',
 				'title': wb.tr('More'),
 				'click': () => {
-					const pop = wb.popup({ anchor: more, align: 'right', cls: 'list', content: tabs.map((t, i) =>
-						E('div', { 'class': 'itm' + (i == this.tab ? ' sel' : ''), 'click': () => { pop.close(); onselect(i); } }, [ t.text ])
+					if (wb.closeAnchor(more))
+						return;
+
+					const curTabs = this.tabs || [];
+					const pop = wb.popup({ anchor: more, align: 'right', cls: 'list', content: curTabs.map((t, i) =>
+						E('div', { 'class': 'itm' + (i == this.tab ? ' sel' : ''), 'click': () => { pop.close(); this.onselect?.(i); } }, [ t.text ])
 					) });
 				}
 			}, [ '...' ]);
@@ -155,13 +162,18 @@ class Win {
 		this.tabMore = null;
 		this._tabFontKey = null;
 
-		const drop = this.tabDrop = E('button', { 'type': 'button', 'class': 'drop', 'click': () => {
+		const drop = this.tabDrop = this.tabDrop || E('button', { 'type': 'button', 'class': 'drop', 'click': () => {
+			if (wb.closeAnchor(drop))
+				return;
+
+			const curTabs = this.tabs || [];
 			const cbs = [];
-			const rows = tabs.map((t, i) => {
+			const rows = curTabs.map((t, i) => {
 				const key = this.tabKey(i);
 				const cb = E('input', { 'type': 'checkbox', 'class': 'wbcb', 'style': 'margin-left:4px' });
 
-				cb.checked = !this.hiddenTabs.has(key);
+				cb.checked = i == this.tab || !this.hiddenTabs.has(key);
+				cb.disabled = i == this.tab;
 				cb.hidden = this.showAllTabs;
 				cb.addEventListener('click', (ev) => ev.stopPropagation());
 				cb.addEventListener('change', () => {
@@ -173,11 +185,11 @@ class Win {
 
 				const row = E('div', {
 					'class': 'itm' + (i == this.tab ? ' sel' : ''),
-					'click': () => { pop.close(); onselect(i); }
+					'click': () => { pop.close(); this.onselect?.(i); }
 				}, [ E('span', { 'style': 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis' }, [ t.text ]) ]);
 
-				if (onnew)
-					row.appendChild(wb.btn({ icon: 'newwin', cls: 'flat', title: wb.tr('Open new internal window'), click: (ev) => { ev.stopPropagation(); pop.close(); onnew(i); } }));
+				if (this.onnewTab)
+					row.appendChild(wb.btn({ icon: 'newwin', cls: 'flat', title: wb.tr('Open new internal window'), click: (ev) => { ev.stopPropagation(); pop.close(); this.onnewTab?.(i); } }));
 
 				row.appendChild(cb);
 
@@ -566,7 +578,11 @@ class Win {
 
 	focus(on) { this.el.classList.toggle('focus', on); }
 	close() { this.o.onclose?.(this); }
-	destroy() { this.el.remove(); }
+	destroy() {
+		if (this.tabMore) wb.closeAnchor(this.tabMore);
+		if (this.tabDrop) wb.closeAnchor(this.tabDrop);
+		this.el.remove();
+	}
 
 	drag() {
 		let st = null;

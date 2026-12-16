@@ -4,12 +4,20 @@
 		"read": {
 			"cgi-io": [ "backup", "download", "exec" ],
 			"ubus": {
+				"dsl": [ "metrics" ],
 				"file": [ "exec", "list", "read", "stat" ],
+				"hostapd.*": [ "wps_status" ],
 				"iwinfo": [ "assoclist", "countrylist", "freqlist", "info", "scan" ],
 				"log": [ "read" ],
-				"luci": [ "getCPUBench", "getCPUInfo", "getCPUUsage", "getConntrackList", "getInitList", "getLEDs", "getMountPoints", "getOnlineUsers", "getProcessList", "getTempInfo", "getTimezones" ],
-				"luci-rpc": [ "getBoardJSON", "getDHCPLeases", "getHostHints", "getNetworkDevices", "getWirelessDevices" ],
+				"luci": [ "getBuiltinEthernetPorts", "getCPUBench", "getCPUInfo", "getCPUUsage", "getConntrackList", "getInitList", "getLEDs", "getMountPoints", "getOdhcp6cStats", "getOnlineUsers", "getProcessList", "getTempInfo", "getTimezones", "getUnixtime", "getVersion" ],
+				"luci-rpc": [ "getBoardJSON", "getDHCPLeases", "getHostHints", "getNetworkDevices", "getPoEStatus", "getWirelessDevices" ],
+				"luci.client-limits": [ "arp", "counts", "list", "settings" ],
+				"luci.client-traffic": [ "refresh", "snapshot", "summary" ],
+				"luci.ddns": [ "get_services_status" ],
+				"luci.fwupdate": [ "status" ],
+				"luci.upnp": [ "get_status" ],
 				"luci.wireguard": [ "getWgInstances" ],
+				"luci.zte_mesh": [ "get_dashboard" ],
 				"network": [ "get_proto_handlers" ],
 				"network.device": [ "status" ],
 				"network.interface": [ "dump" ],
@@ -79,14 +87,17 @@
 				"/tmp/wb-dl.tar.gz": [ "list", "read" ],
 				"/www/luci-static/resources/winbox/addons": [ "list" ]
 			},
-			"uci": [ "dhcp", "dropbear", "firewall", "luci", "network", "nginx", "system", "ttyd", "uhttpd", "wireless" ]
+			"uci": [ "ddns", "dhcp", "dropbear", "firewall", "luci", "network", "nginx", "system", "ttyd", "uhttpd", "upnpd", "wireless" ]
 		},
 		"write": {
 			"cgi-io": [ "upload" ],
 			"ubus": {
 				"file": [ "exec", "remove", "write" ],
-				"hostapd.*": [ "del_client" ],
+				"hostapd.*": [ "del_client", "wps_cancel", "wps_start" ],
 				"luci": [ "setInitAction", "setLocaltime", "setPassword" ],
+				"luci.client-limits": [ "set" ],
+				"luci.fwupdate": [ "ignore" ],
+				"luci.upnp": [ "delete_rule" ],
 				"luci.wireguard": [ "generateKeyPair", "generatePsk" ],
 				"rc": [ "init" ],
 				"system": [ "reboot" ],

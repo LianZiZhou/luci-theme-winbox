@@ -210,7 +210,7 @@ function loginSettingsPopup() {
 	const zval = E('span', { 'style': 'min-width:36px;text-align:right' }, [ pct(S.uiSize) ]);
 	const zsl = wb.slider(8, 30, 1, S.uiSize, (v) => { wb.set('uiSize', v); wb.set('spacingSize', v); zval.textContent = pct(v); });
 
-	wb.popup({ x: innerWidth - 6, y: 34, align: 'right', cls: 'form edge', content: E('div', { 'class': 'wbset' }, [
+	wb.popup({ key: 'login.settings', x: innerWidth - 6, y: 34, align: 'right', cls: 'form edge', content: E('div', { 'class': 'wbset' }, [
 		E('div', { 'class': 'sh' }, [ tr('Display & panels') ]),
 		E('div', { 'class': 'bd' }, [
 			h('Theme'), wb.radio([ tr('Auto'), tr('Dark'), tr('Light') ], S.themeMode, (i) => wb.set('themeMode', i))
@@ -254,7 +254,7 @@ function loginShortcutsPopup() {
 	key('Copy Row', 'Ctrl', 'C');
 	key('Remove selected rows', 'Delete');
 
-	wb.popup({ x: innerWidth - 6, y: 34, align: 'right', cls: 'form edge', content: E('div', { 'class': 'wbset' }, [
+	wb.popup({ key: 'login.shortcuts', x: innerWidth - 6, y: 34, align: 'right', cls: 'form edge', content: E('div', { 'class': 'wbset' }, [
 		E('div', { 'class': 'sh' }, [ tr('Keyboard shortcuts') ]),
 		E('div', { 'class': 'bd' }, [ g ])
 	]) });
@@ -827,12 +827,18 @@ function initModern() {
 		icon: 'system', cls: 'flat p3',
 		title: tr('Settings'),
 		click: () => {
+			if (wb.closeAnchor(setBtn))
+				return;
+
 			const isDark = () => document.documentElement.getAttribute('data-darkmode') == 'true';
 			const darkSw = wb.toggle(tr('Dark Mode'), isDark(), (on) => wb.set('themeMode', on ? 1 : 2));
 			const darkRow = E('div', { 'style': 'padding:4px 8px;display:flex;align-items:center' }, [ darkSw ]);
 			const langBtn = wb.btn({
 				text: tr('Language'), ind: 'chevr', cls: 'flat left',
 				click: () => {
+					if (wb.closeAnchor(langBtn))
+						return;
+
 					const cur = wb.settings.lang || 'auto';
 					const langs = [ { code: 'auto', label: tr('Auto') } ].concat(
 						wb.i18n.locales().map((l) => ({ code: l.code, label: l.nativeName + ' (' + l.code + ')' }))
@@ -842,7 +848,7 @@ function initModern() {
 					wb.menu(Math.max(4, r.left - 190), r.top, langs.map((l) => ({
 						text: (cur == l.code ? '✓ ' : '   ') + l.label,
 						click: () => { pop.close(); switchLoginLang(l.code); }
-					})));
+					})), null, langBtn);
 				}
 			});
 			const it = (t, fn) => wb.btn({ text: tr(t), cls: 'flat left', click: () => { pop.close(); fn(); } });

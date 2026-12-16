@@ -1,4 +1,6 @@
-# WinBox 4 界面规格
+# WinBox 4 UI Specification / WinBox 4 界面规格
+
+> **English Summary**: UI metrics, color palette tokens, and interaction rules derived from static analysis of WinBox 4 (Windows) used to verify visual parity. Contains measurements, colors, and behavioral specifications only—no MikroTik code or proprietary assets. Core defaults: `uiSize` / `spacingSize` = `12 / 12` (range `8–30`), Inter variable font + JetBrains Mono, accent `#1192F0`, success `#0A8754`, error `#CB010D` (light) / `#E3434D` (dark), full CSS tokens in `htdocs/luci-static/winbox/cascade.css`.
 
 对 WinBox 4（Windows 版）做静态分析后整理的界面度量和交互规则，实现时以此核对。
 这里只记录尺寸、颜色和行为，不包含 MikroTik 的代码或素材；表中的大写名称是分析中看到的组件名。

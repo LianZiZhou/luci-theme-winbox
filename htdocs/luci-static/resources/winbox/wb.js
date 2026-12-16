@@ -505,6 +505,21 @@ function closePopups(upto) {
 		popups[popups.length - 1].close();
 }
 
+function closeAnchor(anchor) {
+	if (!anchor)
+		return false;
+
+	const idx = popups.findIndex((p) => p.opened && (p.anchor === anchor || (typeof(anchor) == 'string' && p.key === anchor)));
+
+	if (idx < 0)
+		return false;
+
+	while (popups.length > idx)
+		popups[popups.length - 1].close();
+
+	return true;
+}
+
 document.addEventListener('pointerdown', (ev) => {
 	hideTip();
 
@@ -533,6 +548,21 @@ document.addEventListener('keydown', (ev) => {
  * popup({ anchor|x,y, content, cls, minWidth, align: 'left'|'right'|'midleft'|'sub', onclose })
  */
 function popup(o) {
+	if (o.anchor && o.toggle !== false && closeAnchor(o.anchor))
+		return { el: E('div'), anchor: o.anchor, opened: false, toggledOff: true, place() {}, close() {} };
+
+	if (o.key) {
+		const prevIdx = popups.findIndex((p) => p.opened && p.key === o.key);
+
+		if (prevIdx >= 0) {
+			while (popups.length > prevIdx)
+				popups[popups.length - 1].close();
+
+			if (o.toggle)
+				return { el: E('div'), key: o.key, opened: false, toggledOff: true, place() {}, close() {} };
+		}
+	}
+
 	const el = E('div', { 'class': 'wbpop ' + (o.cls || ''), 'tabindex': -1 });
 
 	if (o.minWidth)
@@ -540,9 +570,12 @@ function popup(o) {
 
 	[].concat(o.content || []).forEach((c) => c && el.appendChild(c));
 	document.body.appendChild(el);
+	o.anchor?.classList?.add('open');
+	if (o.anchor?.classList?.contains('wbb'))
+		o.anchor.classList.add('on');
 
 	const self = {
-		el, anchor: o.anchor, sticky: o.sticky, opened: true,
+		el, anchor: o.anchor, key: o.key || null, sticky: o.sticky, opened: true,
 
 		place() {
 			const W = innerWidth, H = innerHeight, r = o.anchor ? o.anchor.getBoundingClientRect() : null;
@@ -599,7 +632,21 @@ function popup(o) {
 	return self;
 }
 
-function menu(x, y, items, parentMenu) {
+function menu(x, y, items, parentMenu, anchor) {
+	if (anchor && closeAnchor(anchor))
+		return { el: E('div'), anchor, opened: false, toggledOff: true, closeRoot() {}, close() {} };
+
+	if (!parentMenu) {
+		for (let i = popups.length - 1; i >= 0; i--) {
+			const p = popups[i];
+
+			if (p.sticky || (anchor && p.el?.contains?.(anchor)))
+				break;
+
+			p.close();
+		}
+	}
+
 	const el = E('div', { 'class': 'wbmenu', 'tabindex': -1 });
 	let childSub = null, subTimer = null;
 	const closeChild = () => {
@@ -617,8 +664,13 @@ function menu(x, y, items, parentMenu) {
 		else
 			self.close();
 	};
+
+	anchor?.classList?.add('open');
+	if (anchor?.classList?.contains('wbb'))
+		anchor.classList.add('on');
+
 	const self = {
-		el, opened: true, closeRoot,
+		el, anchor: anchor || null, opened: true, closeRoot,
 		close() {
 			if (!this.opened)
 				return;
@@ -630,6 +682,7 @@ function menu(x, y, items, parentMenu) {
 			if (idx >= 0)
 				popups.splice(idx, 1);
 			el.remove();
+			anchor?.classList?.remove('on', 'open');
 			api.onpopup(popups.length);
 		}
 	};
@@ -1237,7 +1290,7 @@ const canZoomOut = () => LEGACY ? settings.uiSize > LEGACY_ZOOM[0] : settings.ui
 
 const api = {
 	legacy: LEGACY, icons, zoomSteps: LEGACY_ZOOM, zoom, canZoomIn, canZoomOut,
-	tr, i18n, clamp, btn, radio, toggle, slider, combo, dialog, popup, menu, tip, showTip, showRichTip, hideTip, closePopups,
+	tr, i18n, clamp, btn, radio, toggle, slider, combo, dialog, popup, menu, tip, showTip, showRichTip, hideTip, closePopups, closeAnchor,
 	copyText, downloadText, pickFile, qrSvg, qrMatrix,
 	icon: (n, c) => icons.icon(n, c),
 	hasIcon: (n) => icons.has(n),

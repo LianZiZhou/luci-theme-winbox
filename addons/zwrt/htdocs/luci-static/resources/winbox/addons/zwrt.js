@@ -228,6 +228,137 @@ const I18N = {
 		'Hex': '十六进制',
 		'Stop optical TX laser? This will immediately disconnect PON uplink.': '确认关闭光模块发射激光？这将立即断开 PON 上行链路。',
 		'Unbind selected bridge "%s"?': '确认解绑所选网桥 “%s”？',
+		'PON Disabled': 'PON 已关闭',
+		'Driver Unavailable': '驱动不可用',
+		'Master Switch OFF': '总开关已关闭',
+		'Datapath Ready': '数据通路就绪',
+		'Provisioning': '正在下发配置',
+		'Signal Present': '光信号正常',
+		'Optical LOS': '光信号丢失 (LOS)',
+		'TX Laser ON': '发射激光: 开启',
+		'TX Laser OFF': '发射激光: 关闭',
+		'OLT Vendor / Ver': 'OLT 厂商 / 版本',
+		'Alloc / GEM': '当前 Alloc / GEM',
+		'LOID / Auth': 'LOID / 认证状态',
+		'Control Plane': '控制面协议',
+		'Initial': '初始态',
+		'Success': '认证成功',
+		'LOID Not Found': 'LOID 不存在',
+		'Password Mismatch': '密码错误',
+		'Duplicate LOID': 'LOID 冲突',
+		'Unreported': '未上报',
+		'TX Bias Current': '发射偏置电流',
+		'Optical Transceiver Telemetry (SFF-8472 DDM)': '光模块数字诊断遥测 (SFF-8472 DDM)',
+		'Physical Layer & Security': '物理层与安全状态',
+		'Protocol & Reliability Counters': '协议与可靠性计数器',
+		'SerDes Sequence': 'SerDes 序列',
+		'Init Stage': '初始化阶段',
+		'PON Tag': 'PON 标签',
+		'Enhanced Security': '增强安全状态',
+		'OMCI TX / IK Mode': 'OMCI 发送 / IK 模式',
+		'PLOAM RX / TX': 'PLOAM 收 / 发',
+		'Last PLOAM ID': '最近 PLOAM ID',
+		'OMCI RX / TX': 'OMCI 收 / 发',
+		'UGEM OMCC TX': 'UGEM OMCC 发送',
+		'Hardware IRQs': '硬件中断计数',
+		'Key Ctrl / Reports': '密钥控制 / 上报',
+		'Deactivate / Disable-SN': '去激活 / 禁用 SN',
+		'FIFO / O5 Recoveries': 'FIFO / O5 恢复计数',
+		'T-CONT / GEM / VLAN Rules': 'T-CONT / GEM / VLAN 规则数',
+		'OMCI Parse Errors': 'OMCI 解析错误',
+		'Assigned LLID': '分配 LLID',
+		'MPCP GATE (Disc / Norm)': 'MPCP GATE (发现 / 常规)',
+		'MPCP Reg / Req / Ack / Rpt': 'MPCP 注册 / 请求 / 确认 / 上报',
+		'OAM Discovery': 'OAM 发现状态',
+		'OAM RX / TX': 'OAM 收 / 发',
+		'Triple Churning': '三重搅动加密',
+		'FEC / Codewords': 'FEC / 码字统计',
+		'DS Sync / LLID Ctrl': '下行同步 / LLID 控制',
+		'Tx (Upstream)': '上行 (Tx)',
+		'Rx (Downstream)': '下行 (Rx)',
+		'D-13 HW Offload': 'D-13 硬件桥接加速',
+		'Provisioned XGEM / T-CONT / VLAN Flows': 'OLT 下发 XGEM / T-CONT / VLAN 流表',
+		'Optical L2 Bridge Hardware Offload (D-13)': '全光二层桥接硬件加速 (D-13)',
+		'PON Network Interfaces & VLAN Offload': 'PON 网络接口与 VLAN 硬件卸载',
+		'Type': '类型',
+		'Unicast': '单播',
+		'P-Bit Mask': 'P-Bit 掩码',
+		'Encryption': '加密',
+		'Current Binding': '当前绑定占用',
+		'Unbound': '未绑定',
+		'Plain': '明文',
+		'Any': '任意',
+		'Modify WAN': '修改 WAN',
+		'Bind IPTV Multicast': '绑定组播 IPTV',
+		'Bridge to LAN': '桥接到 LAN (D-13)',
+		'Configure Bridge': '配置 D-13 网桥',
+		'Unbind & Restore': '解绑并恢复端口',
+		'PPU Armed': 'PPU 硬件加速已就绪',
+		'Standby': '待命',
+		'PON Port': 'PON 端口',
+		'LAN Trunk / Ports': 'LAN 端口 / Trunk',
+		'UNI → ANI VLAN': 'UNI → ANI VLAN',
+		'GEM / USCH QID': 'GEM / 调度队列',
+		'HW FDB': '硬件转发表',
+		'HW GEM RX / TX': '硬件 GEM 收 / 发',
+		'Interface': '接口',
+		'Role': '角色与绑定',
+		'Link State': '链路状态',
+		'Carrier': '载波',
+		'RX Packets / Bytes': '接收包 / 字节',
+		'TX Packets / Bytes': '发送包 / 字节',
+		'PON Base': 'PON 主接口',
+		'VLAN Subif': 'VLAN 子接口',
+		'Hardware Identity & Quick Sync': '出厂硬件标识与快速同步',
+		'Fill Empty Fields from Factory': '从出厂分区填充空字段',
+		'Factory Model': '出厂型号',
+		'Factory SN': '出厂 SN',
+		'Hardware Ver': '硬件版本',
+		'Factory MAC': '出厂 MAC',
+		'Detected PON Netdev': 'PON 网卡名',
+		'PON Optical Master Switch': 'PON 光口总开关',
+		'PON Operating Mode': 'PON 工作模式',
+		'PON Network Interface': 'PON 网络接口名',
+		'Auto-Apply BOSA Calibration': '启动自动加载 BOSA 校准',
+		'Optical I2C Bus Override': '光模块 I2C 总线覆盖',
+		'RX Optical Power Offset (dB)': '接收光功率补偿偏移 (dB)',
+		'TX Optical Power Offset (dB)': '发射光功率补偿偏移 (dB)',
+		'Reported UNI GE Ports': '上报 UNI 千兆端口数',
+		'PON Serial Number (SN)': 'PON 序列号 (SN)',
+		'LOID (Logical ONU ID)': '逻辑标识 (LOID)',
+		'Registration ID / PLOAM Password': '注册 ID / PLOAM 密码',
+		'Operator ID (OMCI ME 256)': '运营商标识 (ME 256)',
+		'Vendor ID (4 ASCII chars)': '厂商标识 (4 字符)',
+		'Equipment ID / Model': '设备型号标识 (ME 257)',
+		'Software Version (Bank A)': '软件版本 (分区 A)',
+		'Software Version (Bank B)': '软件版本 (分区 B)',
+		'OMCC Protocol Version': 'OMCC 协议版本',
+		'EPON OAM Profile': 'EPON OAM 运营商规范',
+		'EPON Authentication Mode': 'EPON 认证模式',
+		'EPON Extended OAM OUI': 'EPON 扩展 OAM OUI',
+		'EPON Short Model (c7/0001)': 'EPON 短型号 (c7/0001)',
+		'Security & Channel': '安全握手与通道',
+		'Disable Enhanced Security (ME 332)': '禁用增强安全握手 (ME 332)',
+		'Enhanced Security Handshake Mode': '增强安全握手模式',
+		'Kernel OMCI TX Channel': '内核 OMCI 发送通道',
+		'OMCI Integrity Key (IK) Activation': 'OMCI 完整性密钥 (IK) 激活时机',
+		'Factory & Backup': '出厂信息与备份',
+		'Factory Identity (TAGH0201) & Backup Center': '出厂标识 (TAGH0201) 与分区备份中心',
+		'Parameter Partition': '参数分区',
+		'Calibration Partition': '校准分区',
+		'Vendor ID / VSSN': '厂商 ID / VSSN',
+		'Factory LOID Password': '出厂 LOID 密码',
+		'Present (Protected)': '已内置 (受保护)',
+		'Not Set': '未设置',
+		'Download Parameter MTD': '下载参数分区备份',
+		'Download Calibration MTD': '下载校准分区备份',
+		'Export Debug Archive': '导出完整诊断包',
+		'Quick Bind WAN Interface': '快速绑定 WAN 上联接口',
+		'Bind IPTV Service VLAN': '绑定 IPTV 业务 VLAN',
+		'Bind IPTV Multicast VLAN': '绑定 IPTV 组播 VLAN',
+		'Configure D-13 Optical L2 Bridge / Trunk': '配置 D-13 全光二层桥接 / VLAN Trunk',
+		'Unbind D-13 Optical Bridge': '解绑 D-13 全光二层网桥',
+		'Controlled Backend Action Preview:': '受控后端执行命令预览:',
 		'Protocol': '协议',
 		'Device': '设备',
 		'VLAN ID': 'VLAN ID',
@@ -1150,6 +1281,23 @@ function ensureStyle() {
 		'.wbz-strip-it{display:inline-flex;align-items:center;gap:5px;font-size:calc(var(--fs) - 1px)}',
 		'.wbz-strip-it > .k{color:var(--fade)}',
 		'.wbz-strip-it > .v{font-family:var(--mono);font-weight:var(--w6);color:var(--laccent)}',
+		'.wbz-banner{display:flex;flex-direction:column;gap:4px;padding:calc(6 * var(--s)) calc(10 * var(--s));border:1px solid var(--border);border-radius:var(--rad);background:var(--frame);font-size:calc(var(--fs) - 1px);line-height:calc(var(--lh) + 2px)}',
+		'.wbz-banner.info{border-color:color-mix(in srgb,var(--primary) 45%,var(--border));background:color-mix(in srgb,var(--primary) 10%,var(--frame))}',
+		'.wbz-banner.warn{border-color:color-mix(in srgb,var(--orange) 48%,var(--border));background:color-mix(in srgb,var(--orange) 12%,var(--frame))}',
+		'.wbz-banner.err{border-color:var(--error);background:color-mix(in srgb,var(--error) 14%,var(--frame));color:var(--error)}',
+		'.wbz-banner.ok{border-color:color-mix(in srgb,var(--greendark) 48%,var(--border));background:color-mix(in srgb,var(--greendark) 12%,var(--frame))}',
+		'.wbz-siggrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(calc(105 * var(--f)),1fr));gap:calc(4 * var(--s))}',
+		'.wbz-sig{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:calc(3 * var(--s)) calc(7 * var(--s));background:var(--tbact);border:1px solid var(--border);border-radius:4px;font-size:calc(var(--fs) - 1px)}',
+		'.wbz-sig > .sk{font-family:var(--mono);font-weight:var(--w6);color:var(--laccent)}',
+		'.wbz-bosa{display:flex;flex-wrap:wrap;gap:calc(4 * var(--s)) calc(12 * var(--s));padding-top:calc(5 * var(--s));margin-top:calc(3 * var(--s));border-top:1px solid var(--border);font-size:calc(var(--fs) - 1px);color:var(--fade)}',
+		'.wbz-bosa b{color:var(--label);font-family:var(--mono);font-weight:var(--w6)}',
+		'.wbz-port-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(calc(105 * var(--f)),1fr));gap:calc(6 * var(--s));width:100%}',
+		'.wbz-port-chip{display:flex;flex-direction:column;gap:2px;padding:calc(5 * var(--s)) calc(8 * var(--s));border:1px solid var(--border);border-radius:var(--rad);background:var(--frame);cursor:pointer;user-select:none}',
+		'.wbz-port-chip.sel{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 16%,var(--frame))}',
+		'.wbz-port-chip.dis{opacity:.5;cursor:not-allowed}',
+		'.wbz-port-chip-top{display:flex;align-items:center;justify-content:space-between;gap:6px;font-family:var(--mono);font-weight:var(--w7);color:var(--laccent)}',
+		'.wbz-port-chip-role{font-size:calc(var(--fs) - 2px);color:var(--fade);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+		'.wbz-cli{font-family:var(--mono);font-size:calc(var(--fs) - 1px);line-height:calc(var(--lh) + 1px);background:var(--tbact);color:var(--label);border:1px solid var(--border);border-radius:var(--rad);padding:calc(6 * var(--s)) calc(8 * var(--s));margin:0;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}',
 		'@media (max-width:720px){.wbz-form-cols.cols2{grid-template-columns:1fr}}',
 		'@media (max-width:600px){.wbz-form{grid-template-columns:1fr}.wbz-form > .fl{text-align:left}}',
 		/* WinBox 3.43 Legacy (authentic Win32 GDI groupboxes, sunken StaticBox readouts, segmented meters) */
@@ -1219,7 +1367,15 @@ function ensureStyle() {
 		'html[data-legacy="true"] .wbz-form > .fl.chg{color:#0000FF !important}',
 		'html[data-legacy="true"] .wbz-form > .fv > .wbb.edge{width:20px;min-width:20px;height:20px;min-height:20px;padding:0}',
 		'html[data-legacy="true"] .wbz-form > .fv > textarea{border-radius:0 !important;background:#FFFFFF !important;color:#000000 !important;border:1px solid !important;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0 !important;box-shadow:none !important}',
-		'html[data-legacy="true"] .wbz-err{border-radius:0 !important;background:#F0F0F0 !important;color:#A00000 !important;border:1px solid !important;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0 !important;font-weight:400 !important;font-size:11px !important;padding:4px 8px !important}'
+		'html[data-legacy="true"] .wbz-err{border-radius:0 !important;background:#F0F0F0 !important;color:#A00000 !important;border:1px solid !important;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0 !important;font-weight:400 !important;font-size:11px !important;padding:4px 8px !important}',
+		'html[data-legacy="true"] .wbz-banner{border-radius:0 !important;background:#F0F0F0 !important;color:#000000 !important;border:1px solid !important;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0 !important;padding:5px 8px !important;font-size:11px !important}',
+		'html[data-legacy="true"] .wbz-banner.err{color:#A00000 !important}',
+		'html[data-legacy="true"] .wbz-banner.warn{color:#804000 !important}',
+		'html[data-legacy="true"] .wbz-sig{border-radius:0 !important;background:#F0F0F0 !important;border:1px solid !important;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0 !important;padding:2px 5px !important}',
+		'html[data-legacy="true"] .wbz-bosa{border-top:1px solid #A0A0A0 !important;box-shadow:inset 0 1px 0 #FFFFFF !important;color:#000000 !important}',
+		'html[data-legacy="true"] .wbz-port-chip{border-radius:0 !important;background:#F0F0F0 !important;border:1px solid #A0A0A0 !important;box-shadow:inset 1px 1px 0 #FFFFFF,1px 1px 0 #FFFFFF !important}',
+		'html[data-legacy="true"] .wbz-port-chip.sel{background:#9DB9EB !important;border-color:#4D4FCC !important;box-shadow:none !important}',
+		'html[data-legacy="true"] .wbz-cli{border-radius:0 !important;background:#FFFFFF !important;color:#000000 !important;border:1px solid !important;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0 !important}'
 	].join('\n');
 
 	document.head.appendChild(E('style', { 'id': 'wbz-style' }, [ css ]));
@@ -2032,7 +2188,7 @@ const ponRpc = {
 	status_json: rpcCall('luci.zte-pon', 'status_json'),
 	bind_context: rpcCall('luci.zte-pon', 'bind_context'),
 	l2br_json: rpcCall('luci.zte-pon', 'l2br_json'),
-	capture_omci_json: rpcCall('luci.zte-pon', 'capture_omci_json', [ 'duration', 'count' ]),
+	capture_omci_json: rpcCall('luci.zte-pon', 'capture_omci_json'),
 	events: rpcCall('luci.zte-pon', 'events'),
 	hw_regs: rpcCall('luci.zte-pon', 'hw_regs'),
 	apply: rpcCall('luci.zte-pon', 'apply'),
@@ -2045,11 +2201,59 @@ const ponRpc = {
 	backup_calib: rpcCall('luci.zte-pon', 'backup_calib'),
 	collect_debug: rpcCall('luci.zte-pon', 'collect_debug'),
 	cleanup_download: rpcCall('luci.zte-pon', 'cleanup_download', [ 'path' ]),
-	bind_wan: rpcCall('luci.zte-pon', 'bind_wan', [ 'dev', 'vid', 'proto', 'username', 'password', 'ipv6' ]),
-	bind_iptv: rpcCall('luci.zte-pon', 'bind_iptv', [ 'mode', 'vid', 'mcast_vid', 'lan_ports' ]),
-	bind_bridge: rpcCall('luci.zte-pon', 'bind_bridge', [ 'bridge', 'vid', 'mcast_vid', 'tagged', 'lan_ports' ]),
-	unbind_bridge: rpcCall('luci.zte-pon', 'unbind_bridge', [ 'bridge' ])
+	bind_wan: rpcCall('luci.zte-pon', 'bind_wan', [ 'payload' ]),
+	bind_iptv: rpcCall('luci.zte-pon', 'bind_iptv', [ 'payload' ]),
+	bind_bridge: rpcCall('luci.zte-pon', 'bind_bridge', [ 'payload' ]),
+	unbind_bridge: rpcCall('luci.zte-pon', 'unbind_bridge', [ 'payload' ])
 };
+
+function serializePonBindReq(params) {
+	const src = (params && typeof(params) == 'object') ? params : {};
+	const lines = [];
+
+	Object.keys(src).forEach((key) => {
+		if (!/^[a-z0-9_]+$/.test(key))
+			return;
+
+		const raw = src[key];
+
+		if (raw === null || raw === undefined)
+			return;
+
+		let val;
+
+		if (typeof(raw) == 'boolean')
+			val = raw ? '1' : '0';
+		else if (Array.isArray(raw))
+			val = raw.join(' ');
+		else
+			val = String(raw);
+
+		lines.push(key + '=' + val.replace(/[\r\n]+/g, ''));
+	});
+
+	return lines.join('\n') + '\n';
+}
+
+async function downloadPonTmpFile(tmpPath, filename) {
+	try {
+		if (typeof(fs.read_direct) == 'function') {
+			const blob = await fs.read_direct(tmpPath, 'blob');
+			const url = window.URL.createObjectURL(blob);
+			const a = E('a', { 'style': 'display:none', 'href': url, 'download': filename });
+
+			document.body.appendChild(a);
+			a.click();
+			setTimeout(() => { a.remove(); window.URL.revokeObjectURL(url); }, 1500);
+			await ponRpc.cleanup_download(tmpPath).catch(() => {});
+
+			return;
+		}
+	}
+	catch (e) {}
+
+	cgiDownload(tmpPath, filename, () => ponRpc.cleanup_download(tmpPath));
+}
 
 const ONU_STATES = {
 	'0': 'O0 (Down)', '1': 'O1 (Initial)', '2': 'O2 (Standby)', '3': 'O3 (Serial Number)',
@@ -2058,26 +2262,928 @@ const ONU_STATES = {
 	'O4': 'O4 (Ranging)', 'O5': 'O5 (Operation)', 'O6': 'O6 (POPUP)', 'O7': 'O7 (Emergency Stop)'
 };
 
-function ponStateTone(str) {
-	const s = String(str || '').toUpperCase();
+const PON_MODE_ORDER = [ 'xgpon', 'gpon', 'xgspon', 'epon', '10gepon_asym', '10gepon_sym' ];
 
-	if (s.includes('O5') || s.includes('OPERAT') || s.includes('REGIST') || s == 'UP')
-		return 'ok';
-	if (s.includes('O3') || s.includes('O4') || s.includes('O6') || s.includes('RANG') || s.includes('POPUP'))
-		return 'warn';
-	if (s.includes('O7') || s.includes('LOS') || s.includes('ERR') || s.includes('STOP'))
+function normalizePonMode(val) {
+	const v = String(val ?? '').trim().toLowerCase();
+
+	if (!v) return '';
+	if (v === '0' || v === 'epon' || v === '1gepon' || v === 'epon-1g') return 'epon';
+	if (v === '1' || v === '10gepon' || v === '10gepon_asym' || v === '10gepon-asym' || v === 'epon-10g' || v === 'xepon') return '10gepon_asym';
+	if (v === '4' || v === '10gepon_sym' || v === '10gepon-sym') return '10gepon_sym';
+	if (v === '6' || v === 'gpon' || v === '2.5g-gpon') return 'gpon';
+	if (v === '7' || v === 'xgpon' || v === 'xg-pon' || v === '10gpon') return 'xgpon';
+	if (v === '8' || v === 'xgspon' || v === 'xgs-pon') return 'xgspon';
+
+	return v;
+}
+
+function ponModeLabel(mode, longFmt) {
+	const k = normalizePonMode(mode);
+	const shortMap = {
+		xgpon: 'XG-PON (10G / 2.5G)',
+		gpon: 'GPON (2.5G / 1.25G)',
+		xgspon: 'XGS-PON (10G / 10G)',
+		epon: '1G-EPON (1.25G)',
+		'10gepon_asym': '10G-EPON Asym (10G / 1G)',
+		'10gepon_sym': '10G-EPON Sym (10G / 10G)'
+	};
+	const longMap = {
+		xgpon: 'XG-PON (10G Downstream / 2.5G Upstream)',
+		gpon: 'GPON (2.5G Downstream / 1.25G Upstream)',
+		xgspon: 'XGS-PON (10G Symmetric)',
+		epon: '1G-EPON (1.25G Symmetric)',
+		'10gepon_asym': '10G-EPON Asymmetric (10G / 1G)',
+		'10gepon_sym': '10G-EPON Symmetric (10G / 10G)'
+	};
+
+	return (longFmt ? longMap[k] : shortMap[k]) || (mode ? String(mode).toUpperCase() : '—');
+}
+
+function resolveSupportedPonModes(st) {
+	const caps = st?.capabilities || {};
+	const raw = Array.isArray(caps.supported_modes) ? caps.supported_modes : [];
+	const allowed = new Set(raw.map(normalizePonMode).filter((m) => PON_MODE_ORDER.includes(m)));
+	const ordered = PON_MODE_ORDER.filter((m) => allowed.has(m));
+
+	if (ordered.length)
+		return ordered;
+
+	return asFlag(caps.dual_bob) ? [ 'xgpon', 'gpon', '10gepon_asym' ] : [ 'xgpon', '10gepon_asym' ];
+}
+
+function clampSupportedPonMode(mode, supported) {
+	const list = (Array.isArray(supported) && supported.length) ? supported : [ 'xgpon', '10gepon_asym' ];
+	const norm = normalizePonMode(mode);
+
+	if (norm && list.includes(norm))
+		return norm;
+
+	const pref = (norm === 'epon' || norm === '10gepon_sym')
+		? [ '10gepon_asym', 'epon', '10gepon_sym', 'xgpon', 'gpon', 'xgspon' ]
+		: [ 'xgpon', 'gpon', 'xgspon', '10gepon_asym', 'epon', '10gepon_sym' ];
+
+	return pref.find((m) => list.includes(m)) || list[0];
+}
+
+function ponStateTone(drv) {
+	if (!drv || drv.present === false)
 		return 'err';
 
-	return 'muted';
+	if (asFlag(drv.rx_los))
+		return 'err';
+
+	const s = String(drv.onu_state || drv.onu_state_str || drv.state || '');
+
+	if (/^O5\b/i.test(s) || /EPON_LINK_UP|REGISTERED|OPERATION/i.test(s))
+		return asFlag(drv.service_ready) ? 'ok' : 'info';
+
+	if (/^O[2346]\b/i.test(s) || /WAIT_LINK|RANGING|STANDBY|SERIAL|DISCOVERY|POPUP/i.test(s))
+		return 'warn';
+
+	return 'err';
+}
+
+function isValidPonVid(v) {
+	const n = Number(v);
+
+	return Number.isFinite(n) && Math.floor(n) === n && n >= 1 && n <= 4094;
+}
+
+function formatPonVid(v) {
+	const n = Number(v);
+
+	if (!Number.isFinite(n) || n === 0 || n === 4096 || n === 65535)
+		return t('Any');
+
+	if (n === 65534)
+		return 'Untagged';
+
+	return String(n);
+}
+
+function formatPonPbitMask(mask) {
+	const m = Number(mask);
+
+	if (!Number.isFinite(m) || m <= 0)
+		return '—';
+
+	if ((m & 0xff) === 0xff)
+		return t('Any');
+
+	const bits = [];
+
+	for (let i = 0; i < 8; i++)
+		if (m & (1 << i))
+			bits.push(i);
+
+	return 'P' + bits.join(',');
+}
+
+function formatPonAuthStatus(drv, pond) {
+	const code = (pond && pond.authentication_status != null)
+		? Number(pond.authentication_status)
+		: (drv && drv.loid_auth_status !== '' && drv.loid_auth_status != null ? Number(drv.loid_auth_status) : NaN);
+	const map = { 0: 'Initial', 1: 'Success', 2: 'LOID Not Found', 3: 'Password Mismatch', 4: 'Duplicate LOID' };
+
+	if (Number.isFinite(code) && map[code])
+		return t(map[code]);
+
+	if (pond?.authentication_meaning && pond.authentication_meaning !== 'unreported')
+		return pond.authentication_meaning;
+
+	return t('Unreported');
+}
+
+function formatPonEnhSecurity(pond) {
+	if (!pond)
+		return '—';
+
+	if (!pond.enhanced_security && !pond.enh_sec_enabled)
+		return t('Disabled');
+
+	const st = Number(pond.enhanced_security_state ?? pond.enh_sec_state ?? 0);
+	const mode = String(pond.enhanced_security_mode || pond.enh_sec_mode || 'auto').toUpperCase();
+	const msk = pond.msk_active ? ' · MSK' : '';
+
+	return t('State') + ' ' + st + ' (' + mode + msk + ')';
+}
+
+function resolvePonFlowSpec(flow, baseDev) {
+	const base = baseDev || 'pon';
+	const act = String(flow?.vlan_act_str || 'PASS').toUpperCase();
+	const rawUni = flow?.uni_vid !== undefined ? Number(flow.uni_vid) : Number(flow?.vlan_id);
+	const rawAni = flow?.ani_vid !== undefined ? Number(flow.ani_vid) : Number(flow?.vlan_id);
+	const uniOk = isValidPonVid(rawUni);
+	const aniOk = isValidPonVid(rawAni);
+
+	if (act === 'PUSH_ANI' && aniOk) {
+		return {
+			vid: rawAni, dev: base + '.' + rawAni, barePon: false, isTranslate: false,
+			uniVid: rawUni, aniVid: rawAni,
+			ruleTag: 'PUSH_ANI → ANI VID ' + rawAni,
+			hint: 'UNI is Untagged and ANI is ' + rawAni + ' (PUSH_ANI): binds ' + base + '.' + rawAni + ' directly on the 420 driver fastpath.'
+		};
+	}
+
+	if (aniOk && uniOk && rawUni !== rawAni) {
+		return {
+			vid: rawAni, dev: base + '.' + rawAni, barePon: false, isTranslate: true,
+			uniVid: rawUni, aniVid: rawAni,
+			ruleTag: 'TRANSLATE (UNI ' + rawUni + ' ↔ ANI ' + rawAni + ')',
+			hint: 'OLT VLAN translation detected (UNI ' + rawUni + ' ↔ ANI ' + rawAni + '): defaults to ANI VID ' + base + '.' + rawAni + ' for zero-rewrite hardware offload.'
+		};
+	}
+
+	if (aniOk) {
+		return {
+			vid: rawAni, dev: base + '.' + rawAni, barePon: false, isTranslate: false,
+			uniVid: rawUni, aniVid: rawAni,
+			ruleTag: 'PASS → ' + base + '.' + rawAni,
+			hint: 'Standard 802.1Q subinterface ' + base + '.' + rawAni + ' with automatic NPU hardware offload.'
+		};
+	}
+
+	if (uniOk) {
+		return {
+			vid: rawUni, dev: base + '.' + rawUni, barePon: false, isTranslate: false,
+			uniVid: rawUni, aniVid: rawAni,
+			ruleTag: 'UNI → ' + base + '.' + rawUni,
+			hint: 'Binds 802.1Q subinterface ' + base + '.' + rawUni + ' based on UNI VID.'
+		};
+	}
+
+	return {
+		vid: null, dev: base, barePon: true, isTranslate: false,
+		uniVid: rawUni, aniVid: rawAni,
+		ruleTag: 'Untagged → ' + base,
+		hint: 'Both UNI and ANI are Untagged: WAN binds directly to the bare ' + base + ' netdev without an 802.1Q tag.'
+	};
+}
+
+function isPonDsaReserved(vid, ctx) {
+	return vid != null && Array.isArray(ctx?.dsa_reserved_vids) && ctx.dsa_reserved_vids.includes(Number(vid));
+}
+
+function findPonManagedBridgesForVid(vid, isMc, ctx) {
+	if (vid == null || !Array.isArray(ctx?.managed_bridges))
+		return [];
+
+	const num = Number(vid);
+
+	return ctx.managed_bridges.filter((b) => Number(b.vid) === num || (isMc && Number(b.mcast_vid) === num));
+}
+
+function matchPonIptvVid(vid, role, isMc, ponDev, ctx) {
+	if (vid == null || !ctx?.iptv?.installed)
+		return false;
+
+	const iptv = ctx.iptv;
+	const base = ponDev || ctx.pon_dev || 'pon';
+	const devName = base + '.' + vid;
+	const wanDev = String(iptv.wan_dev || '');
+	const wanOnPon = (wanDev === base || wanDev.startsWith(base + '.'));
+	const activeDevs = Array.isArray(iptv.active_pon_devs) ? iptv.active_pon_devs : [];
+	const inActive = activeDevs.includes(devName);
+
+	if (!wanOnPon && !inActive)
+		return false;
+
+	if (role === 'unicast') {
+		if (!isMc && String(iptv.vlan_id || '') === String(vid))
+			return true;
+
+		return !isMc && inActive && String(iptv.mcast_vlan || '') !== String(vid);
+	}
+
+	if (role === 'multicast') {
+		if (String(iptv.mcast_vlan || '') === String(vid))
+			return true;
+
+		return !!isMc && inActive && String(iptv.vlan_id || '') !== String(vid);
+	}
+
+	return false;
+}
+
+function isPonDevName(dev, ponDev) {
+	const d = String(dev || ''), base = String(ponDev || 'pon');
+
+	return d === base || d.startsWith(base + '.');
+}
+
+function getPonWanIpv6Suffix(wan) {
+	if (!wan) return '';
+	if (wan.wan6_bound) return '+wan6';
+	const v6 = String(wan.ipv6 || '').trim();
+	if (wan.proto === 'pppoe' && (!v6 || v6 === 'auto')) return '+wan_6';
+
+	return '';
+}
+
+function getPonWanFirewallIssue(ctx, ponDev) {
+	const wan = ctx?.wan;
+
+	if (!ctx?.ok || !wan?.exists || !wan.auto || !isPonDevName(wan.device, ponDev))
+		return null;
+
+	const missingWan = !wan.in_firewall_wan;
+	const missingWan6 = !!(wan.wan6_bound && !wan.wan6_in_firewall_wan);
+
+	if (!missingWan && !missingWan6)
+		return null;
+
+	const ifaces = [];
+
+	if (missingWan) ifaces.push('wan');
+	if (missingWan6) ifaces.push('wan6');
+
+	return { missingWan, missingWan6, noWanZone: !ctx.firewall_wan_zone_exists, ifaces, device: wan.device };
+}
+
+function findPonCustomL3ForDev(dev, ctx) {
+	if (!dev || !Array.isArray(ctx?.custom_l3_ifaces))
+		return [];
+
+	return ctx.custom_l3_ifaces.filter((c) => c && c.device === dev);
+}
+
+function createPonTrafficMeter(getState, onUpdate) {
+	const hist = [];
+	let prev = null;
+	let curLabel = 'pon';
+	let curTx = 0, curRx = 0;
+
+	const sampleDev = (devs, name) => {
+		const st = devs?.[name]?.stats;
+
+		if (!st) return null;
+
+		return {
+			rx: Number(st.rx_bytes || 0),
+			tx: Number(st.tx_bytes || 0)
+		};
+	};
+
+	const tick = () => {
+		const devs = data.get('netdev') || {};
+		const ifaces = data.get('ifdump') || [];
+		const { status, bindCtx } = getState() || {};
+		const baseDev = bindCtx?.pon_dev || status?.netdevs?.pon?.name || 'pon';
+		const now = Date.now();
+		const snap = {};
+
+		Object.keys(devs).forEach((k) => {
+			const s = sampleDev(devs, k);
+
+			if (s) snap[k] = s;
+		});
+
+		const labels = [];
+		const d13Ports = new Map();
+		const brLanName = bindCtx?.br_lan_name || 'br-lan';
+		const brLanSet = new Set(Array.isArray(bindCtx?.br_lan_ports) ? bindCtx.br_lan_ports : []);
+		const lanPool = Array.isArray(bindCtx?.lan_pool) ? bindCtx.lan_pool : [];
+
+		const l2Slots = Array.isArray(status?.l2br?.slots) ? status.l2br.slots : [];
+		const managedBrs = Array.isArray(bindCtx?.managed_bridges) ? bindCtx.managed_bridges : [];
+
+		managedBrs.forEach((m) => {
+			(m.lan_ifnames || m.lan_ports || []).forEach((tok) => {
+				const base = String(tok || '').split('.')[0];
+
+				if (!base || !snap[base]) return;
+				const rec = d13Ports.get(base) || { inBrLan: brLanSet.has(base) || m.mode === 'tagged', bridges: new Set() };
+
+				if (m.mode === 'tagged' || brLanSet.has(base)) rec.inBrLan = true;
+				if (m.bridge) rec.bridges.add(m.bridge);
+				d13Ports.set(base, rec);
+			});
+		});
+
+		l2Slots.forEach((s) => {
+			String(s.lan_ports || '').split(/[\s,]+/).filter(Boolean).forEach((tok) => {
+				const base = tok.split('.')[0];
+
+				if (!base || !snap[base]) return;
+				const rec = d13Ports.get(base) || { inBrLan: tok.includes('.') || brLanSet.has(base), bridges: new Set() };
+
+				if (tok.includes('.') || brLanSet.has(base)) rec.inBrLan = true;
+				if (s.bridge) rec.bridges.add(s.bridge);
+				d13Ports.set(base, rec);
+			});
+		});
+
+		const d13PonDevs = new Set();
+
+		managedBrs.forEach((m) => {
+			if (m.pon_dev) d13PonDevs.add(m.pon_dev);
+			if (m.mcast_dev) d13PonDevs.add(m.mcast_dev);
+		});
+		l2Slots.forEach((s) => {
+			if (s.pon_ifname) d13PonDevs.add(s.pon_ifname);
+			if (s.mcast_ifname) d13PonDevs.add(s.mcast_ifname);
+		});
+
+		const l3Devs = new Set();
+		const coveredUnderlying = new Set();
+
+		(Array.isArray(ifaces) ? ifaces : []).forEach((ifc) => {
+			if (!ifc?.up) return;
+			const phys = String(ifc.device || '');
+			const l3 = String(ifc.l3_device || phys);
+
+			if (!isPonDevName(phys, baseDev) || d13PonDevs.has(phys))
+				return;
+
+			if (phys === baseDev && bindCtx?.wan?.device !== baseDev)
+				return;
+
+			if (l3 && l3 !== phys && snap[l3]) {
+				l3Devs.add(l3);
+				coveredUnderlying.add(phys);
+			}
+			else if (snap[phys]) {
+				l3Devs.add(phys);
+			}
+		});
+
+		Object.keys(snap).forEach((k) => {
+			if (k.startsWith(baseDev + '.') && !d13PonDevs.has(k) && !coveredUnderlying.has(k))
+				l3Devs.add(k);
+		});
+
+		if (d13Ports.size) {
+			const brSet = new Set();
+
+			d13Ports.forEach((v) => v.bridges.forEach((b) => brSet.add(b)));
+			labels.push(([ ...brSet ].join(', ') || 'br-pon') + ' (' + t('D-13 HW Offload') + ')');
+		}
+
+		if (l3Devs.size)
+			labels.push([ ...l3Devs ].join(' + '));
+
+		curLabel = labels.length ? labels.join(' · ') : (baseDev + ' (' + t('Idle') + ')');
+
+		if (prev && now > prev.at) {
+			const dt = (now - prev.at) / 1000;
+			const delta = (dev, dir) => {
+				const c = snap[dev], p = prev.snap[dev];
+
+				if (!c || !p || c[dir] < p[dir]) return 0;
+
+				return c[dir] - p[dir];
+			};
+
+			let rxBytes = 0, txBytes = 0;
+
+			if (d13Ports.size) {
+				let activeBrLanPorts = lanPool.filter((p) => p.in_br_lan && p.carrier).map((p) => p.name);
+
+				if (!activeBrLanPorts.length)
+					activeBrLanPorts = [ ...brLanSet ].filter((n) => devs[n]?.up || devs[n]?.carrier);
+
+				const brShare = Math.max(1, activeBrLanPorts.length);
+				const brLanRxDelta = snap[brLanName] ? delta(brLanName, 'rx') : 0;
+				const brLanTxDelta = snap[brLanName] ? delta(brLanName, 'tx') : 0;
+
+				d13Ports.forEach((info, portName) => {
+					let pDownRx = delta(portName, 'tx');
+					let pUpTx = delta(portName, 'rx');
+
+					if (info.inBrLan && snap[brLanName]) {
+						pDownRx = Math.max(0, pDownRx - brLanTxDelta / brShare);
+						pUpTx = Math.max(0, pUpTx - brLanRxDelta / brShare);
+					}
+
+					rxBytes += pDownRx;
+					txBytes += pUpTx;
+				});
+			}
+
+			l3Devs.forEach((dev) => {
+				rxBytes += delta(dev, 'rx');
+				txBytes += delta(dev, 'tx');
+			});
+
+			curRx = (rxBytes / dt) * 8;
+			curTx = (txBytes / dt) * 8;
+			hist.push([ curTx, curRx ]);
+			if (hist.length > 360)
+				hist.shift();
+		}
+
+		prev = { at: now, snap };
+		onUpdate?.({ hist, tx: curTx, rx: curRx, label: curLabel });
+	};
+
+	return {
+		hist,
+		tick,
+		get label() { return curLabel; },
+		get tx() { return curTx; },
+		get rx() { return curRx; }
+	};
 }
 
 function ztePonDef() {
 	const callPon = (name, ...args) => ponRpc[name](...args).then(parseCmdOut);
+	const callPonBind = (name, params) => ponRpc[name](serializePonBindReq(params)).then(parseCmdOut);
+	const shared = { status: null, bindCtx: null, ponUci: null };
+	const getBaseDev = () => shared.bindCtx?.pon_dev || shared.status?.netdevs?.pon?.name || shared.ponUci?.device || 'pon';
+
+	const detectMcastVids = (flows, baseDev, ctx) => {
+		const out = [];
+
+		(flows || []).forEach((c) => {
+			if (!asFlag(c.multicast)) return;
+			const sp = resolvePonFlowSpec(c, baseDev);
+
+			if (sp.vid != null && isValidPonVid(sp.vid) && !isPonDsaReserved(sp.vid, ctx) && !out.includes(Number(sp.vid)))
+				out.push(Number(sp.vid));
+		});
+
+		return out;
+	};
+
+	const openWanBindDialog = async (ctx, flow, spec, flows, onDone) => {
+		const bc = shared.bindCtx || {};
+		const baseDev = getBaseDev();
+		const wan = bc.wan || {};
+		const iptv = bc.iptv || {};
+		const dsaBlocked = isPonDsaReserved(spec.vid, bc);
+		const conflictBridges = (bc.managed_bridges || [])
+			.filter((b) => (spec.vid != null && Number(b.vid) === Number(spec.vid)) || (Array.isArray(b.ports) && b.ports.includes(spec.dev)))
+			.map((b) => b.bridge);
+		const activeIptvDevs = Array.isArray(iptv.active_pon_devs) ? iptv.active_pon_devs : [];
+		const iptvWan = String(iptv.wan_dev || '');
+		const iptvOnPon = (!iptvWan || isPonDevName(iptvWan, baseDev));
+		const conflictIptv = activeIptvDevs.includes(spec.dev)
+			|| !!(spec.vid != null && iptv.enabled && iptvOnPon && (String(iptv.vlan_id || '') === String(spec.vid) || String(iptv.mcast_vlan || '') === String(spec.vid)));
+		const hasConflict = conflictBridges.length > 0 || conflictIptv;
+		const customL3 = findPonCustomL3ForDev(spec.dev, bc);
+		const wanIpv6 = String(wan.ipv6 || '').trim();
+		const isDynWan6 = !!(wan.exists && wan.proto === 'pppoe' && !wan.wan6_bound && (!wanIpv6 || wanIpv6 === 'auto'));
+		const initPppoeV6 = isDynWan6 ? 'auto' : ((wan.wan6_bound || !wan.exists || (wan.proto === 'pppoe' && wanIpv6 === '1')) ? 'wan6' : 'off');
+		const initDhcpV6 = wan.exists ? (!!wan.wan6_bound || isDynWan6) : true;
+
+		const cliPre = E('pre', { 'class': 'wbz-cli' });
+		const errBanner = E('div', { 'class': 'wbz-banner err', 'hidden': true });
+		const form = makeForm([
+			{ id: 'dev', label: 'Device', ro: true },
+			{ id: 'proto', label: 'Protocol', type: 'combo', items: [
+				{ value: 'pppoe', text: 'PPPoE' },
+				{ value: 'dhcp', text: 'DHCP' }
+			] },
+			{ id: 'username', label: 'PPPoE User', placeholder: 'e.g. user@isp', show: (v) => v.proto === 'pppoe' },
+			{ id: 'password', label: 'PPPoE Password', type: 'secret', placeholder: wan.has_password ? 'Leave blank to keep existing password' : '', show: (v) => v.proto === 'pppoe' },
+			{ id: 'pppoe_v6', label: 'IPv6 Mode', type: 'combo', show: (v) => v.proto === 'pppoe', items: [
+				{ value: 'wan6', text: 'Static wan6 (wan.ipv6=1)' },
+				{ value: 'auto', text: 'Automatic IPv6 (dynamic wan_6)' },
+				{ value: 'off', text: 'Disable IPv6 (wan.ipv6=0)' }
+			] },
+			{ id: 'dhcp_v6', label: 'Enable IPv6', type: 'check', text: 'Bind wan6 (DHCPv6 on @wan)', show: (v) => v.proto === 'dhcp' },
+			hasConflict ? { id: 'detach_conflict', label: 'Conflict', type: 'check', text: 'Unbind conflicting L2 bridge / IPTV automatically' } : null
+		].filter(Boolean), {
+			dev: spec.dev,
+			proto: (wan.proto === 'dhcp' || wan.proto === 'pppoe') ? wan.proto : 'pppoe',
+			username: wan.username || '',
+			password: '',
+			pppoe_v6: initPppoeV6,
+			dhcp_v6: initDhcpV6,
+			detach_conflict: false
+		}, {
+			onChange: () => syncPreview()
+		});
+
+		const getBindWan6 = (v) => v.proto === 'pppoe' ? (v.pppoe_v6 === 'auto' ? 'auto' : (v.pppoe_v6 === 'wan6' ? '1' : '0')) : (v.dhcp_v6 ? '1' : '0');
+
+		function syncPreview() {
+			const v = form.get();
+			const lines = [ 'zte-pon-mgr bind-wan', '  dev=' + spec.dev + ' proto=' + v.proto + ' bind_wan6=' + getBindWan6(v) ];
+
+			if (v.proto === 'pppoe')
+				lines.push('  username=' + (v.username || '<required>') + ' password=' + (v.password ? '********' : (wan.has_password ? '<keep existing>' : '<required>')));
+			if (hasConflict)
+				lines.push('  detach_conflict=' + (v.detach_conflict ? 1 : 0));
+
+			cliPre.textContent = lines.join(' \\\n');
+		}
+
+		syncPreview();
+
+		const banners = [
+			E('div', { 'class': 'wbz-banner info' }, [
+				E('div', { 'class': 'wbz-row' }, [ E('b', {}, [ spec.dev ]), badge(spec.ruleTag, 'info') ]),
+				E('span', {}, [ spec.hint ])
+			]),
+			spec.isTranslate ? E('div', { 'class': 'wbz-banner warn' }, [
+				E('b', {}, [ 'OLT VLAN Translation: UNI ' + spec.uniVid + ' ↔ ANI ' + spec.aniVid ])
+			]) : '',
+			dsaBlocked ? E('div', { 'class': 'wbz-banner err' }, [
+				E('b', {}, [ 'Reserved Switch S-VLAN Blocked: VID ' + spec.vid + ' (' + (bc.dsa_reserved_vids || []).join(', ') + ')' ])
+			]) : '',
+			customL3.length ? E('div', { 'class': 'wbz-banner err' }, [
+				E('b', {}, [ 'Occupied by Custom L3 Interface: ' + customL3.map((c) => c.name).join(', ') ])
+			]) : '',
+			hasConflict ? E('div', { 'class': 'wbz-banner warn' }, [
+				E('span', {}, [ spec.dev + ' is currently used by ' + [ conflictBridges.join(', '), conflictIptv ? 'IPTV' : '' ].filter(Boolean).join(' + ') ])
+			]) : '',
+			errBanner
+		].filter(Boolean);
+
+		const wrap = E('div', { 'style': 'width:calc(480 * var(--f));max-width:92vw;display:flex;flex-direction:column;gap:8px' }, [
+			...banners,
+			form.el,
+			E('div', { 'class': 'wbz-muted' }, [ t('Controlled Backend Action Preview:') ]),
+			cliPre
+		]);
+
+		const ok = await wb.dialog({
+			title: t('Quick Bind WAN Interface'),
+			ok: t('Bind WAN'),
+			body: wrap
+		});
+
+		const v = form.get();
+
+		form.destroy();
+		if (!ok || dsaBlocked || customL3.length)
+			return;
+		if (hasConflict && !v.detach_conflict)
+			return ctx.event('Check automatic conflict unbind before binding WAN.', 'warn');
+		if (v.proto === 'pppoe' && !v.username)
+			return ctx.event('Please enter PPPoE username.', 'warn');
+		if (v.proto === 'pppoe' && !v.password && !wan.has_password)
+			return ctx.event('Please enter PPPoE password.', 'warn');
+
+		const r = await runAction(ctx, () => callPonBind('bind_wan', {
+			dev: spec.dev,
+			vid: spec.vid != null ? spec.vid : 0,
+			proto: v.proto,
+			username: v.proto === 'pppoe' ? v.username : '',
+			password: v.proto === 'pppoe' ? v.password : '',
+			bind_wan6: getBindWan6(v),
+			detach_conflict: v.detach_conflict ? 1 : 0
+		}), 'Saved and applied');
+
+		if (r) onDone?.();
+	};
+
+	const openIptvBindDialog = async (ctx, flow, spec, role, flows, onDone) => {
+		const bc = shared.bindCtx || {};
+		const baseDev = getBaseDev();
+		const iptv = bc.iptv || {};
+		const dsaBlocked = isPonDsaReserved(spec.vid, bc);
+		const mcList = detectMcastVids(flows, baseDev, bc).filter((v) => Number(v) !== Number(spec.vid));
+		const detectedMc = role === 'unicast' && mcList.length ? mcList[0] : null;
+		const curMcast = iptv.mcast_vlan != null ? String(iptv.mcast_vlan).trim() : '';
+		const initMcast = role === 'unicast' ? (curMcast || (detectedMc != null ? String(detectedMc) : '')) : String(spec.vid || '');
+
+		const cliPre = E('pre', { 'class': 'wbz-cli' });
+		const form = makeForm([
+			{ id: 'target', label: 'Device', ro: true },
+			role === 'unicast' ? { id: 'mcast_vid', label: 'Mcast VID', placeholder: detectedMc != null ? 'Detected OLT Multicast: ' + detectedMc : 'Optional (1–4094)' } : null
+		].filter(Boolean), {
+			target: spec.dev + ' (VID ' + spec.vid + ')',
+			mcast_vid: initMcast
+		}, {
+			onChange: () => syncPreview()
+		});
+
+		function syncPreview() {
+			const v = form.get();
+
+			if (role === 'multicast')
+				cliPre.textContent = 'zte-pon-mgr bind-iptv \\\n  role=multicast wan_dev=' + baseDev + ' mcast_vid=' + spec.vid;
+			else
+				cliPre.textContent = 'zte-pon-mgr bind-iptv \\\n  role=unicast wan_dev=' + baseDev + ' vid=' + spec.vid + ' set_mcast=1 mcast_vid=' + (v.mcast_vid || '""');
+		}
+
+		syncPreview();
+
+		const quickRow = (role === 'unicast' && detectedMc != null) ? E('div', { 'class': 'wbz-row' }, [
+			wb.btn({ text: 'Use OLT Multicast (' + detectedMc + ')', cls: 'flat', click: () => { form.set({ mcast_vid: String(detectedMc) }); syncPreview(); } }),
+			wb.btn({ text: t('Clear'), cls: 'flat', click: () => { form.set({ mcast_vid: '' }); syncPreview(); } })
+		]) : '';
+
+		const wrap = E('div', { 'style': 'width:calc(460 * var(--f));max-width:92vw;display:flex;flex-direction:column;gap:8px' }, [
+			E('div', { 'class': 'wbz-banner info' }, [
+				E('div', { 'class': 'wbz-row' }, [ E('b', {}, [ 'VID ' + spec.vid ]), badge(spec.ruleTag, 'info') ]),
+				E('span', {}, [ spec.hint ])
+			]),
+			form.el,
+			quickRow,
+			E('div', { 'class': 'wbz-muted' }, [ t('Controlled Backend Action Preview:') ]),
+			cliPre
+		]);
+
+		const ok = await wb.dialog({
+			title: t(role === 'multicast' ? 'Bind IPTV Multicast VLAN' : 'Bind IPTV Service VLAN'),
+			ok: t('Bind IPTV'),
+			body: wrap
+		});
+
+		const vals = form.get();
+
+		form.destroy();
+		if (!ok || dsaBlocked || !isValidPonVid(spec.vid))
+			return;
+
+		const payload = { role, wan_dev: baseDev, vid: spec.vid };
+
+		if (role === 'multicast') {
+			payload.mcast_vid = spec.vid;
+		}
+		else {
+			payload.set_mcast = '1';
+			payload.mcast_vid = vals.mcast_vid !== '' ? Number(vals.mcast_vid) : '';
+		}
+
+		const r = await runAction(ctx, () => callPonBind('bind_iptv', payload), 'Saved and applied');
+
+		if (r) {
+			onDone?.();
+			if (nat.defs['zte-iptv'] && await confirmDialog('IPTV Network', 'Parameters written to /etc/config/zte_iptv. Open IPTV Network settings now?', 'Open'))
+				nat.open('@zte-iptv');
+		}
+	};
+
+	const openBridgeBindDialog = async (ctx, flow, spec, flows, onDone) => {
+		const bc = shared.bindCtx || {};
+		const baseDev = getBaseDev();
+		const maxBridges = Number(bc.max_l2_bridges || 4);
+		const managedList = Array.isArray(bc.managed_bridges) ? bc.managed_bridges : [];
+		const existingBr = managedList.find((b) => Number(b.vid) === Number(spec.vid)) || null;
+		const lanPool = Array.isArray(bc.lan_pool) ? bc.lan_pool : [];
+		const brLanPorts = Array.isArray(bc.br_lan_ports) ? bc.br_lan_ports.slice() : [];
+		const targetBrName = 'br-pon-' + spec.vid;
+		const mcCandidates = detectMcastVids(flows, baseDev, bc).filter((v) => Number(v) !== Number(spec.vid));
+		const otherUnicast = [];
+		const seenExtra = new Set();
+
+		(flows || []).forEach((c) => {
+			if (asFlag(c.multicast)) return;
+			const sp = resolvePonFlowSpec(c, baseDev);
+
+			if (sp.vid != null && isValidPonVid(sp.vid) && Number(sp.vid) !== Number(spec.vid) && !isPonDsaReserved(sp.vid, bc) && !seenExtra.has(Number(sp.vid))) {
+				seenExtra.add(Number(sp.vid));
+				otherUnicast.push({ vid: Number(sp.vid), dev: sp.dev, gemId: c.gem_id });
+			}
+		});
+
+		let defaultPorts = [];
+
+		if (existingBr?.lan_ports?.length) {
+			defaultPorts = existingBr.lan_ports.slice();
+		}
+		else {
+			const cands = lanPool.filter((p) => p.in_br_lan && !p.in_br_iptv && !p.other_bridge && !p.is_wan && !p.in_managed_bridge);
+
+			if (cands.length >= 1 && brLanPorts.length > 1)
+				defaultPorts = [ cands[cands.length - 1].name ];
+		}
+
+		const draft = {
+			mode: existingBr?.mode === 'tagged' ? 'tagged' : 'untagged',
+			lanVid: String(existingBr?.lan_vid || spec.vid || ''),
+			ports: defaultPorts,
+			extraChecked: {},
+			extraLanVids: Object.fromEntries(otherUnicast.map((u) => [ u.vid, String(u.vid) ])),
+			includeMcast: existingBr ? Number(existingBr.mcast_vid) > 0 : false,
+			mcastVid: existingBr?.mcast_vid ? Number(existingBr.mcast_vid) : (mcCandidates[0] ?? null),
+			detachWan: false
+		};
+
+		const portGridHost = E('div', {});
+		const extraHost = E('div', {});
+		const warnBanner = E('div', { 'class': 'wbz-banner warn', 'hidden': true });
+		const cliPre = E('pre', { 'class': 'wbz-cli' });
+
+		const form = makeForm([
+			{ id: 'mode', label: 'Mode', type: 'combo', items: [
+				{ value: 'untagged', text: 'Mode A: Untagged Direct (Downstream PPPoE without VLAN)' },
+				{ value: 'tagged', text: 'Mode B: Tagged Trunk (Single-Wire Multi-VLAN; keeps br-lan)' }
+			] },
+			{ id: 'lan_vid', label: 'LAN Trunk VID', show: (v) => v.mode === 'tagged' },
+			mcCandidates.length ? { id: 'include_mcast', label: 'Multicast', type: 'check', text: 'Join multicast VLAN ' + (draft.mcastVid || mcCandidates[0]) + ' into ' + targetBrName } : null,
+			(bc.wan?.exists && bc.wan.auto && bc.wan.device === spec.dev) ? { id: 'detach_wan', label: 'WAN Conflict', type: 'check', text: 'Disable local network.wan before activating L2 bridge' } : null
+		].filter(Boolean), {
+			mode: draft.mode,
+			lan_vid: draft.lanVid,
+			include_mcast: draft.includeMcast,
+			detach_wan: draft.detachWan
+		}, {
+			onChange: (vals) => {
+				draft.mode = vals.mode;
+				draft.lanVid = vals.lan_vid;
+				draft.includeMcast = !!vals.include_mcast;
+				draft.detachWan = !!vals.detach_wan;
+				renderDynamic();
+			}
+		});
+
+		function renderDynamic() {
+			const chips = lanPool.map((p) => {
+				const dis = p.in_br_iptv ? 'br-iptv' : p.other_bridge ? p.other_bridge : p.is_wan ? 'Ethernet WAN'
+					: (draft.mode === 'untagged' && p.in_managed_bridge && p.in_managed_bridge !== targetBrName) ? p.in_managed_bridge : '';
+				const sel = !dis && draft.ports.includes(p.name);
+				const spd = p.carrier && p.speed > 0 ? (p.speed + 'M') : t('Down');
+				const role = dis || (p.in_br_lan ? 'br-lan' : (p.in_managed_bridge || 'Idle'));
+
+				return E('div', {
+					'class': 'wbz-port-chip' + (sel ? ' sel' : '') + (dis ? ' dis' : ''),
+					'click': dis ? null : () => {
+						const idx = draft.ports.indexOf(p.name);
+
+						if (idx === -1) draft.ports.push(p.name);
+						else draft.ports.splice(idx, 1);
+						renderDynamic();
+					}
+				}, [
+					E('div', { 'class': 'wbz-port-chip-top' }, [ E('span', {}, [ p.name ]), E('span', {}, [ spd ]) ]),
+					E('div', { 'class': 'wbz-port-chip-role' }, [ role ])
+				]);
+			});
+
+			const availPool = [ ...new Set(brLanPorts.concat(existingBr?.mode === 'untagged' ? (existingBr.lan_ports || []) : [])) ];
+			const remBrLan = draft.mode === 'untagged' ? availPool.filter((n) => !draft.ports.includes(n)) : availPool;
+
+			portGridHost.replaceChildren(
+				E('div', { 'class': 'wbz-muted', 'style': 'margin-bottom:4px' }, [ t('LAN Ports') + ':' ]),
+				E('div', { 'class': 'wbz-port-grid' }, chips),
+				draft.mode === 'untagged'
+					? E('div', { 'class': 'wbz-muted', 'style': 'margin-top:4px' }, [ 'Remaining br-lan management ports: ' + (remBrLan.length ? remBrLan.join(', ') : '0 (anti-lockout blocked!)') ])
+					: ''
+			);
+
+			if (draft.mode === 'tagged' && otherUnicast.length) {
+				extraHost.replaceChildren(
+					E('div', { 'class': 'wbz-muted', 'style': 'margin-bottom:4px' }, [ 'Batch Trunk VLANs (Single-Wire Multi-Service):' ]),
+					...otherUnicast.map((u) => {
+						const cb = E('input', { 'type': 'checkbox' });
+						const inp = E('input', { 'type': 'text', 'class': 'wbf', 'style': 'width:80px', 'value': draft.extraLanVids[u.vid] });
+
+						cb.checked = !!draft.extraChecked[u.vid];
+						cb.addEventListener('change', () => { draft.extraChecked[u.vid] = cb.checked; syncCli(); });
+						inp.addEventListener('input', () => { draft.extraLanVids[u.vid] = inp.value.trim(); syncCli(); });
+
+						return E('div', { 'class': 'wbz-row', 'style': 'margin-bottom:4px' }, [
+							cb, E('span', { 'class': 'wbz-mono' }, [ u.dev + ' (GEM ' + u.gemId + ') → LAN VID:' ]), inp
+						]);
+					})
+				);
+			}
+			else {
+				extraHost.replaceChildren();
+			}
+
+			if (draft.mode === 'untagged' && remBrLan.length < 1) {
+				warnBanner.hidden = false;
+				warnBanner.textContent = 'Anti-lockout guard: br-lan must retain at least 1 physical management port.';
+			}
+			else {
+				warnBanner.hidden = true;
+			}
+
+			syncCli();
+		}
+
+		function getExtraPairs() {
+			if (draft.mode !== 'tagged') return [];
+
+			return otherUnicast.filter((u) => draft.extraChecked[u.vid]).map((u) => u.vid + ':' + (draft.extraLanVids[u.vid] || u.vid));
+		}
+
+		function syncCli() {
+			const extra = getExtraPairs();
+			const lines = [
+				'zte-pon-mgr bind-bridge',
+				'  mode=' + draft.mode + ' vid=' + spec.vid + (draft.mode === 'tagged' ? ' lan_vid=' + (draft.lanVid || spec.vid) : ''),
+				'  ports="' + (draft.ports.join(' ') || '<none>') + '"'
+			];
+
+			if (extra.length) lines.push('  extra_vids="' + extra.join(',') + '"');
+			if (draft.includeMcast && draft.mcastVid) lines.push('  mcast_vid=' + draft.mcastVid);
+			if (bc.wan?.device === spec.dev) lines.push('  detach_wan=' + (draft.detachWan ? 1 : 0));
+
+			cliPre.textContent = lines.join(' \\\n');
+		}
+
+		renderDynamic();
+
+		const wrap = E('div', { 'style': 'width:calc(520 * var(--f));max-width:94vw;display:flex;flex-direction:column;gap:8px' }, [
+			E('div', { 'class': 'wbz-banner info' }, [
+				E('div', { 'class': 'wbz-row' }, [ E('b', {}, [ spec.dev + ' → ' + targetBrName ]), badge('PPU PC 607 · Max ' + maxBridges, 'ok') ]),
+				E('span', {}, [ spec.hint ])
+			]),
+			warnBanner,
+			form.el,
+			portGridHost,
+			extraHost,
+			E('div', { 'class': 'wbz-muted' }, [ t('Controlled Backend Action Preview:') ]),
+			cliPre
+		]);
+
+		const ok = await wb.dialog({
+			title: t('Configure D-13 Optical L2 Bridge / Trunk'),
+			ok: t('Bind Bridge'),
+			body: wrap
+		});
+
+		form.destroy();
+		if (!ok) return;
+
+		if (!draft.ports.length)
+			return ctx.event('Please select at least 1 physical LAN port.', 'warn');
+
+		const availPool = [ ...new Set(brLanPorts.concat(existingBr?.mode === 'untagged' ? (existingBr.lan_ports || []) : [])) ];
+
+		if (draft.mode === 'untagged' && availPool.filter((n) => !draft.ports.includes(n)).length < 1)
+			return ctx.event('Anti-lockout guard: br-lan must retain at least 1 physical management port.', 'bad');
+
+		const payload = {
+			mode: draft.mode,
+			vid: spec.vid,
+			ports: draft.ports.join(' '),
+			detach_wan: draft.detachWan ? 1 : 0
+		};
+
+		if (draft.mode === 'tagged') {
+			payload.lan_vid = Number(draft.lanVid || spec.vid);
+			const extra = getExtraPairs();
+
+			if (extra.length) payload.extra_vids = extra.join(',');
+		}
+		if (draft.includeMcast && draft.mcastVid)
+			payload.mcast_vid = draft.mcastVid;
+
+		const r = await runAction(ctx, () => callPonBind('bind_bridge', payload), 'Saved and applied');
+
+		if (r) onDone?.();
+	};
+
+	const openUnbindBridgeDialog = async (ctx, brInfo, onDone) => {
+		const brName = brInfo?.bridge || ('br-pon-' + brInfo?.vid);
+		const rawVid = brInfo?.vid != null && brInfo.vid !== '' ? Number(brInfo.vid) : (/^br-pon-([1-9]\d*)$/.test(brName) ? Number(brName.replace(/^br-pon-/, '')) : NaN);
+
+		if (!isValidPonVid(rawVid))
+			return ctx.event('Invalid managed bridge VLAN ID.', 'bad');
+
+		const msg = t('Unbind selected bridge "%s"?').replace('%s', brName + ' (VLAN ' + rawVid + ')');
+
+		if (!await confirmDialog('Unbind D-13 Optical Bridge', msg, 'Unbind & Restore', true))
+			return;
+
+		const r = await runAction(ctx, () => callPonBind('unbind_bridge', { vid: rawVid, bridge: brName }), 'Operation completed');
+
+		if (r) onDone?.();
+	};
 
 	return {
 		id: 'zte-pon', title: 'PON Access', icon: 'fiber',
 		pages: { 'admin/network/zte-pon': '' },
-		width: 960, height: 640, minW: 620, minH: 400,
+		width: 1020, height: 680, minW: 640, minH: 420,
 		custom: true,
 		tabs: [
 			{
@@ -2087,12 +3193,19 @@ function ztePonDef() {
 					const stateBadgeWrap = E('div', { 'class': 'wbz-row' });
 					const pillBox = E('div', { 'class': 'wbz-pills' });
 					const oltKv = kvGrid();
-					const rxM = meterRow({ label: 'RX Power', unit: 'dBm', min: -35, max: 0, safeMin: -28, safeMax: -8 });
-					const txM = meterRow({ label: 'TX Power', unit: 'dBm', min: -5, max: 8, safeMin: 0.5, safeMax: 5.5 });
-					const biasM = meterRow({ label: 'Bias Current', unit: 'mA', min: 0, max: 80, safeMin: 2, safeMax: 60 });
-					const tempM = meterRow({ label: 'Module Temp', unit: '°C', min: 0, max: 90, safeMin: 0, safeMax: 65 });
-					const vccM = meterRow({ label: 'Supply Voltage', unit: 'V', min: 2.8, max: 3.8, safeMin: 3.1, safeMax: 3.5 });
-					const calibLine = E('div', { 'class': 'wbz-row', 'style': 'justify-content:space-between;margin-top:2px' });
+					const calibBadgeHost = E('span', {});
+					const bosaStrip = E('div', { 'class': 'wbz-bosa' });
+					const calibHint = E('div', { 'class': 'wbz-muted', 'hidden': true });
+
+					const rxM = meterRow({ label: 'RX Power', unit: 'dBm', min: -35, max: -2, safeMin: -28, safeMax: -8 });
+					const txM = meterRow({ label: 'TX Power', unit: 'dBm', min: -4, max: 8, safeMin: 0.5, safeMax: 5.5 });
+					const biasM = meterRow({ label: 'TX Bias Current', unit: 'mA', min: 0, max: 90, safeMin: 5, safeMax: 70 });
+					const tempM = meterRow({ label: 'Module Temp', unit: '°C', min: -10, max: 90, safeMin: 0, safeMax: 70 });
+					const vccM = meterRow({ label: 'Supply Voltage', unit: 'V', min: 2.9, max: 3.7, safeMin: 3.13, safeMax: 3.47 });
+
+					const sigGrid = E('div', { 'class': 'wbz-siggrid' });
+					const physKv = kvGrid();
+					const protoKv = kvGrid();
 
 					const optGraph = signedGraph({
 						min: -35, max: 10, step: 5, safeBand: [ -28, -8 ],
@@ -2100,33 +3213,36 @@ function ztePonDef() {
 						series: [ { name: 'RX Power', i: 0 }, { name: 'TX Power', i: 1 } ]
 					}, ctx);
 
-					let ponDev = 'pon';
+					const trafPathBadge = badge('pon', 'info');
 					const graphCtor = fm.WGraph || fm.graph;
-					const trafGraph = graphCtor({
+					let trafGraph = null;
+					const trafMeter = createPonTrafficMeter(
+						() => ({ status: shared.status, bindCtx: shared.bindCtx }),
+						({ label }) => {
+							trafPathBadge.replaceChildren(E('i', { 'class': 'wbz-dot' }), label);
+							trafGraph?.update();
+						}
+					);
+
+					trafGraph = graphCtor({
 						min: 1000, step: 1, fmt: fmt.bps,
-						live: () => data.rates[ponDev]?.hist || [],
-						series: [ { name: 'Tx', i: 0 }, { name: 'Rx', i: 1 } ]
+						live: () => trafMeter.hist,
+						series: [ { name: 'Tx (Upstream)', i: 0 }, { name: 'Rx (Downstream)', i: 1 } ]
 					});
 
 					ctx.onDispose(() => trafGraph.destroy());
 
-					const netWatch = data.watch([ 'netdev' ], () => {
-						const devs = data.get('netdev') || {};
-
-						if (!devs[ponDev]) {
-							const found = Object.keys(devs).find((n) => /^(pon|gpon|xpon|epn|wan)\d*$/i.test(n));
-
-							if (found)
-								ponDev = found;
-						}
-
-						trafGraph.update();
-					});
+					const netWatch = data.watch([ 'netdev', 'ifdump' ], () => trafMeter.tick());
 
 					ctx.onDispose(() => netWatch.stop());
 
+					const sigCell = (label, ok, okTxt, badTxt, warnBad) => E('div', { 'class': 'wbz-sig' }, [
+						E('span', { 'class': 'sk' }, [ label ]),
+						badge(t(ok ? okTxt : badTxt), ok ? 'ok' : (warnBad ? 'warn' : 'err'))
+					]);
+
 					const doAct = (name, okMsg, confirmMsg) => async () => {
-						if (confirmMsg && !await confirmDialog('PON Access', t(confirmMsg), name == 'stop' ? 'Stop Laser' : 'Confirm', name == 'stop'))
+						if (confirmMsg && !await confirmDialog('PON Access', t(confirmMsg), name === 'stop' ? 'Stop Laser' : 'Confirm', name === 'stop' || name === 'reinit'))
 							return;
 
 						await runAction(ctx, () => callPon(name), okMsg);
@@ -2135,89 +3251,193 @@ function ztePonDef() {
 
 					const loadStatus = async () => {
 						try {
-							const res = await callPon('status_json');
-							const d = res.data || {};
-							const drv = d.driver || d.pon || d.link || d;
-							const ddm = d.ddm || d.optical || d.sfp || d;
-							const fac = d.factory || d.onu || {};
-							const omci = d.omci || {};
-
-							errBox.hidden = true;
-
-							const rawState = pick(drv, [ 'onu_state_str', 'state_str', 'onu_state', 'state' ], t('Unknown'));
-							const stateStr = ONU_STATES[String(rawState)] || String(rawState);
-							const modeStr = String(pick(drv, [ 'mode', 'pon_mode', 'mode_str' ], pick(d, [ 'mode', 'pon_mode' ], 'PON'))).toUpperCase();
-
-							stateBadgeWrap.replaceChildren(
-								badge(stateStr, ponStateTone(stateStr), true),
-								badge(modeStr, 'info')
-							);
-
-							const pond = d.pond || d.daemon || {};
-							const laserOn = asFlag(pick(drv, [ 'tx_enabled', 'tx_laser', 'laser_on', 'tx_enable', 'laser_enable', 'tx_power_en' ], pick(ddm, [ 'tx_enabled', 'tx_enable' ])));
-							const rxLos = asFlag(pick(drv, [ 'rx_los', 'los', 'optical_los' ], pick(ddm, [ 'rx_los', 'los' ])));
-							const pll = asFlag(pick(drv, [ 'pll_locked', 'pll_lock', 'pll', 'rx_pll_lock' ]));
-							const cdr = asFlag(pick(drv, [ 'cdr_locked', 'cdr_lock', 'cdr', 'rx_cdr_lock' ]));
-							const dsSyncVal = pick(drv, [ 'ds_synced', 'ds_sync', 'frame_sync', 'ds_frame_sync' ]);
-							const dsSync = dsSyncVal != null ? asFlag(dsSyncVal) : (drv.lof != null ? !asFlag(drv.lof) : false);
-							const omciOk = asFlag(pick(omci, [ 'ready', 'omci_ready', 'active' ], pick(drv, [ 'omci_ready', 'omci_ok' ])))
-								|| pond.backend_state === 'ready' || asFlag(pond.channel_available) || asFlag(drv.omci_mic_verified);
-
-							pillBox.replaceChildren(
-								badge(t('TX Laser') + ': ' + t(laserOn ? 'ON' : 'OFF'), laserOn ? 'ok' : 'err'),
-								badge(t('RX LOS') + ': ' + (rxLos ? 'LOS' : t('OK')), rxLos ? 'err' : 'ok'),
-								badge(t('PLL Lock'), pll ? 'ok' : 'muted'),
-								badge(t('CDR Lock'), cdr ? 'ok' : 'muted'),
-								badge(t('DS Sync'), dsSync ? 'ok' : 'muted'),
-								badge(t('OMCI Ready'), omciOk ? 'ok' : 'warn')
-							);
-
-							const cands = Array.isArray(d.datapath?.candidates) ? d.datapath.candidates : [];
-							const allocs = pick(d, [ 'alloc_ids', 'driver.alloc_ids', 'tconts', 'omci.alloc_ids' ])
-								?? (pond.active_alloc_id != null ? [ ...new Set([ pond.active_alloc_id, ...cands.map((c) => c.alloc_id).filter((x) => x > 0) ]) ] : null);
-							const gems = pick(d, [ 'gem_ids', 'driver.gem_ids', 'gems', 'omci.gem_ids' ])
-								?? (pond.active_gem_id != null ? [ ...new Set([ pond.active_gem_id, ...cands.map((c) => c.gem_id).filter((x) => x > 0 && x < 65534) ]) ] : null);
-							const fmtList = (v) => Array.isArray(v) ? (v.length ? v.join(', ') : '—') : (v ?? '—');
-
-							oltKv.setRows([
-								[ 'OLT Vendor', pick(d, [ 'olt_vendor', 'pond.olt_vendor_id', 'omci.olt_vendor', 'olt.vendor' ], '—') ],
-								[ 'OLT Version', pick(d, [ 'olt_version', 'pond.olt_version', 'omci.olt_version', 'olt.version' ], '—') ],
-								[ 'ONU-ID', pick(drv, [ 'onu_id', 'onuid' ], pick(d, [ 'onu_id' ], '—')) ],
-								[ 'EqD', pick(drv, [ 'eqd', 'eqd_val' ], pick(d, [ 'eqd' ], '—')) ],
-								[ 'Alloc IDs', fmtList(allocs) ],
-								[ 'GEM IDs', fmtList(gems) ],
-								[ 'LOID Auth', pick(d, [ 'loid_auth_str', 'loid_auth', 'loid_status', 'pond.authentication_meaning', 'omci.loid_auth' ], '—') ],
-								[ 'Factory Model / SN', [ pick(fac, [ 'model', 'product', 'equipment_id' ]), pick(fac, [ 'sn', 'serial_number', 'gpon_sn' ]) ].filter(Boolean).join(' / ') || '—' ]
+							const [ sRes, bRes, ponMap ] = await Promise.all([
+								callPon('status_json'),
+								callPon('bind_context').catch(() => ({ data: null })),
+								uciRead('pon').catch(() => ({}))
 							]);
 
-							const rx = asNum(pick(ddm, [ 'rx_power_dbm', 'rx_power', 'rx_dbm' ]));
-							const tx = asNum(pick(ddm, [ 'tx_power_dbm', 'tx_power', 'tx_dbm' ]));
-							const bias = asNum(pick(ddm, [ 'bias_ma', 'tx_bias_ma', 'bias_current', 'bias' ]));
-							const temp = asNum(pick(ddm, [ 'temp_c', 'temperature_c', 'temperature', 'temp' ]));
-							const vcc = asNum(pick(ddm, [ 'vcc_v', 'voltage_v', 'voltage', 'vcc' ]));
+							const d = sRes.data || {};
+							const drv = d.driver || d.pon || d.link || {};
+							const opt = d.optical || d.ddm || d.sfp || {};
+							const fac = d.factory || d.onu || {};
+							const pond = d.pond || d.daemon || null;
+							const mainUci = uciFirst(ponMap, [ 'main' ], [ 'pon', 'main' ]) || {};
 
-							const rxTone = rxLos || rx == null ? 'err' : (rx >= -28 && rx <= -8) ? 'ok' : (rx >= -30 && rx <= -5) ? 'warn' : 'err';
-							const txTone = !laserOn || tx == null ? 'err' : (tx >= 0.5 && tx <= 5.5) ? 'ok' : (tx >= -1 && tx <= 6.5) ? 'warn' : 'err';
-							const biasTone = bias == null ? '' : bias <= 60 ? 'ok' : bias <= 75 ? 'warn' : 'err';
-							const tempTone = temp == null ? '' : temp <= 65 ? 'ok' : temp <= 75 ? 'warn' : 'err';
-							const vccTone = vcc == null ? '' : (vcc >= 3.1 && vcc <= 3.5) ? 'ok' : 'warn';
+							shared.status = d;
+							if (bRes?.data) shared.bindCtx = bRes.data;
+							shared.ponUci = mainUci;
+							errBox.hidden = true;
 
-							rxM.update(rx, rx != null ? rx.toFixed(2) + ' dBm' : (rxLos ? 'LOS' : '—'), rxTone);
-							txM.update(tx, tx != null ? tx.toFixed(2) + ' dBm' : '—', txTone);
-							biasM.update(bias, bias != null ? bias.toFixed(2) + ' mA' : '—', biasTone);
-							tempM.update(temp, temp != null ? temp.toFixed(1) + ' °C' : '—', tempTone);
-							vccM.update(vcc, vcc != null ? vcc.toFixed(3) + ' V' : '—', vccTone);
+							const ponEnabled = asFlag(mainUci.enabled ?? '1');
+							const txOn = asFlag(pick(drv, [ 'tx_enabled', 'tx_laser', 'laser_on' ]));
+							const rxLos = drv.present === false || asFlag(pick(drv, [ 'rx_los', 'los' ]));
+							const srvReady = asFlag(drv.service_ready) || pond?.backend_state === 'ready';
+							const rawState = pick(drv, [ 'onu_state', 'onu_state_str', 'state_str', 'state' ], t('Stopped'));
+							const stateStr = !drv.present ? t('Driver Unavailable')
+								: (!ponEnabled && !txOn) ? t('PON Disabled')
+								: (ONU_STATES[String(rawState)] || String(rawState));
+							const stateTone = (!ponEnabled && !txOn) ? 'muted' : ponStateTone(drv);
+							const modeText = ponModeLabel(drv.mode || mainUci.mode || 'xgpon', false);
+							const modelStr = [ fac.model, fac.hw_ver ? '(' + fac.hw_ver + ')' : '' ].filter(Boolean).join(' ');
+							const snStr = drv.sn || fac.sn || '';
 
-							const calStr = pick(ddm, [ 'calib_status' ], null);
-							const cal = calStr ? /^(applied|ok|calibrated|1|true)$/i.test(String(calStr)) : asFlag(pick(ddm, [ 'calibrated', 'ddm_calibrated', 'calib_ok' ], pick(d, [ 'calibrated' ])));
-
-							calibLine.replaceChildren(
-								E('span', { 'class': 'wbz-muted' }, [ t('Calibration') ]),
-								badge(calStr || t(cal ? 'Calibrated' : 'Uncalibrated'), cal ? 'ok' : 'warn')
+							stateBadgeWrap.replaceChildren(
+								badge(stateStr, stateTone, true),
+								badge(modeText, 'info'),
+								(!ponEnabled && !txOn) ? badge(t('Master Switch OFF'), 'muted') : badge(t(srvReady ? 'Datapath Ready' : 'Provisioning'), srvReady ? 'ok' : 'warn')
 							);
+
+							pillBox.replaceChildren(...[
+								(!ponEnabled && !txOn) ? null : badge(t(rxLos ? 'Optical LOS' : 'Signal Present'), rxLos ? 'err' : 'ok'),
+								badge(t(txOn ? 'TX Laser ON' : 'TX Laser OFF'), txOn ? 'ok' : 'muted'),
+								modelStr ? badge(modelStr, 'muted') : null,
+								snStr ? badge('SN: ' + snStr, 'muted') : null
+							].filter(Boolean));
+
+							const oltParts = pond ? [ pond.olt_vendor_id, pond.olt_equipment_id, pond.olt_version ].filter(Boolean) : [];
+							const allocGem = (pond && (pond.active_alloc_id != null || pond.active_gem_id != null))
+								? ((pond.active_alloc_id ?? '—') + ' / ' + (pond.active_gem_id ?? '—'))
+								: '—';
+							const loidLabel = (drv.loid ? (drv.loid + ' · ') : '') + formatPonAuthStatus(drv, pond);
+							const ctrlPlane = pond ? (String(pond.protocol || 'omci').toUpperCase() + ' · ' + (pond.backend_state || 'idle')) : t('Stopped');
+
+							oltKv.setRows([
+								[ 'OLT Vendor / Ver', oltParts.length ? oltParts.join(' / ') : '—' ],
+								[ 'ONU-ID', drv.onu_id || '—' ],
+								[ 'EqD', drv.eqd !== undefined ? String(drv.eqd) : '—' ],
+								[ 'Alloc / GEM', allocGem ],
+								[ 'LOID / Auth', loidLabel ],
+								[ 'Control Plane', ctrlPlane ],
+								[ 'Factory Model / SN', [ fac.model, fac.sn ].filter(Boolean).join(' / ') || '—' ]
+							]);
+
+							const rx = asNum(pick(opt, [ 'rx_power_dbm', 'rx_power' ]));
+							const tx = asNum(pick(opt, [ 'tx_power_dbm', 'tx_power' ]));
+							const bias = asNum(pick(opt, [ 'tx_bias_ma', 'bias_ma', 'bias_current' ]));
+							const temp = asNum(pick(opt, [ 'temp_c', 'temperature_c', 'temp' ]));
+							const vcc = asNum(pick(opt, [ 'vcc_v', 'voltage_v', 'vcc' ]));
+							const toneOf = (val, sMin, sMax, wMin, wMax) => val == null ? 'muted' : (val >= sMin && val <= sMax) ? 'ok' : (val >= wMin && val <= wMax) ? 'warn' : 'err';
+
+							rxM.update(rx, rx != null ? rx.toFixed(2) + ' dBm' : (rxLos ? 'LOS' : '—'), rxLos ? 'err' : toneOf(rx, -28, -8, -30, -6));
+							txM.update(tx, tx != null ? tx.toFixed(2) + ' dBm' : '—', !txOn ? 'muted' : toneOf(tx, 0.5, 5.5, -1, 6.5));
+							biasM.update(bias, bias != null ? bias.toFixed(2) + ' mA' : '—', toneOf(bias, 5, 70, 2, 80));
+							tempM.update(temp, temp != null ? temp.toFixed(1) + ' °C' : '—', toneOf(temp, 0, 70, -5, 80));
+							vccM.update(vcc, vcc != null ? vcc.toFixed(3) + ' V' : '—', toneOf(vcc, 3.13, 3.47, 3.05, 3.55));
+
+							const calStatus = opt.calib_busy ? 'busy' : (opt.calib_status || 'unknown');
+							const calTone = (opt.calib_status === 'applied' || opt.calib_status === 'already_calibrated') ? 'ok'
+								: (opt.calib_status === 'partition_present' || opt.calib_busy) ? 'warn' : 'err';
+
+							calibBadgeHost.replaceChildren(badge(t('Calibration') + ': ' + calStatus, calTone));
+
+							const bosaParts = [
+								[ 'Chip', opt.chip || opt.calib_chip || '—' ],
+								[ 'I2C', opt.i2c_bus !== undefined ? String(opt.i2c_bus) : '—' ],
+								[ 'MTD', opt.calib_partition || '—' ],
+								[ 'Bytes', opt.calib_bytes !== undefined ? String(opt.calib_bytes) : '—' ],
+								[ 'A2', (opt.a2_status || '—') + (opt.a2_page ? ' (' + opt.a2_page + ')' : '') ],
+								[ 'APD LUT', opt.apd_lut_head || '—' ]
+							];
+
+							if (opt.calib_source && opt.calib_source !== 'none')
+								bosaParts.push([ 'Calib File', opt.calib_source + (opt.calib_mode_fallback ? ' (fallback)' : '') ]);
+
+							const rxOff = Number(opt.ddm_rx_offset || 0), txOff = Number(opt.ddm_tx_offset || 0);
+
+							if (Math.abs(rxOff) >= 0.005 || Math.abs(txOff) >= 0.005) {
+								let offTxt = 'RX ' + (rxOff >= 0 ? '+' : '') + rxOff.toFixed(2) + ' / TX ' + (txOff >= 0 ? '+' : '') + txOff.toFixed(2) + ' dB';
+
+								if (typeof(opt.rx_power_raw_dbm) == 'number' && typeof(opt.tx_power_raw_dbm) == 'number')
+									offTxt += ' (raw ' + opt.rx_power_raw_dbm.toFixed(2) + ' / ' + opt.tx_power_raw_dbm.toFixed(2) + ' dBm)';
+								bosaParts.push([ 'Offset', offTxt ]);
+							}
+
+							bosaStrip.replaceChildren(...bosaParts.map(([ k, v ]) => E('span', {}, [ k + ': ', E('b', {}, [ v ]) ])));
+							calibHint.hidden = !(opt.calib_mode_fallback && opt.calib_source);
+							if (!calibHint.hidden)
+								calibHint.textContent = 'Single-mode XG-PON BOSA: using factory ' + opt.calib_source + ' for shared 1270 nm / 1577 nm optics.';
+
+							const isEpon = !!(drv.epon || pond?.protocol === 'oam');
+							const epon = drv.epon || {};
+							const sigs = [
+								sigCell('LOS', !asFlag(drv.rx_los), 'OK', 'ALARM', false),
+								sigCell('OPSD', asFlag(drv.bosa_opsd), 'ON', 'OFF', true),
+								sigCell('TX', txOn, 'ON', 'OFF', true),
+								sigCell('PLL', asFlag(drv.pll_locked), 'LOCKED', 'UNLOCKED', false),
+								sigCell('CDR', asFlag(drv.cdr_locked), 'LOCKED', 'UNLOCKED', true),
+								sigCell('SYNC', asFlag(drv.ds_synced), 'LOCKED', 'UNLOCKED', true)
+							];
+
+							if (!isEpon) {
+								sigs.push(sigCell('KEYS', asFlag(drv.keys_derived), 'OK', 'PENDING', true));
+								sigs.push(sigCell('MIC', asFlag(drv.omci_mic_verified), 'VERIFIED', 'PENDING', true));
+							}
+							sigGrid.replaceChildren(...sigs);
+
+							const omccHex = (pond && Number.isFinite(Number(pond.omcc_version))) ? ('0x' + Number(pond.omcc_version).toString(16)) : '—';
+
+							if (isEpon) {
+								physKv.setRows([
+									[ 'SerDes Sequence', drv.serdes_sequence || '—' ],
+									[ 'Init Stage', drv.init_stage || '—' ],
+									epon.uopc_pre_gap !== undefined ? [ 'UOPC Gap / Sel0', (epon.uopc_pre_gap || '—') + ' / ' + (epon.uopc_fifo_sel0 || '—') ] : null,
+									epon.red_fec_en !== undefined ? [ 'NPPT RED US FEC', t(epon.red_fec_en ? 'Enabled' : 'Disabled') ] : null
+								]);
+
+								const llidStr = (epon.registered && epon.assigned_llid !== undefined && epon.assigned_llid !== 65535)
+									? (epon.assigned_llid + ' (0x' + Number(epon.assigned_llid).toString(16) + ')') : '—';
+								const ctcStr = pond
+									? ((pond.oam_discovery_complete ? 'Complete' : 'Pending') + ' · ' + (pond.oam_ctc_supported ? ('CTC ' + (pond.oam_ctc_version || '')) : (pond.oam_profile || 'ctc')))
+									: '—';
+								const churnStr = epon.churning_active
+									? ('Active (idx=' + (epon.churning_key_idx || 0) + ', keys=' + fmt.num(epon.churning_keys_set || 0) + ')')
+									: 'Inactive';
+								const fecStr = (epon.fec_rx_en ? 'RX:ON' : 'RX:OFF') + ' / ' + (epon.fec_tx_en ? 'TX:ON' : 'TX:OFF')
+									+ ' (corr=' + fmt.num(epon.fec_corr_cwds || 0) + ', uncorr=' + fmt.num(epon.fec_uncorr_blks || 0) + ')';
+
+								protoKv.setRows([
+									[ 'Assigned LLID', llidStr ],
+									[ 'MPCP GATE (Disc / Norm)', fmt.num(epon.mpcp_rx_disgate || 0) + ' / ' + fmt.num(epon.mpcp_rx_norgate || 0) ],
+									[ 'MPCP Reg / Req / Ack / Rpt', [ epon.mpcp_rx_register, epon.mpcp_tx_reg_req, epon.mpcp_tx_reg_ack, epon.mpcp_tx_report ].map((x) => fmt.num(x || 0)).join(' / ') ],
+									[ 'OAM Discovery', ctcStr ],
+									[ 'OAM RX / TX', fmt.num(epon.rx_oam_cnt ?? drv.omci_rx_cnt ?? 0) + ' / ' + fmt.num(epon.tx_oam_cnt ?? drv.omci_tx_cnt ?? 0) ],
+									[ 'Triple Churning', churnStr ],
+									[ 'FEC / Codewords', fecStr ],
+									[ 'DS Sync / LLID Ctrl', (epon.dn_sync_reg || '—') + ' / ' + (epon.reg_state_reg || '—') ],
+									[ 'Hardware IRQs', fmt.num(drv.irq_cnt || 0) ]
+								]);
+							}
+							else {
+								physKv.setRows([
+									[ 'SerDes Sequence', drv.serdes_sequence || '—' ],
+									[ 'Init Stage', drv.init_stage || '—' ],
+									[ 'PON Tag', drv.pon_tag || '—' ],
+									[ 'Enhanced Security', formatPonEnhSecurity(pond) ],
+									[ 'OMCI TX / IK Mode', (drv.omci_tx_mode ?? '—') + ' / ' + (drv.omci_ik_mode ?? '—') ],
+									[ 'OMCC Version', omccHex ]
+								]);
+
+								const rulesCnt = pond ? [ pond.tcont_count || 0, pond.gem_port_count || 0, pond.vlan_rule_count || 0 ].join(' / ') : '—';
+
+								protoKv.setRows([
+									[ 'PLOAM RX / TX', fmt.num(drv.ploam_rx_cnt || 0) + ' / ' + fmt.num(drv.ploam_tx_cnt || 0) ],
+									[ 'Last PLOAM ID', drv.last_ploam_id || '—' ],
+									[ 'OMCI RX / TX', fmt.num(drv.omci_rx_cnt || 0) + ' / ' + fmt.num(drv.omci_tx_cnt || 0) ],
+									[ 'UGEM OMCC TX', fmt.num(drv.ugem_omcc_tx_pkts || 0) ],
+									[ 'Hardware IRQs', fmt.num(drv.irq_cnt || 0) ],
+									[ 'Key Ctrl / Reports', fmt.num(drv.key_ctrl_rx || 0) + ' / ' + fmt.num(drv.key_report_tx || 0) ],
+									[ 'Deactivate / Disable-SN', fmt.num(drv.deactivate_cnt || 0) + ' / ' + fmt.num(drv.disable_sn_cnt || 0) ],
+									[ 'FIFO / O5 Recoveries', fmt.num(drv.fifo_recoveries || 0) + ' / ' + fmt.num(drv.o5_stall_recoveries || 0) ],
+									[ 'T-CONT / GEM / VLAN Rules', rulesCnt ],
+									[ 'OMCI Parse Errors', fmt.num(pond?.parse_errors || 0) ]
+								]);
+							}
 
 							if (rx != null || tx != null)
 								optGraph.push([ rx, tx ]);
+
+							trafMeter.tick();
 						}
 						catch (e) {
 							errBox.hidden = false;
@@ -2234,7 +3454,7 @@ function ztePonDef() {
 						{ icon: 'play', text: 'Apply Config', cls: 'accent', click: doAct('apply', 'Saved and applied') },
 						{ icon: 'reload', text: 'Re-register', click: doAct('register', 'Operation completed') },
 						{ icon: 'wrench', text: 'Recalibrate', click: doAct('calibrate', 'Operation completed') },
-						{ icon: 'reset', text: 'Reinit Port', click: doAct('reinit', 'Operation completed') },
+						{ icon: 'reset', text: 'Reinit Port', click: doAct('reinit', 'Operation completed', 'Re-initializing the PON MAC & SerDes will temporarily drop the optical link and PPPoE sessions. Continue?') },
 						{ icon: 'stop', text: 'Stop Laser', icls: 'red', click: doAct('stop', 'Operation completed', 'Stop optical TX laser? This will immediately disconnect PON uplink.') },
 						'|',
 						{ icon: 'reload', text: 'Refresh', click: loadStatus },
@@ -2243,20 +3463,24 @@ function ztePonDef() {
 						origPageBtn('admin/network/zte-pon', ctx)
 					]);
 
-					const kpiGrid = E('div', { 'class': 'wbz-kpis cols3' }, [
-						card('ONU State', 'fiber', [ stateBadgeWrap, pillBox ]),
-						card('OLT & Registration', 'link', [ oltKv ]),
-						card('SFF-8472 DDM Optical Telemetry', 'temp', [ rxM, txM, biasM, tempM, vccM, calibLine ])
+					const topRow = E('div', { 'class': 'wbz-kpis cols3' }, [
+						card('ONU State', 'fiber', [ stateBadgeWrap, pillBox, oltKv ]),
+						card('Optical Transceiver Telemetry (SFF-8472 DDM)', 'temp', [ rxM, txM, biasM, tempM, vccM, bosaStrip, calibHint ], [ calibBadgeHost ])
+					]);
+
+					const midRow = E('div', { 'class': 'wbz-form-cols cols2' }, [
+						card('Physical Layer & Security', 'lock', [ sigGrid, physKv ]),
+						card('Protocol & Reliability Counters', 'diag', [ protoKv ])
 					]);
 
 					const graphRow = E('div', { 'class': 'wbz-graphs' }, [
 						card('Optical Power (dBm)', 'graph', [ optGraph.el ]),
-						card('PON Traffic', 'conns', [ trafGraph.el ])
+						card('PON Traffic', 'conns', [ trafGraph.el ], [ trafPathBadge ])
 					]);
 
 					body.replaceChildren(E('div', { 'class': 'wbz-pane' }, [
 						bar,
-						E('div', { 'class': 'wbz-scroll' }, [ errBox, kpiGrid, graphRow ])
+						E('div', { 'class': 'wbz-scroll' }, [ errBox, topRow, midRow, graphRow ])
 					]));
 
 					loadStatus();
@@ -2271,84 +3495,279 @@ function ztePonDef() {
 			{
 				id: 'datapath', title: 'Datapath & Bindings',
 				render(body, ctx) {
-					let bindCtx = {};
 					const errBox = E('div', { 'class': 'wbz-err', 'hidden': true });
-					const candCols = [
+					const diagHost = E('div', { 'style': 'display:flex;flex-direction:column;gap:6px' });
+					const oltVlanBadge = E('span', {});
+					const l2MetaHost = E('span', { 'class': 'wbz-row' });
+
+					const flowCols = [
+						{ id: 'type', text: 'Type' },
 						{ id: 'alloc', text: 'Alloc ID', align: 'right' },
-						{ id: 'gem', text: 'GEM ID', align: 'right' },
+						{ id: 'gem', text: 'GEM ID' },
 						{ id: 'uni', text: 'UNI VID', align: 'right' },
 						{ id: 'ani', text: 'ANI VID', align: 'right' },
 						{ id: 'act', text: 'VLAN Action' },
-						{ id: 'mcast', text: 'Multicast' },
-						{ id: 'aes', text: 'AES' }
+						{ id: 'pbit', text: 'P-Bit Mask' },
+						{ id: 'aes', text: 'Encryption' },
+						{ id: 'occ', text: 'Current Binding' }
 					];
 					const brCols = [
 						{ id: 'br', text: 'Bridge' },
-						{ id: 'pon', text: 'PON Interface' },
-						{ id: 'vid', text: 'VID', align: 'right' },
-						{ id: 'mvid', text: 'Mcast VID', align: 'right' },
-						{ id: 'ports', text: 'LAN Ports' },
-						{ id: 'tx', text: 'UGEM TX Pkts', align: 'right' },
-						{ id: 'rx', text: 'DRSMT RX Pkts', align: 'right' }
+						{ id: 'pon', text: 'PON Port' },
+						{ id: 'ports', text: 'LAN Trunk / Ports' },
+						{ id: 'vlan', text: 'UNI → ANI VLAN' },
+						{ id: 'gem', text: 'GEM / USCH QID' },
+						{ id: 'fdb', text: 'HW FDB' },
+						{ id: 'cnt', text: 'HW GEM RX / TX' }
+					];
+					const ndCols = [
+						{ id: 'name', text: 'Interface' },
+						{ id: 'role', text: 'Role' },
+						{ id: 'state', text: 'Link State' },
+						{ id: 'car', text: 'Carrier' },
+						{ id: 'rx', text: 'RX Packets / Bytes', align: 'right' },
+						{ id: 'tx', text: 'TX Packets / Bytes', align: 'right' }
 					];
 
-					const candTbl = makeTable({ key: 'z.pon.cand', live: false }, ctx);
-					const brTbl = makeTable({ key: 'z.pon.l2br', live: false }, ctx);
+					let curFlows = [];
+					const flowTbl = makeTable({
+						key: 'z.pon.flows', live: false,
+						onOpen: (r) => {
+							const f = r.raw;
+							const sp = resolvePonFlowSpec(f, getBaseDev());
 
-					const lanPorts = () => {
-						const ctxPorts = toArr(bindCtx, [ 'lan_ports', 'ports' ]);
+							if (asFlag(f.multicast))
+								openIptvBindDialog(ctx, f, sp, 'multicast', curFlows, loadAll);
+							else
+								openWanBindDialog(ctx, f, sp, curFlows, loadAll);
+						}
+					}, ctx);
+					const brTbl = makeTable({
+						key: 'z.pon.l2br', live: false,
+						onOpen: (r) => r.raw && openUnbindBridgeDialog(ctx, r.raw, loadAll)
+					}, ctx);
+					const ndTbl = makeTable({ key: 'z.pon.nd', live: false }, ctx);
 
-						if (ctxPorts.length)
-							return ctxPorts.map((p) => typeof(p) == 'object' ? (p.name || p.ifname || p.id) : String(p));
+					const getFlowOccText = (flow, spec, st, bc) => {
+						const ponDev = getBaseDev();
+						const isMc = asFlag(flow.multicast);
+						const parts = [];
+						const wan = bc.wan || {};
 
-						const devs = Object.keys(data.get('netdev') || {}).filter((n) => /^lan\d+$|^eth\d+$/i.test(n)).sort();
+						if (!isMc && wan.exists && wan.auto && wan.device === spec.dev) {
+							parts.push('WAN (' + String(wan.proto || 'dhcp').toUpperCase() + getPonWanIpv6Suffix(wan) + ')');
+							if (getPonWanFirewallIssue(bc, ponDev))
+								parts.push('!No FW WAN');
+						}
 
-						return devs.length ? devs : [ 'lan1', 'lan2', 'lan3', 'lan4' ];
+						findPonCustomL3ForDev(spec.dev, bc).forEach((c) => {
+							parts.push(c.name + ' (' + String(c.proto || 'l3').toUpperCase() + ')');
+						});
+
+						if (spec.vid != null) {
+							if (matchPonIptvVid(spec.vid, 'unicast', isMc, ponDev, bc))
+								parts.push('IPTV VLAN');
+							if (matchPonIptvVid(spec.vid, 'multicast', isMc, ponDev, bc))
+								parts.push('IPTV Multicast');
+
+							const seen = new Set();
+
+							findPonManagedBridgesForVid(spec.vid, isMc, bc).forEach((b) => {
+								seen.add(b.bridge);
+								const modeTxt = b.mode === 'tagged' ? 'Trunk' : 'Untagged';
+								const pTxt = b.lan_ports?.length ? b.lan_ports.join(',') : b.bridge;
+
+								parts.push('D-13 (' + pTxt + ' ' + modeTxt + ')');
+							});
+
+							(st?.l2br?.slots || []).forEach((s) => {
+								if (!seen.has(s.bridge) && (s.pon_ifname === spec.dev || (isMc && s.mcast_ifname === spec.dev))) {
+									seen.add(s.bridge);
+									parts.push('D-13 (' + s.bridge + ')');
+								}
+							});
+						}
+
+						return parts.length ? parts.join(' · ') : t('Unbound');
 					};
-
-					const selCand = () => candTbl.selected()[0]?.raw || {};
-					const selBr = () => brTbl.selected()[0]?.raw || null;
 
 					const loadAll = async () => {
 						try {
-							const [ cRes, bRes ] = await Promise.all([
+							const [ sRes, cRes, lRes ] = await Promise.all([
+								callPon('status_json'),
 								callPon('bind_context').catch(() => ({ data: {} })),
 								callPon('l2br_json').catch(() => ({ data: {} }))
 							]);
 
 							errBox.hidden = true;
-							bindCtx = cRes.data || {};
-							const cands = toArr(bindCtx, [ 'candidates', 'datapaths', 'gems', 'items', 'list' ]);
+							const st = sRes.data || {};
+							const bc = cRes.data || {};
+							const l2 = lRes.data || st.l2br || {};
 
-							candTbl.setRows(candCols, cands.map((c, i) => ({
-								id: 'c' + i + '_' + (c.gem_id ?? i),
-								raw: c,
-								v: {
-									alloc: c.alloc_id ?? '',
-									gem: { t: String(c.gem_id ?? ''), icon: 'fiber', icls: 'cyan' },
-									uni: c.uni_vid ?? '',
-									ani: c.ani_vid ?? '',
-									act: c.vlan_act_str || c.vlan_act || '',
-									mcast: t(asFlag(c.multicast) ? 'Yes' : 'No'),
-									aes: asFlag(c.aes_enable) ? 'AES-128' : t('OFF')
-								}
-							})));
+							st.l2br = l2;
+							shared.status = st;
+							shared.bindCtx = bc;
 
-							const brs = toArr(bRes.data, [ 'bridges', 'l2br', 'items', 'list' ]);
+							const baseDev = getBaseDev();
 
-							brTbl.setRows(brCols, brs.map((b, i) => ({
-								id: b.bridge || ('br' + i),
-								raw: b,
-								v: {
-									br: { t: b.bridge || '', icon: 'brdg', icls: 'green' },
-									pon: b.pon_ifname || b.pon_dev || '',
-									vid: b.vid ?? '',
-									mvid: b.mcast_vid ?? '',
-									ports: Array.isArray(b.lan_ports) ? b.lan_ports.join(', ') : (b.lan_ports || ''),
-									tx: fmt.num(b.ugem_tx_pkts || 0),
-									rx: fmt.num(b.drsmt_rx_pkts || 0)
-								}
-							})));
+							curFlows = Array.isArray(st.datapath?.candidates) ? st.datapath.candidates : [];
+
+							const banners = [];
+							const fwIssue = getPonWanFirewallIssue(bc, baseDev);
+
+							if (fwIssue) {
+								banners.push(E('div', { 'class': 'wbz-banner warn' }, [
+									E('div', { 'class': 'wbz-row' }, [
+										E('b', {}, [ 'Missing Firewall WAN Zone: ' + fwIssue.ifaces.join(', ') + ' (' + fwIssue.device + ')' ]),
+										!fwIssue.noWanZone ? wb.btn({
+											text: 'Fix via Quick Bind WAN', cls: 'accent',
+											click: () => {
+												const hit = curFlows.find((f) => !asFlag(f.multicast) && resolvePonFlowSpec(f, baseDev).dev === fwIssue.device) || { gem_id: '-', multicast: 0 };
+												const sp = resolvePonFlowSpec(hit, baseDev);
+
+												openWanBindDialog(ctx, hit, sp.dev === fwIssue.device ? sp : Object.assign({}, sp, { dev: fwIssue.device }), curFlows, loadAll);
+											}
+										}) : '',
+										wb.btn({ text: t('Firewall'), cls: 'flat', click: () => nat.open('@firewall') })
+									])
+								]));
+							}
+
+							const unzonedL3 = Array.isArray(bc.custom_l3_ifaces) ? bc.custom_l3_ifaces.filter((c) => c?.name && !c.firewall_zone) : [];
+
+							if (unzonedL3.length) {
+								banners.push(E('div', { 'class': 'wbz-banner warn' }, [
+									E('span', {}, [ 'Custom PON L3 interface without firewall zone: ' + unzonedL3.map((c) => c.name + ' (' + c.device + ')').join(', ') ])
+								]));
+							}
+							diagHost.replaceChildren(...banners);
+
+							const derivedVids = [];
+
+							curFlows.forEach((f) => {
+								const sp = resolvePonFlowSpec(f, baseDev);
+
+								if (sp.vid != null && !derivedVids.includes(sp.vid))
+									derivedVids.push(sp.vid);
+							});
+							const oltVlans = st.pond?.vlan_ids?.length ? st.pond.vlan_ids.join(', ') : derivedVids.join(', ');
+
+							oltVlanBadge.replaceChildren(oltVlans ? badge('OLT VLANs: ' + oltVlans, 'info') : '');
+
+							flowTbl.setRows(flowCols, curFlows.map((f, i) => {
+								const isMc = asFlag(f.multicast);
+								const sp = resolvePonFlowSpec(f, baseDev);
+								const occ = getFlowOccText(f, sp, st, bc);
+
+								return {
+									id: 'f' + i + '_' + (f.gem_id ?? i),
+									raw: f,
+									spec: sp,
+									v: {
+										type: { t: t(isMc ? 'Multicast' : 'Unicast'), icon: 'fiber', icls: isMc ? 'orange' : 'cyan' },
+										alloc: isMc ? '—' : String(f.alloc_id ?? ''),
+										gem: String(f.gem_id ?? '') + ' (0x' + Number(f.gem_id || 0).toString(16) + ')',
+										uni: formatPonVid(f.uni_vid !== undefined ? f.uni_vid : f.vlan_id),
+										ani: formatPonVid(f.ani_vid !== undefined ? f.ani_vid : f.vlan_id),
+										act: String(f.vlan_act_str || 'PASS').toUpperCase(),
+										pbit: formatPonPbitMask(f.pbit_mask),
+										aes: asFlag(f.aes_enable) ? 'AES-128' : t('Plain'),
+										occ
+									}
+								};
+							}), 'Waiting for OLT OMCI/OAM provisioning...');
+
+							const managed = Array.isArray(bc.managed_bridges) ? bc.managed_bridges : [];
+							const slots = Array.isArray(l2.slots) ? l2.slots : [];
+							const slotMap = Object.fromEntries(slots.filter((s) => s?.bridge).map((s) => [ s.bridge, s ]));
+							const merged = [];
+							const seenBr = new Set();
+
+							managed.forEach((m) => { seenBr.add(m.bridge); merged.push({ m, s: slotMap[m.bridge] || null }); });
+							slots.forEach((s) => { if (s?.bridge && !seenBr.has(s.bridge)) { seenBr.add(s.bridge); merged.push({ m: null, s }); } });
+
+							const armed = asFlag(l2.ppu_armed);
+
+							l2MetaHost.replaceChildren(
+								badge(t(armed ? 'PPU Armed' : 'Standby'), armed ? 'ok' : 'warn'),
+								badge('HW FDB: ' + Number(l2.fdb_hw_programmed || 0) + ' / ' + Number(l2.fdb_cache_used || 0), 'info'),
+								bc.br_lan_ports?.length ? badge('br-lan: ' + bc.br_lan_ports.join(','), 'muted') : ''
+							);
+
+							brTbl.setRows(brCols, merged.map(({ m, s }, idx) => {
+								const brName = m?.bridge || s?.bridge || ('br' + idx);
+								const ponPort = ((s?.pon_ifname || m?.pon_dev || '—') + ((s?.mcast_ifname || m?.mcast_dev) ? ' + ' + (s?.mcast_ifname || m?.mcast_dev) : ''));
+								const lanPortsTxt = m?.lan_ifnames?.length
+									? (m.lan_ifnames.join(', ') + (m.mode === 'tagged' ? ' (Trunk)' : ' (' + t('Untagged') + ')'))
+									: (s?.lan_ports || '—');
+								const vlanTxt = s
+									? ((s.uni_vid ? s.uni_vid : 'Untagged') + ' → ' + (s.wire_vid ?? '—') + ' (' + String(s.vlan_act || 'pass').toUpperCase() + ', P' + Number(s.pon_pcp || 0) + ')')
+									: (m ? ((m.mode === 'tagged' ? 'VID ' + m.lan_vid : 'Untagged') + ' → ' + m.vid) : '—');
+								const gemTxt = s ? ((s.gem_id ?? 0) + ' / Q' + (s.usch_qid ?? 0)) : 'Pending';
+								const fdbTxt = s ? ((s.fdb_hw_active || 0) + ' / ' + (s.fdb_learned || 0)) : '0 / 0';
+								const cntTxt = s
+									? ((Number(s.tx_mon_slot) >= 0 || Number(s.rx_mon_slot) >= 0)
+										? (fmt.num(s.drsmt_rx_pkts || 0) + ' / ' + fmt.num(s.ugem_tx_pkts || 0))
+										: (fmt.num(l2.pon_sta_rx_pkts || 0) + ' / ' + fmt.num(l2.pon_sta_tx_pkts || 0)))
+									: '—';
+								const fbVid = (!m && /^br-pon-([1-9]\d*)$/.test(brName)) ? Number(brName.replace(/^br-pon-/, '')) : NaN;
+
+								return {
+									id: brName,
+									raw: m || (isValidPonVid(fbVid) ? { bridge: brName, vid: fbVid } : null),
+									v: {
+										br: { t: brName, icon: 'brdg', icls: 'green' },
+										pon: ponPort,
+										ports: lanPortsTxt,
+										vlan: vlanTxt,
+										gem: gemTxt,
+										fdb: fdbTxt,
+										cnt: cntTxt
+									}
+								};
+							}), 'No pure-L2 optical bridge active.');
+
+							const ndRows = [];
+							const nets = st.netdevs || {};
+
+							if (nets.pon?.present)
+								ndRows.push({ role: t('PON Base'), d: nets.pon });
+							(nets.vlans || []).forEach((v) => ndRows.push({ role: t('VLAN Subif'), d: v }));
+
+							const roleMap = {};
+							const addRole = (dev, r) => {
+								if (!dev || !r) return;
+								(roleMap[dev] = roleMap[dev] || []);
+								if (!roleMap[dev].includes(r)) roleMap[dev].push(r);
+							};
+
+							if (bc.wan?.exists && bc.wan.auto && bc.wan.device)
+								addRole(bc.wan.device, 'wan' + getPonWanIpv6Suffix(bc.wan));
+							(bc.custom_l3_ifaces || []).forEach((c) => addRole(c.device, c.name + ' (' + String(c.proto || 'l3').toUpperCase() + ')'));
+							if (bc.iptv?.installed) {
+								if (bc.iptv.vlan_id) addRole(baseDev + '.' + bc.iptv.vlan_id, 'zte_iptv');
+								if (bc.iptv.mcast_vlan) addRole(baseDev + '.' + bc.iptv.mcast_vlan, 'zte_iptv (mcast)');
+							}
+							managed.forEach((b) => {
+								if (b.pon_dev) addRole(b.pon_dev, b.bridge);
+								if (b.mcast_dev) addRole(b.mcast_dev, b.bridge + ' (mcast)');
+							});
+
+							ndTbl.setRows(ndCols, ndRows.map(({ role, d: nd }) => {
+								const extra = roleMap[nd.name] || [];
+
+								return {
+									id: nd.name,
+									v: {
+										name: { t: nd.name, icon: 'iface', icls: (nd.operstate === 'up' || nd.carrier === 1) ? 'green' : 'fade' },
+										role: role + (extra.length ? ' (' + extra.join(' · ') + ')' : ''),
+										state: String(nd.operstate || 'down').toUpperCase(),
+										car: nd.carrier === 1 ? 'UP' : 'NO CARRIER',
+										rx: fmt.num(nd.rx_packets || 0) + ' / ' + fmt.bytes(nd.rx_bytes || 0),
+										tx: fmt.num(nd.tx_packets || 0) + ' / ' + fmt.bytes(nd.tx_bytes || 0)
+									}
+								};
+							}));
 						}
 						catch (e) {
 							errBox.hidden = false;
@@ -2356,95 +3775,69 @@ function ztePonDef() {
 						}
 					};
 
-					const doBindWan = async () => {
-						const c = selCand();
-						const v = await formDialog({
-							title: 'Bind WAN', ok: 'Bind WAN',
-							values: { dev: 'pon', vid: c.uni_vid ?? c.ani_vid ?? '', proto: 'pppoe', username: '', password: '', ipv6: true },
-							fields: [
-								{ id: 'dev', label: 'Device', def: 'pon' },
-								{ id: 'vid', label: 'VLAN ID', placeholder: 'e.g. 41' },
-								{ id: 'proto', label: 'Protocol', type: 'combo', items: [ { value: 'pppoe', text: 'PPPoE' }, { value: 'dhcp', text: 'DHCP' }, { value: 'static', text: 'Static' } ] },
-								{ id: 'username', label: 'Username', show: (x) => x.proto == 'pppoe' },
-								{ id: 'password', label: 'Password', type: 'secret', show: (x) => x.proto == 'pppoe' },
-								{ id: 'ipv6', label: 'Enable IPv6', type: 'check', def: true }
-							]
-						});
+					const pickFlow = (wantMcast) => {
+						const sel = flowTbl.selected()[0];
 
-						if (!v) return;
-						await runAction(ctx, () => callPon('bind_wan', v.dev, v.vid ? String(v.vid) : '', v.proto, v.username, v.password, v.ipv6 ? '1' : '0'), 'Operation completed');
-						loadAll();
-					};
+						if (sel?.raw && (wantMcast == null || asFlag(sel.raw.multicast) === wantMcast))
+							return { flow: sel.raw, spec: sel.spec };
 
-					const doBindIptv = async () => {
-						const c = selCand();
-						const v = await formDialog({
-							title: 'Bind IPTV', ok: 'Bind IPTV',
-							values: { mode: 'multicast', vid: c.uni_vid ?? '', mcast_vid: c.ani_vid ?? '', lan_ports: [] },
-							fields: [
-								{ id: 'mode', label: 'Mode', type: 'combo', items: [ { value: 'unicast', text: 'Unicast' }, { value: 'multicast', text: 'Multicast' }, { value: 'bridge', text: 'Bridge' } ] },
-								{ id: 'vid', label: 'VLAN ID' },
-								{ id: 'mcast_vid', label: 'Mcast VID' },
-								{ id: 'lan_ports', label: 'LAN Ports', type: 'checks', items: lanPorts() }
-							]
-						});
+						const hit = curFlows.find((f) => wantMcast == null || asFlag(f.multicast) === wantMcast) || curFlows[0];
 
-						if (!v) return;
-						await runAction(ctx, () => callPon('bind_iptv', v.mode, String(v.vid || ''), String(v.mcast_vid || ''), (v.lan_ports || []).join(' ')), 'Operation completed');
-						loadAll();
-					};
+						if (!hit) {
+							const baseDev = getBaseDev();
 
-					const doBindBridge = async () => {
-						const c = selCand();
-						const v = await formDialog({
-							title: 'Bind Bridge', ok: 'Bind Bridge',
-							values: { bridge: c.uni_vid ? 'br-pon' + c.uni_vid : '', vid: c.uni_vid ?? '', mcast_vid: '', tagged: '0', lan_ports: [] },
-							fields: [
-								{ id: 'bridge', label: 'Bridge Name', placeholder: 'br-pon41' },
-								{ id: 'vid', label: 'VLAN ID' },
-								{ id: 'mcast_vid', label: 'Mcast VID' },
-								{ id: 'tagged', label: 'VLAN Tagging', type: 'combo', items: [ { value: '0', text: 'Untagged' }, { value: '1', text: 'Tagged' } ] },
-								{ id: 'lan_ports', label: 'LAN Ports', type: 'checks', items: lanPorts() }
-							]
-						});
+							return { flow: { gem_id: '-', multicast: !!wantMcast }, spec: resolvePonFlowSpec({}, baseDev) };
+						}
 
-						if (!v) return;
-						await runAction(ctx, () => callPon('bind_bridge', v.bridge, String(v.vid || ''), String(v.mcast_vid || ''), v.tagged, (v.lan_ports || []).join(' ')), 'Operation completed');
-						loadAll();
-					};
-
-					const doUnbind = async () => {
-						const b = selBr();
-
-						if (!b?.bridge)
-							return ctx.event(t('Select a managed L2 bridge first'), 'warn');
-
-						if (!await confirmDialog('Unbind Bridge', t('Unbind selected bridge "%s"?').replace('%s', b.bridge), 'Unbind Bridge', true))
-							return;
-
-						await runAction(ctx, () => callPon('unbind_bridge', b.bridge), 'Operation completed');
-						loadAll();
+						return { flow: hit, spec: resolvePonFlowSpec(hit, getBaseDev()) };
 					};
 
 					const bar = toolbar([
-						{ icon: 'globe', text: 'Bind WAN', cls: 'accent', click: doBindWan },
-						{ icon: 'iptv', text: 'Bind IPTV', click: doBindIptv },
-						{ icon: 'brdg', text: 'Bind Bridge', click: doBindBridge },
-						{ icon: 'close', text: 'Unbind Bridge', icls: 'red', click: doUnbind },
+						{ icon: 'globe', text: 'Bind WAN', cls: 'accent', click: () => { const p = pickFlow(false); openWanBindDialog(ctx, p.flow, p.spec, curFlows, loadAll); } },
+						{ icon: 'iptv', text: 'Bind IPTV', click: () => {
+							const sel = flowTbl.selected()[0];
+
+							if (sel?.raw && asFlag(sel.raw.multicast))
+								return openIptvBindDialog(ctx, sel.raw, sel.spec, 'multicast', curFlows, loadAll);
+							const p = pickFlow(false);
+
+							if (p.spec.vid == null)
+								return ctx.event('Select a tagged VLAN flow (1–4094) first.', 'warn');
+							openIptvBindDialog(ctx, p.flow, p.spec, 'unicast', curFlows, loadAll);
+						} },
+						{ icon: 'brdg', text: 'Bridge to LAN', click: () => {
+							const p = pickFlow(false);
+
+							if (p.spec.vid == null)
+								return ctx.event('Select a tagged unicast VLAN flow (1–4094) to configure a D-13 bridge.', 'warn');
+							openBridgeBindDialog(ctx, p.flow, p.spec, curFlows, loadAll);
+						} },
+						{ icon: 'close', text: 'Unbind & Restore', icls: 'red', click: () => {
+							const b = brTbl.selected()[0]?.raw || (shared.bindCtx?.managed_bridges || [])[0];
+
+							if (!b)
+								return ctx.event('Select an active managed D-13 bridge first.', 'warn');
+							openUnbindBridgeDialog(ctx, b, loadAll);
+						} },
 						'|',
-						{ icon: 'reload', text: 'Refresh', click: loadAll }
+						{ icon: 'reload', text: 'Refresh', click: loadAll },
+						'>',
+						origPageBtn('admin/network/zte-pon', ctx)
 					]);
 
 					body.replaceChildren(E('div', { 'class': 'wbz-pane' }, [
-						bar, errBox,
-						E('div', { 'class': 'wbz-split' }, [
-							E('div', { 'class': 'wbz-split-pane' }, [
-								E('div', { 'class': 'wbz-subhd' }, [ wb.icon('fiber', 's12'), E('span', {}, [ t('GEM / VLAN Datapath Candidates') ]) ]),
-								E('div', { 'class': 'wbz-tblhost' }, [ candTbl.el ])
-							]),
-							E('div', { 'class': 'wbz-split-pane' }, [
-								E('div', { 'class': 'wbz-subhd' }, [ wb.icon('brdg', 's12'), E('span', {}, [ t('Managed L2 Bridges') ]) ]),
-								E('div', { 'class': 'wbz-tblhost' }, [ brTbl.el ])
+						bar,
+						E('div', { 'class': 'wbz-scroll' }, [
+							errBox,
+							diagHost,
+							card('Provisioned XGEM / T-CONT / VLAN Flows', 'fiber', [
+								E('div', { 'class': 'wbz-tblhost', 'style': 'min-height:165px;height:185px' }, [ flowTbl.el ])
+							], [ oltVlanBadge ]),
+							card('Optical L2 Bridge Hardware Offload (D-13)', 'brdg', [
+								E('div', { 'class': 'wbz-tblhost', 'style': 'min-height:120px;height:135px' }, [ brTbl.el ])
+							], [ l2MetaHost ]),
+							card('PON Network Interfaces & VLAN Offload', 'iface', [
+								E('div', { 'class': 'wbz-tblhost', 'style': 'min-height:115px;height:130px' }, [ ndTbl.el ])
 							])
 						])
 					]));
@@ -2458,96 +3851,221 @@ function ztePonDef() {
 				id: 'params', title: 'Parameters',
 				render(body, ctx) {
 					const errBox = E('div', { 'class': 'wbz-err', 'hidden': true });
+					const modeWarnBox = E('div', { 'class': 'wbz-banner warn', 'hidden': true });
+					const facStrip = E('div', { 'class': 'wbz-strip' });
+
+					let ponSid = 'main';
+					let supportedModes = PON_MODE_ORDER.slice();
+					let curMode = 'xgpon';
+					const isEponMode = () => [ 'epon', '10gepon_asym', '10gepon_sym' ].includes(curMode);
+					const isXponMode = () => !isEponMode();
+
+					const onModeSync = (vals) => {
+						if (vals && vals.mode) {
+							curMode = normalizePonMode(vals.mode) || 'xgpon';
+							fId.set({}, false);
+							fSec.set({}, false);
+						}
+					};
+
 					const fLink = makeForm([
-						{ id: 'enabled', label: 'Enabled', type: 'check', def: true },
-						{ id: 'mode', label: 'Mode', type: 'combo', items: [
-							{ value: 'auto', text: 'Auto' },
-							{ value: 'xgpon', text: 'XG-PON' },
-							{ value: 'xgspon', text: 'XGS-PON' },
-							{ value: 'gpon', text: 'GPON' },
-							{ value: 'epon', text: 'EPON' },
-							{ value: '10gepon', text: '10G-EPON' }
-						] },
-						{ id: 'auto_calibrate', label: 'Auto Calibrate', type: 'check', def: true },
-						{ id: 'ddm_rx_offset', label: 'DDM RX Offset', post: 'dB' },
-						{ id: 'ddm_tx_offset', label: 'DDM TX Offset', post: 'dB' },
-						{ id: 'ge_ports', label: 'GE Ports' }
-					]);
+						{ id: 'enabled', label: 'PON Optical Master Switch', type: 'check', text: 'Enabled', def: false },
+						{ id: 'mode', label: 'PON Operating Mode', type: 'combo', items: PON_MODE_ORDER.map((m) => ({ value: m, text: ponModeLabel(m, true) })) },
+						{ id: 'device', label: 'PON Network Interface', placeholder: 'pon' },
+						{ id: 'auto_calibrate', label: 'Auto-Apply BOSA Calibration', type: 'check', text: 'Enabled', def: true },
+						{ id: 'i2c_bus', label: 'Optical I2C Bus Override', placeholder: 'Auto-detect' },
+						{ id: 'ddm_rx_offset', label: 'RX Optical Power Offset (dB)', placeholder: '0', post: 'dB' },
+						{ id: 'ddm_tx_offset', label: 'TX Optical Power Offset (dB)', placeholder: '0', post: 'dB' },
+						{ id: 'ge_ports', label: 'Reported UNI GE Ports', placeholder: '4' }
+					], {}, { onChange: onModeSync });
+
 					const fAuth = makeForm([
-						{ id: 'serial_number', label: 'Serial Number' },
-						{ id: 'loid', label: 'LOID' },
-						{ id: 'loid_password', label: 'LOID Password', type: 'secret' },
-						{ id: 'registration_id', label: 'Registration ID' },
-						{ id: 'operator_id', label: 'Operator ID' },
-						{ id: 'pon_mac', label: 'PON MAC Address', placeholder: 'AA:BB:CC:DD:EE:FF' }
-					]);
+						{ id: 'serial_number', label: 'PON Serial Number (SN)', placeholder: '12-char ASCII+Hex or 16-hex' },
+						{ id: 'pon_mac', label: 'PON MAC Address', placeholder: 'AA:BB:CC:DD:EE:FF' },
+						{ id: 'loid', label: 'LOID (Logical ONU ID)' },
+						{ id: 'loid_password', label: 'LOID Password', type: 'secret', ctx },
+						{ id: 'registration_id', label: 'Registration ID / PLOAM Password', type: 'secret', ctx },
+						{ id: 'operator_id', label: 'Operator ID (OMCI ME 256)', placeholder: 'CTC' }
+					], {}, { ctx });
+
 					const fId = makeForm([
-						{ id: 'vendor_id', label: 'Vendor ID' },
-						{ id: 'equipment_id', label: 'Equipment ID' },
-						{ id: 'hardware_version', label: 'Hardware Version' },
-						{ id: 'software_version_a', label: 'Software Version A' },
-						{ id: 'software_version_b', label: 'Software Version B' },
-						{ id: 'omcc_version', label: 'OMCC Version', type: 'combo', custom: true, items: [ '0x80', '0x86', '0x96', '0xA0', '0xA3', '0xB0', '0xB4' ] },
-						{ id: 'oam_operator', label: 'OAM Operator' },
-						{ id: 'epon_auth_mode', label: 'EPON Auth Mode', type: 'combo', items: [
-							{ value: '', text: 'Default' },
-							{ value: 'mac', text: 'MAC' },
-							{ value: 'loid', text: 'LOID' },
-							{ value: 'ctc', text: 'CTC' },
-							{ value: 'none', text: 'None' }
-						] }
+						{ id: 'vendor_id', label: 'Vendor ID (4 ASCII chars)', placeholder: 'ZTEG' },
+						{ id: 'equipment_id', label: 'Equipment ID / Model', placeholder: 'ZX279133-ONU' },
+						{ id: 'hardware_version', label: 'Hardware Version', placeholder: 'V1.1' },
+						{ id: 'software_version_a', label: 'Software Version (Bank A)', placeholder: 'V6.0.10P1N1' },
+						{ id: 'software_version_b', label: 'Software Version (Bank B)', placeholder: 'V6.0.10P1N1' },
+						{ id: 'omcc_version', label: 'OMCC Protocol Version', type: 'combo', custom: true, show: () => isXponMode(), items: [
+							{ value: '', text: 'Auto (Mode Default)' },
+							{ value: '0x86', text: '0x86 (ITU-T G.984/G.988 Baseline)' },
+							{ value: '0xa0', text: '0xa0 (ITU-T G.988 Base / GPON)' },
+							{ value: '0xb0', text: '0xb0 (G.988 Extended)' },
+							{ value: '0xb4', text: '0xb4 (G.988 XG-PON / XGS-PON)' },
+							{ value: '0xc0', text: '0xc0 (G.988 Extended v2)' }
+						] },
+						{ id: 'oam_operator', label: 'EPON OAM Profile', type: 'combo', show: () => isEponMode(), items: [
+							{ value: 'ctc', text: 'China Telecom (CTC)' },
+							{ value: 'cmcc', text: 'China Mobile (CMCC)' },
+							{ value: 'cucc', text: 'China Unicom (CUCC)' },
+							{ value: 'standard', text: 'IEEE 802.3ah Standard' }
+						] },
+						{ id: 'epon_auth_mode', label: 'EPON Authentication Mode', type: 'combo', show: () => isEponMode(), items: [
+							{ value: 'auto', text: 'Auto (LOID if configured, else MAC NAK)' },
+							{ value: 'loid', text: 'CTC LOID + Password' },
+							{ value: 'mac', text: 'MAC-only (skip CTC LOID & 60s silence)' }
+						] },
+						{ id: 'ctc_oui', label: 'EPON Extended OAM OUI', placeholder: '111111', show: () => isEponMode() },
+						{ id: 'onu_model', label: 'EPON Short Model (c7/0001)', placeholder: '769E', show: () => isEponMode() }
 					]);
+
 					const fSec = makeForm([
-						{ id: 'disable_enhanced_security', label: 'Disable Enhanced Security', type: 'check', def: false },
-						{ id: 'enh_sec_mode', label: 'Enhanced Security Mode', type: 'combo', items: [
-							{ value: '', text: 'Default' },
-							{ value: '0', text: 'Mode 0 (Disabled)' },
-							{ value: '1', text: 'Mode 1 (Standard)' },
-							{ value: '2', text: 'Mode 2 (AES-CMAC)' },
-							{ value: '3', text: 'Mode 3 (Enhanced)' }
+						{ id: 'disable_enhanced_security', label: 'Disable Enhanced Security (ME 332)', type: 'check', text: 'Enabled', def: false, show: () => isXponMode() },
+						{ id: 'enh_sec_mode', label: 'Enhanced Security Handshake Mode', type: 'combo', show: () => isXponMode(), items: [
+							{ value: 'auto', text: 'Auto (Recommended)' },
+							{ value: 'itu-hmac-sha256', text: 'ITU-HMAC-SHA256 (Huawei MA5800)' },
+							{ value: 'itu', text: 'Standard ITU-T G.988 (16-byte)' },
+							{ value: 'zte', text: 'ZTE OLT Compatibility (17-byte)' }
 						] },
-						{ id: 'enh_sec_psk', label: 'Enhanced Security PSK', type: 'secret' },
-						{ id: 'omci_tx_mode', label: 'OMCI TX Mode', type: 'combo', items: [
-							{ value: '', text: 'Default' },
-							{ value: 'auto', text: 'Auto' },
-							{ value: 'hw', text: 'Hardware (HW)' },
-							{ value: 'sw', text: 'Software (SW)' }
+						{ id: 'enh_sec_psk', label: 'Enhanced Security PSK', type: 'secret', placeholder: 'sn_sn', show: () => isXponMode(), ctx },
+						{ id: 'omci_tx_mode', label: 'Kernel OMCI TX Channel', type: 'combo', show: () => isXponMode(), items: [
+							{ value: '5', text: '5 — Dual Auto (Recommended)' },
+							{ value: '0', text: '0 — Native Hardware FIFO' },
+							{ value: '1', text: '1 — UGEM DMA Ring' },
+							{ value: '2', text: '2 — Hybrid Mirror' }
 						] },
-						{ id: 'omci_ik_mode', label: 'OMCI IK Mode', type: 'combo', items: [
-							{ value: '', text: 'Default' },
-							{ value: 'auto', text: 'Auto' },
-							{ value: 'default', text: 'Default Key' },
-							{ value: 'custom', text: 'Custom' }
+						{ id: 'omci_ik_mode', label: 'OMCI Integrity Key (IK) Activation', type: 'combo', show: () => isXponMode(), items: [
+							{ value: '1', text: '1 — Activate After Next TX (Recommended)' },
+							{ value: '0', text: '0 — Activate Immediately' },
+							{ value: '2', text: '2 — Delayed Compatibility' }
 						] }
+					], {}, { ctx });
+
+					const stripItem = (k, v) => E('span', { 'class': 'wbz-strip-it' }, [
+						E('span', { 'class': 'k' }, [ t(k) + ':' ]),
+						E('span', { 'class': 'v' }, [ v || '—' ])
 					]);
-					let ponSid = 'main', ponDevSid = null;
+
+					const normalizeMac = (s) => {
+						const raw = String(s || '').trim();
+
+						if (!raw) return '';
+						const hex = raw.replace(/[:-]/g, '').toUpperCase();
+
+						return /^[0-9A-F]{12}$/.test(hex) ? hex.match(/.{2}/g).join(':') : raw.toUpperCase();
+					};
+
+					const validateParams = (v1, v2, v3, v4) => {
+						if (v1.device && !/^[a-zA-Z0-9_.-]{1,15}$/.test(v1.device))
+							return 'Invalid PON Linux interface name (1–15 chars).';
+						if (v1.i2c_bus && !/^\d+$/.test(v1.i2c_bus))
+							return 'Optical I2C bus must be a non-negative integer.';
+						for (const [ lbl, dv ] of [ [ 'RX offset', v1.ddm_rx_offset ], [ 'TX offset', v1.ddm_tx_offset ] ]) {
+							if (dv !== '') {
+								const n = Number(dv);
+
+								if (!/^[+-]?(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(dv) || !Number.isFinite(n) || n < -20 || n > 20)
+									return lbl + ' must be between -20 and +20 dB (up to 2 decimal places).';
+							}
+						}
+						if (v1.ge_ports && (!/^[1-8]$/.test(v1.ge_ports)))
+							return 'Reported UNI GE Ports must be an integer between 1 and 8.';
+						if (v2.serial_number && !(/^[A-Za-z0-9]{4}[0-9A-Fa-f]{8}$/.test(v2.serial_number) || /^[0-9A-Fa-f]{16}$/.test(v2.serial_number)))
+							return 'PON Serial Number must be 12-char ASCII+Hex (e.g. ZTEG12345678) or 16-digit Hex.';
+						if (v2.pon_mac) {
+							const hex = v2.pon_mac.replace(/[:-]/g, '');
+
+							if (!/^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$|^[0-9A-Fa-f]{12}$/.test(v2.pon_mac) || /^0{12}$/.test(hex) || (parseInt(hex.slice(0, 2), 16) & 1) !== 0)
+								return 'PON MAC Address must be a valid non-zero unicast MAC address.';
+						}
+						if (v2.registration_id && !(v2.registration_id.length <= 36 || (/^[0-9A-Fa-f]{2,72}$/.test(v2.registration_id) && v2.registration_id.length % 2 === 0)))
+							return 'Registration ID must be up to 36 ASCII chars or an even-length hex string (max 72 hex chars).';
+						if (v3.vendor_id && v3.vendor_id.length !== 4)
+							return 'Vendor ID must be exactly 4 ASCII characters.';
+						if (isXponMode() && v3.omcc_version) {
+							const n = Number(v3.omcc_version);
+
+							if (!Number.isFinite(n) || Math.floor(n) !== n || n < 0x80 || n > 0xff)
+								return 'OMCC Version must be between 0x80 and 0xff (e.g. 0xa0 or 0xb4).';
+						}
+						if (isEponMode() && v3.ctc_oui && !/^[0-9A-Fa-f]{6}$/.test(v3.ctc_oui))
+							return 'EPON Extended OAM OUI must be 6 hexadecimal digits (e.g. 111111).';
+						if (isXponMode() && v4.enh_sec_psk && !(/^(sn_sn|auto|zero|zeros)$/i.test(v4.enh_sec_psk) || /^[0-9A-Fa-f]{32}$/.test(v4.enh_sec_psk)))
+							return 'Enhanced Security PSK must be "sn_sn", "zero", or a 32-character hex key.';
+
+						return '';
+					};
 
 					const loadUci = async () => {
 						try {
-							const [ ponCfg, netCfg ] = await Promise.all([ uciRead('pon'), uciRead('network') ]);
-							const main = uciFirst(ponCfg, [ 'main' ], [ 'pon', 'main', 'global' ]) || {};
-							const dev = uciList(netCfg, 'device').find((s) => s.name == 'pon') || null;
+							const [ sRes, ponCfg, netCfg ] = await Promise.all([
+								callPon('status_json').catch(() => ({ data: shared.status || {} })),
+								uciRead('pon'),
+								uciRead('network')
+							]);
 
+							const st = sRes.data || {};
+							const fac = st.factory || {};
+							const ponName = st.netdevs?.pon?.name || 'pon';
+							const main = uciFirst(ponCfg, [ 'main' ], [ 'pon', 'main', 'global' ]) || {};
+
+							shared.status = st;
+							shared.ponUci = main;
 							errBox.hidden = true;
 							ponSid = main['.name'] || 'main';
-							ponDevSid = dev ? dev['.name'] : null;
+							supportedModes = resolveSupportedPonModes(st);
+
+							const modeCombo = fLink.el.querySelector('.wbcombo');
+
+							if (modeCombo?.setItems)
+								modeCombo.setItems(supportedModes.map((m) => ({ value: m, text: ponModeLabel(m, true) })), clampSupportedPonMode(main.mode || 'xgpon', supportedModes));
+
+							facStrip.replaceChildren(
+								stripItem('Factory Model', fac.model),
+								stripItem('Factory SN', fac.sn),
+								stripItem('Hardware Ver', fac.hw_ver),
+								stripItem('Vendor ID', fac.vendor_id),
+								stripItem('Factory MAC', fac.mac),
+								stripItem('Detected PON Netdev', ponName)
+							);
+
+							const rawSavedMode = normalizePonMode(main.mode);
+							const clampedMode = clampSupportedPonMode(rawSavedMode || 'xgpon', supportedModes);
+
+							curMode = clampedMode;
+							if (rawSavedMode && !supportedModes.includes(rawSavedMode)) {
+								modeWarnBox.hidden = false;
+								modeWarnBox.textContent = 'Unsupported saved PON mode "' + ponModeLabel(rawSavedMode, true) + '" for this optical module; switched to "' + ponModeLabel(clampedMode, true) + '". Click Save & Apply to update.';
+							}
+							else {
+								modeWarnBox.hidden = true;
+							}
+
+							const targetDev = String(main.device || ponName || 'pon').trim() || 'pon';
+							const devSecs = uciList(netCfg, 'device').filter((s) => s.name === targetDev);
+							const bareIfSecs = uciList(netCfg, 'interface').filter((s) => (s.device || s.ifname) === targetDev && s.proto && s.proto !== 'none');
+							const curMac = (devSecs.slice().reverse().find((s) => s.macaddr)?.macaddr)
+								|| (bareIfSecs.slice().reverse().find((s) => s.macaddr)?.macaddr)
+								|| main.macaddr || main.pon_mac || '';
 
 							fLink.set({
-								enabled: asFlag(main.enabled ?? '1'),
-								mode: main.mode || 'auto',
+								enabled: asFlag(main.enabled ?? '0'),
+								mode: clampedMode,
+								device: main.device ?? '',
 								auto_calibrate: asFlag(main.auto_calibrate ?? '1'),
+								i2c_bus: main.i2c_bus ?? '',
 								ddm_rx_offset: main.ddm_rx_offset ?? '',
 								ddm_tx_offset: main.ddm_tx_offset ?? '',
 								ge_ports: main.ge_ports ?? ''
 							}, true);
+
 							fAuth.set({
 								serial_number: main.serial_number ?? '',
+								pon_mac: curMac,
 								loid: main.loid ?? '',
 								loid_password: main.loid_password ?? '',
 								registration_id: main.registration_id ?? '',
-								operator_id: main.operator_id ?? '',
-								pon_mac: dev?.macaddr ?? ''
+								operator_id: main.operator_id ?? ''
 							}, true);
+
 							fId.set({
 								vendor_id: main.vendor_id ?? '',
 								equipment_id: main.equipment_id ?? '',
@@ -2555,15 +4073,18 @@ function ztePonDef() {
 								software_version_a: main.software_version_a ?? '',
 								software_version_b: main.software_version_b ?? '',
 								omcc_version: main.omcc_version ?? '',
-								oam_operator: main.oam_operator ?? '',
-								epon_auth_mode: main.epon_auth_mode ?? ''
+								oam_operator: main.oam_operator || 'ctc',
+								epon_auth_mode: main.epon_auth_mode || 'auto',
+								ctc_oui: main.ctc_oui ?? '',
+								onu_model: main.onu_model ?? ''
 							}, true);
+
 							fSec.set({
 								disable_enhanced_security: asFlag(main.disable_enhanced_security ?? '0'),
-								enh_sec_mode: main.enh_sec_mode ?? '',
+								enh_sec_mode: main.enh_sec_mode || 'auto',
 								enh_sec_psk: main.enh_sec_psk ?? '',
-								omci_tx_mode: main.omci_tx_mode ?? '',
-								omci_ik_mode: main.omci_ik_mode ?? ''
+								omci_tx_mode: main.omci_tx_mode || '5',
+								omci_ik_mode: main.omci_ik_mode || '1'
 							}, true);
 						}
 						catch (e) {
@@ -2574,14 +4095,32 @@ function ztePonDef() {
 
 					const saveAndApply = async () => {
 						const v1 = fLink.get(), v2 = fAuth.get(), v3 = fId.get(), v4 = fSec.get();
+						const valErr = validateParams(v1, v2, v3, v4);
+
+						if (valErr) {
+							errBox.hidden = false;
+							errBox.textContent = valErr;
+
+							return;
+						}
+
+						errBox.hidden = true;
+						const ponName = shared.status?.netdevs?.pon?.name || 'pon';
+						const targetDev = String(v1.device || ponName || 'pon').trim() || 'pon';
+						const macNorm = normalizeMac(v2.pon_mac);
+
 						const ponVals = {
 							enabled: v1.enabled ? '1' : '0',
-							mode: v1.mode || null,
+							mode: clampSupportedPonMode(v1.mode, supportedModes),
+							device: v1.device || null,
 							auto_calibrate: v1.auto_calibrate ? '1' : '0',
+							i2c_bus: v1.i2c_bus || null,
 							ddm_rx_offset: v1.ddm_rx_offset || null,
 							ddm_tx_offset: v1.ddm_tx_offset || null,
 							ge_ports: v1.ge_ports || null,
 							serial_number: v2.serial_number || null,
+							macaddr: null,
+							pon_mac: null,
 							loid: v2.loid || null,
 							loid_password: v2.loid_password || null,
 							registration_id: v2.registration_id || null,
@@ -2591,30 +4130,40 @@ function ztePonDef() {
 							hardware_version: v3.hardware_version || null,
 							software_version_a: v3.software_version_a || null,
 							software_version_b: v3.software_version_b || null,
-							omcc_version: v3.omcc_version || null,
-							oam_operator: v3.oam_operator || null,
-							epon_auth_mode: v3.epon_auth_mode || null,
-							disable_enhanced_security: v4.disable_enhanced_security ? '1' : '0',
-							enh_sec_mode: v4.enh_sec_mode || null,
-							enh_sec_psk: v4.enh_sec_psk || null,
-							omci_tx_mode: v4.omci_tx_mode || null,
-							omci_ik_mode: v4.omci_ik_mode || null
+							omcc_version: isXponMode() ? (v3.omcc_version || null) : null,
+							oam_operator: isEponMode() ? (v3.oam_operator || null) : null,
+							epon_auth_mode: isEponMode() ? (v3.epon_auth_mode || null) : null,
+							ctc_oui: isEponMode() ? (v3.ctc_oui || null) : null,
+							onu_model: isEponMode() ? (v3.onu_model || null) : null,
+							disable_enhanced_security: isXponMode() ? (v4.disable_enhanced_security ? '1' : '0') : null,
+							enh_sec_mode: isXponMode() ? (v4.enh_sec_mode || 'auto') : null,
+							enh_sec_psk: isXponMode() ? (v4.enh_sec_psk || null) : null,
+							omci_tx_mode: isXponMode() ? (v4.omci_tx_mode || '5') : null,
+							omci_ik_mode: isXponMode() ? (v4.omci_ik_mode || '1') : null
 						};
 
 						await runAction(ctx, async () => {
+							const netCfg = await uciRead('network');
+							const devSecs = uciList(netCfg, 'device').filter((s) => s.name === targetDev);
+							const bareIfSecs = uciList(netCfg, 'interface').filter((s) => (s.device || s.ifname) === targetDev && s.macaddr);
+
 							await data.commit(t('PON Access') + ': ' + t('Parameters'), (tx) => {
 								const ponMap = data.get('uci:pon') || {};
 
 								ponMap[ponSid] ? tx.set('pon', ponSid, ponVals) : tx.add('pon', 'pon', ponSid, ponVals);
-								if (v2.pon_mac) {
-									if (ponDevSid)
-										tx.set('network', ponDevSid, { macaddr: v2.pon_mac });
-									else
-										tx.add('network', 'device', null, { name: 'pon', macaddr: v2.pon_mac });
+								if (macNorm) {
+									if (devSecs.length) {
+										devSecs.slice(0, -1).forEach((s) => tx.set('network', s['.name'], { macaddr: null }));
+										tx.set('network', devSecs[devSecs.length - 1]['.name'], { macaddr: macNorm });
+									}
+									else {
+										tx.add('network', 'device', null, { name: targetDev, macaddr: macNorm });
+									}
 								}
-								else if (ponDevSid) {
-									tx.set('network', ponDevSid, { macaddr: null });
+								else {
+									devSecs.forEach((s) => tx.set('network', s['.name'], { macaddr: null }));
 								}
+								bareIfSecs.forEach((s) => tx.set('network', s['.name'], { macaddr: null }));
 							});
 							await callPon('apply');
 						}, 'Saved and applied');
@@ -2628,42 +4177,48 @@ function ztePonDef() {
 
 					const bar = toolbar([
 						{ icon: 'check', text: 'Save & Apply', cls: 'accent', click: saveAndApply },
-						{ icon: 'reload', text: 'Sync Factory', click: syncFactory },
+						{ icon: 'reload', text: 'Fill Empty Fields from Factory', click: syncFactory },
 						'|',
 						{ icon: 'reload', text: 'Reload', click: loadUci },
-						{ icon: 'reset', text: 'Reset Changes', click: () => { fLink.reset(); fAuth.reset(); fId.reset(); fSec.reset(); } }
+						{ icon: 'reset', text: 'Reset Changes', click: () => { fLink.reset(); fAuth.reset(); fId.reset(); fSec.reset(); errBox.hidden = true; } },
+						'>',
+						origPageBtn('admin/network/zte-pon/config', ctx)
 					]);
 
 					body.replaceChildren(E('div', { 'class': 'wbz-pane' }, [
 						bar,
+						facStrip,
 						E('div', { 'class': 'wbz-scroll' }, [
 							errBox,
+							modeWarnBox,
 							E('div', { 'class': 'wbz-form-cols cols2' }, [
 								card('Link & Hardware', 'fiber', [ fLink.el ]),
 								card('OLT Authentication', 'key', [ fAuth.el ]),
 								card('ONU Identity', 'info', [ fId.el ]),
-								card('Security & OMCI', 'lock', [ fSec.el ])
+								card('Security & Channel', 'lock', [ fSec.el ])
 							])
 						])
 					]));
 
 					loadUci();
 
-					return { refresh: loadUci };
+					return { refresh: loadUci, dispose: () => { fAuth.destroy(); fSec.destroy(); } };
 				}
 			},
 			{
 				id: 'diag', title: 'Diagnostics & Backup',
 				render(body, ctx) {
 					const errBox = E('div', { 'class': 'wbz-err', 'hidden': true });
+					const omciStatBadge = badge('Captured: 0 · Showing: 0', 'info');
+
 					const omciCols = [
+						{ id: 'idx', text: '#', align: 'right' },
+						{ id: 'ts', text: 'Time (s)', align: 'right' },
 						{ id: 'dir', text: 'Direction' },
+						{ id: 'mic', text: 'MIC' },
 						{ id: 'tci', text: 'TCI' },
 						{ id: 'act', text: 'Action' },
 						{ id: 'me', text: 'ME Name' },
-						{ id: 'cls', text: 'Class ID', align: 'right' },
-						{ id: 'ent', text: 'Entity ID', align: 'right' },
-						{ id: 'mic', text: 'MIC' },
 						{ id: 'hex', text: 'Hex', max: 420 }
 					];
 					const evCols = [
@@ -2671,90 +4226,19 @@ function ztePonDef() {
 						{ id: 'lvl', text: 'Level' },
 						{ id: 'msg', text: 'Message', max: 700 }
 					];
+
 					const omciTbl = makeTable({
 						key: 'z.pon.omci', live: false,
 						quickFilter: {
-							id: 'dir', width: 95, value: '',
-							items: [ { value: '', text: t('All') }, { value: 'RX', text: 'RX' }, { value: 'TX', text: 'TX' } ],
-							match: (r, v) => String(r.dir || '').toUpperCase() == v
+							id: 'dir', width: 100, value: '',
+							items: [ { value: '', text: t('All') }, { value: 'RX', text: 'RX (OLT→ONU)' }, { value: 'TX', text: 'TX (ONU→OLT)' } ],
+							match: (r, v) => String(r.dir || '').toUpperCase() === v
 						},
-						onOpen: (r) => textDialog({ title: t('OMCI Frame #') + r.tci, text: JSON.stringify(r.raw, null, 2) })
+						onOpen: (r) => textDialog({ title: t('OMCI Frame #') + r.tci, text: JSON.stringify(r.raw, null, 2), filename: 'omci-frame-' + r.tci + '.json' })
 					}, ctx);
-					const evTbl = makeTable({ key: 'z.pon.events', live: false, stick: true }, ctx);
+					const evTbl = makeTable({ key: 'z.pon.events', live: false }, ctx);
+					const facKv = kvGrid();
 					const regPre = E('pre', { 'class': 'wbz-pre' }, [ t('Click "Read HW Registers" to query hardware registers.') ]);
-
-					const omciPane = E('div', { 'class': 'wbz-tblhost' }, [ omciTbl.el ]);
-					const evPane = E('div', { 'class': 'wbz-tblhost', 'hidden': true }, [ evTbl.el ]);
-					const regPane = E('div', { 'class': 'wbz-pane', 'style': 'position:relative;flex:1 1 0;padding:8px;gap:6px', 'hidden': true }, [
-						E('div', { 'class': 'wbz-row', 'style': 'justify-content:flex-end' }, [
-							wb.btn({ icon: 'copy', text: t('Copy'), cls: 'flat', click: () => { wb.copyText(regPre.textContent); ctx.event(t('Copied to clipboard'), 'ok', null, 1800); } }),
-							wb.btn({ icon: 'down', text: t('Download'), cls: 'flat', click: () => wb.downloadText('zte-pon-hw-regs.txt', regPre.textContent) })
-						]),
-						regPre
-					]);
-
-					let curView = 0;
-					const setView = (idx) => {
-						curView = idx;
-						omciPane.hidden = idx != 0;
-						evPane.hidden = idx != 1;
-						regPane.hidden = idx != 2;
-						subRadio.select(idx);
-					};
-					const subRadio = wb.radio([ t('OMCI Capture'), t('Events'), t('HW Registers') ], 0, setView);
-
-					const captureOmci = async () => {
-						setView(0);
-						const r = await runAction(ctx, () => callPon('capture_omci_json', 5, 200));
-
-						if (!r) return;
-						const frames = toArr(r.data, [ 'frames', 'packets', 'items', 'list', 'omci' ]);
-
-						omciTbl.setRows(omciCols, frames.map((f, i) => {
-							const dir = String(f.dir || f.direction || '').toUpperCase();
-							const mic = f.mic_ok;
-
-							return {
-								id: 'm' + i, dir, tci: f.tci, raw: f,
-								cls: mic === false || mic === 0 || mic === '0' ? 'bad' : '',
-								v: {
-									dir: { t: dir, icon: dir == 'TX' ? 'tx' : 'rx', icls: dir == 'TX' ? 'cyan' : 'green' },
-									tci: f.tci ?? '',
-									act: f.action_name || f.action || '',
-									me: f.me_name || '',
-									cls: f.class_id ?? '',
-									ent: f.entity_id ?? '',
-									mic: mic == null ? '' : t(asFlag(mic) ? 'OK' : 'FAIL'),
-									hex: f.hex || ''
-								}
-							};
-						}));
-					};
-
-					const loadEvents = async () => {
-						setView(1);
-						const r = await runAction(ctx, () => callPon('events'));
-
-						if (!r) return;
-						const list = Array.isArray(r.data) ? r.data : toArr(r.data, [ 'events', 'items', 'list' ]);
-						const rows = list.length ? list.map((e, i) => ({
-							id: 'e' + i,
-							cls: /err|crit|fail/i.test(e.level || '') ? 'bad' : /warn/i.test(e.level || '') ? 'warn' : '',
-							v: { time: e.time || e.timestamp || '', lvl: e.level || e.type || '', msg: e.message || e.msg || JSON.stringify(e) }
-						})) : r.text.split('\n').filter((l) => l.trim()).map((l, i) => ({
-							id: 'el' + i, v: { time: '', lvl: '', msg: l }
-						}));
-
-						evTbl.setRows(evCols, rows);
-					};
-
-					const loadRegs = async () => {
-						setView(2);
-						const r = await runAction(ctx, () => callPon('hw_regs'));
-
-						if (!r) return;
-						regPre.textContent = r.text || JSON.stringify(r.data, null, 2) || t('No data');
-					};
 
 					const doDownloadRpc = (method, defName) => async () => {
 						const r = await runAction(ctx, () => callPon(method));
@@ -2766,29 +4250,173 @@ function ztePonDef() {
 						if (!p)
 							return ctx.event(t('Operation completed') + (r.text ? ': ' + r.text.trim() : ''), 'ok');
 
-						const fname = d.filename || d.name || p.split('/').pop() || defName;
+						const fname = (d.filename && String(d.filename).trim()) || p.split('/').pop() || defName;
 
-						cgiDownload(p, fname, () => ponRpc.cleanup_download(p));
+						await downloadPonTmpFile(p, fname);
 						ctx.event(t('Downloading') + ' ' + fname, 'ok');
 					};
 
-					const bar = toolbar([
-						{ icon: 'sniffer', text: 'Capture OMCI', cls: 'accent', click: captureOmci },
-						{ icon: 'log', text: 'Load Events', click: loadEvents },
-						{ icon: 'cpu', text: 'Read HW Registers', click: loadRegs },
-						'|',
-						{ icon: 'down', text: 'Backup Param MTD', click: doDownloadRpc('backup_param', 'pon-param.bin') },
-						{ icon: 'down', text: 'Backup Calib MTD', click: doDownloadRpc('backup_calib', 'pon-calib.bin') },
-						{ icon: 'archive', text: 'Collect Debug Bundle', click: doDownloadRpc('collect_debug', 'pon-debug.tar.gz') },
-						'>',
-						subRadio
+					const omciPane = E('div', { 'class': 'wbz-split' }, [
+						E('div', { 'class': 'wbz-subhd' }, [ wb.icon('sniffer', 's12'), E('span', {}, [ 'Live OMCI Frame Capture Ring (/dev/zte-pon)' ]), E('span', { 'class': 'sp' }), omciStatBadge ]),
+						E('div', { 'class': 'wbz-tblhost' }, [ omciTbl.el ])
+					]);
+					const evPane = E('div', { 'class': 'wbz-tblhost', 'hidden': true }, [ evTbl.el ]);
+					const facPane = E('div', { 'class': 'wbz-scroll', 'hidden': true }, [
+						card('Factory Identity (TAGH0201) & Backup Center', 'archive', [
+							facKv,
+							E('div', { 'class': 'wbz-row', 'style': 'margin-top:6px' }, [
+								wb.btn({ icon: 'down', text: t('Download Parameter MTD'), click: doDownloadRpc('backup_param', 'zte-pon-mtd-param.bin') }),
+								wb.btn({ icon: 'down', text: t('Download Calibration MTD'), click: doDownloadRpc('backup_calib', 'zte-pon-mtd-calib.bin') }),
+								wb.btn({ icon: 'archive', text: t('Export Debug Archive'), cls: 'accent', click: doDownloadRpc('collect_debug', 'zte-pon-debug.tar.gz') })
+							])
+						])
+					]);
+					const regPane = E('div', { 'class': 'wbz-pane', 'style': 'position:relative;flex:1 1 0;padding:8px;gap:6px', 'hidden': true }, [
+						E('div', { 'class': 'wbz-row', 'style': 'justify-content:flex-end' }, [
+							wb.btn({ icon: 'copy', text: t('Copy'), cls: 'flat', click: () => { wb.copyText(regPre.textContent); ctx.event(t('Copied to clipboard'), 'ok', null, 1800); } }),
+							wb.btn({ icon: 'down', text: t('Download'), cls: 'flat', click: () => wb.downloadText('zte-pon-hw-regs.txt', regPre.textContent) })
+						]),
+						regPre
 					]);
 
-					body.replaceChildren(E('div', { 'class': 'wbz-pane' }, [ bar, errBox, omciPane, evPane, regPane ]));
-					loadEvents();
+					let curView = 0;
+					const setView = (idx) => {
+						curView = idx;
+						omciPane.hidden = idx !== 0;
+						evPane.hidden = idx !== 1;
+						facPane.hidden = idx !== 2;
+						regPane.hidden = idx !== 3;
+						subRadio.select(idx);
+					};
+					const subRadio = wb.radio([ t('OMCI Capture'), t('Events'), t('Factory & Backup'), t('HW Registers') ], 0, setView);
+
+					const fmtEvSeqTime = (ev) => {
+						const seq = ev.sequence ?? ev.seq;
+						const tsMs = Number(ev.timestamp_ms ?? ev.ts);
+						const seqStr = seq != null ? ('#' + seq) : '';
+						let tsStr = '';
+
+						if (Number.isFinite(tsMs) && tsMs > 0) {
+							if (tsMs >= 1e12) {
+								const dt = new Date(tsMs);
+								const p = (n) => String(n).padStart(2, '0');
+
+								tsStr = p(dt.getHours()) + ':' + p(dt.getMinutes()) + ':' + p(dt.getSeconds());
+							}
+							else {
+								tsStr = (tsMs / 1000).toFixed(1) + 's';
+							}
+						}
+
+						return [ seqStr, tsStr ].filter(Boolean).join(' · ') || ev.time || '—';
+					};
+
+					const loadFactoryInfo = async () => {
+						const r = await callPon('status_json').catch(() => ({ data: shared.status || {} }));
+						const st = r.data || {};
+						const fac = st.factory || {};
+						const opt = st.optical || {};
+
+						shared.status = st;
+						facKv.setRows([
+							[ 'Parameter Partition', fac.param_partition || '—' ],
+							[ 'Calibration Partition', opt.calib_partition || '—' ],
+							[ 'Model', fac.model || '—' ],
+							[ 'Hardware Version', fac.hw_ver || '—' ],
+							[ 'Factory SN', fac.sn || '—' ],
+							[ 'Vendor ID / VSSN', [ fac.vendor_id || '—', fac.vssn || '—' ].join(' / ') ],
+							[ 'Factory MAC', fac.mac || '—' ],
+							[ 'Factory LOID Password', t(fac.has_loid_password ? 'Present (Protected)' : 'Not Set') ]
+						]);
+					};
+
+					const captureOmci = async (switchTab = true) => {
+						if (switchTab) setView(0);
+						const r = await runAction(ctx, () => callPon('capture_omci_json'));
+
+						if (!r) return;
+						const d = r.data || {};
+						const frames = toArr(d, [ 'frames', 'packets', 'items', 'list', 'omci' ]);
+
+						omciStatBadge.replaceChildren(E('i', { 'class': 'wbz-dot' }), 'Captured: ' + (d.total_captured ?? frames.length) + ' · Showing: ' + (d.count ?? frames.length));
+						omciTbl.setRows(omciCols, frames.map((f, i) => {
+							const dir = String(f.dir || f.direction || '').toUpperCase();
+							const ts = Number.isFinite(Number(f.mono_ns)) ? (Number(f.mono_ns) / 1e9).toFixed(3) : '—';
+							const tciHex = Number.isFinite(Number(f.tci)) ? ('0x' + Number(f.tci).toString(16).padStart(4, '0')) : String(f.tci ?? '—');
+							const eidHex = Number.isFinite(Number(f.entity_id)) ? ('0x' + Number(f.entity_id).toString(16).padStart(4, '0')) : String(f.entity_id ?? '—');
+							const actLbl = (f.action_name || String(f.action || '—')) + (f.ak ? ' Resp' : '');
+
+							return {
+								id: 'm' + i, dir, tci: tciHex, raw: f,
+								v: {
+									idx: String(i + 1),
+									ts,
+									dir: { t: dir, icon: dir === 'TX' ? 'tx' : 'rx', icls: dir === 'TX' ? 'cyan' : 'green' },
+									mic: asFlag(f.mic_ok) ? 'OK' : 'N/A',
+									tci: tciHex,
+									act: actLbl,
+									me: (f.me_name || 'ME') + '(' + (f.class_id ?? '') + '):' + eidHex,
+									hex: f.hex || ''
+								}
+							};
+						}), 'No OMCI frames captured in kernel ring buffer yet.');
+					};
+
+					const loadEvents = async (switchTab = true) => {
+						if (switchTab) setView(1);
+						const r = await runAction(ctx, () => callPon('events'));
+
+						if (!r) return;
+						const list = Array.isArray(r.data) ? r.data : toArr(r.data, [ 'events', 'items', 'list' ]);
+						const rows = list.length ? list.slice(-100).reverse().map((ev, i) => {
+							const kind = String(ev.kind || ev.type || ev.event || ev.name || 'event');
+							let detail = ev.message || ev.detail || ev.msg || '';
+
+							if (!detail) {
+								const cp = Object.assign({}, ev);
+
+								delete cp.sequence; delete cp.seq; delete cp.timestamp_ms; delete cp.ts; delete cp.kind; delete cp.type; delete cp.event;
+								detail = JSON.stringify(cp);
+							}
+
+							return {
+								id: 'e' + i,
+								cls: /err|crit|fail/i.test(kind) ? 'bad' : /auth|warn/i.test(kind) ? 'warn' : '',
+								v: { time: fmtEvSeqTime(ev), lvl: kind, msg: String(detail) }
+							};
+						}) : r.text.split('\n').filter((l) => l.trim()).map((l, i) => ({
+							id: 'el' + i, v: { time: '#' + (i + 1), lvl: 'log', msg: l }
+						}));
+
+						evTbl.setRows(evCols, rows, 'No zte-pond daemon events recorded yet.');
+					};
+
+					const loadRegs = async (switchTab = true) => {
+						if (switchTab) setView(3);
+						const r = await runAction(ctx, () => callPon('hw_regs'));
+
+						if (!r) return;
+						regPre.textContent = r.text || JSON.stringify(r.data, null, 2) || t('No data');
+					};
+
+					const bar = toolbar([
+						{ icon: 'sniffer', text: 'Capture OMCI', cls: 'accent', click: () => captureOmci(true) },
+						{ icon: 'log', text: 'Load Events', click: () => loadEvents(true) },
+						{ icon: 'cpu', text: 'Read HW Registers', click: () => loadRegs(true) },
+						'|',
+						{ icon: 'down', text: 'Backup Param MTD', click: doDownloadRpc('backup_param', 'zte-pon-mtd-param.bin') },
+						{ icon: 'down', text: 'Backup Calib MTD', click: doDownloadRpc('backup_calib', 'zte-pon-mtd-calib.bin') },
+						{ icon: 'archive', text: 'Collect Debug Bundle', click: doDownloadRpc('collect_debug', 'zte-pon-debug.tar.gz') },
+						'>',
+						subRadio,
+						origPageBtn('admin/network/zte-pon/diagnostics', ctx)
+					]);
+
+					body.replaceChildren(E('div', { 'class': 'wbz-pane' }, [ bar, errBox, omciPane, evPane, facPane, regPane ]));
+					Promise.all([ captureOmci(false), loadEvents(false), loadFactoryInfo() ]);
 
 					return {
-						refresh: () => (curView == 0 ? captureOmci() : curView == 1 ? loadEvents() : loadRegs())
+						refresh: () => (curView === 0 ? captureOmci(false) : curView === 1 ? loadEvents(false) : curView === 2 ? loadFactoryInfo() : loadRegs(false))
 					};
 				}
 			}

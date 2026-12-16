@@ -197,7 +197,10 @@ class App extends nat.Pane {
 		if (wb.legacy || !texts.length)
 			return;
 
-		this.hbtn = wb.btn({ icon: 'info', cls: 'flat', title: tr('Help'), click: () => wb.popup({ anchor: this.hbtn, align: 'right', cls: 'form help', content: texts.map((t) => E('p', {}, [ t ])) }) });
+		this.hbtn = wb.btn({ icon: 'info', cls: 'flat', title: tr('Help'), click: () => {
+			if (!wb.closeAnchor(this.hbtn))
+				wb.popup({ anchor: this.hbtn, align: 'right', cls: 'form help', content: texts.map((t) => E('p', {}, [ t ])) });
+		} });
 		this.win.closeBtn.parentNode.insertBefore(this.hbtn, this.win.newBtn || this.win.expBtn || this.win.closeBtn);
 	}
 
@@ -1395,6 +1398,9 @@ async function applyStaged() {
 }
 
 function changesPopup() {
+	if (wb.closeAnchor(el.changes))
+		return;
+
 	const pop = wb.popup({ anchor: el.changes, align: 'right', content: E('div', { 'style': 'padding:8px;display:flex;flex-direction:column;gap:4px;max-width:calc(320 * var(--f))' }, [
 		E('b', {}, [ tr('%d unsaved changes').replace('%d', pending) ]),
 		E('span', { 'style': 'color:var(--fade)' }, [ tr('Pending changes are staged on the router but not active yet.') ]),
@@ -1407,6 +1413,9 @@ function changesPopup() {
 }
 
 function safePopup() {
+	if (wb.closeAnchor(el.safeCnt))
+		return;
+
 	const s = data.safeState();
 
 	if (!s?.active)
@@ -2076,7 +2085,7 @@ function settingsPopup() {
 		await syncLuciLang(v, { reload: true, fresh: true });
 	} });
 
-	el.setpop = wb.popup({ x: innerWidth - 6, y: 6, align: 'right', cls: 'form', content: E('div', { 'class': 'wbset' }, [
+	el.setpop = wb.popup({ key: 'shell.settings', x: innerWidth - 6, y: 6, align: 'right', cls: 'form', content: E('div', { 'class': 'wbset' }, [
 		E('div', { 'class': 'sh' }, [ tr('Table & forms') ]),
 		E('div', { 'class': 'bd' }, [
 			...sw('hidePasswords', 'Hide password', 'Replace characters with asterisk.'),
@@ -2200,7 +2209,7 @@ function scalePopup() {
 	};
 
 	sync();
-	pop = wb.popup({ x: innerWidth - 30, y: innerHeight - 30, align: 'right', flip: false, content: E('div', { 'style': 'display:grid;grid-template-columns:auto 200px 40px;gap:10px;padding:16px;align-items:center' }, [].concat(...rows.map((r) => r.row))) });
+	pop = wb.popup({ key: 'shell.scale', x: innerWidth - 30, y: innerHeight - 30, align: 'right', flip: false, content: E('div', { 'style': 'display:grid;grid-template-columns:auto 200px 40px;gap:10px;padding:16px;align-items:center' }, [].concat(...rows.map((r) => r.row))) });
 	place();
 }
 
@@ -2229,7 +2238,7 @@ function shortcutsPopup() {
 	key('Open current row', 'Enter'); key('Reload', 'F5'); key('Move cursor to bottom', 'End'); key('Move cursor to top', 'Home');
 	key('Move cursor page down', 'Page Down'); key('Move cursor page up', 'Page Up'); key('Multi column sort', 'Shift', tr('Click'));
 
-	wb.popup({ x: innerWidth - 6, y: 6, align: 'right', cls: 'form', content: E('div', { 'class': 'wbset', 'style': 'width:calc(350 * var(--f))' }, [ E('div', { 'class': 'sh' }, [ tr('Keyboard shortcuts') ]), E('div', { 'class': 'bd' }, [ g ]) ]) });
+	wb.popup({ key: 'shell.shortcuts', x: innerWidth - 6, y: 6, align: 'right', cls: 'form', content: E('div', { 'class': 'wbset', 'style': 'width:calc(350 * var(--f))' }, [ E('div', { 'class': 'sh' }, [ tr('Keyboard shortcuts') ]), E('div', { 'class': 'bd' }, [ g ]) ]) });
 }
 
 const APACHE_2_LICENSE = [
@@ -2371,6 +2380,9 @@ function mark() {
 }
 
 function settingsMenu() {
+	if (wb.closeAnchor(el.set))
+		return;
+
 	const logoutHref = (typeof(L) != 'undefined' && L.url) ? L.url('admin/logout') : '/cgi-bin/luci/admin/logout';
 	const it = (t, fn, href) => wb.btn({ text: tr(t), cls: 'flat left', href, click: (ev) => { pop.close(); fn(ev); } });
 	const rows = [ it('Settings', settingsPopup), it('Shortcuts', shortcutsPopup) ];
@@ -2798,6 +2810,11 @@ function build() {
 		el.sessBox = E('span', { 'class': 'wb-sess-box', 'style': 'cursor:pointer' }, [ workspace ]);
 		const openSessQuick = (ev) => {
 			ev.preventDefault();
+			const anchor = ev.type == 'click' ? el.sessBox : null;
+
+			if (anchor && wb.closeAnchor(anchor))
+				return;
+
 			const r = el.sessBox.getBoundingClientRect();
 			const names = [ '<own>', '<none>' ].concat(Object.keys(wb.store('wslist') || {}).sort());
 
@@ -2805,7 +2822,9 @@ function build() {
 				ev.type == 'contextmenu' ? ev.clientX : r.left,
 				ev.type == 'contextmenu' ? ev.clientY : r.bottom,
 				names.map((n) => ({ checked: workspace == n, text: n, click: () => setWorkspace(n) }))
-					.concat([ '-', { text: tr('Open...'), click: openSessionDialog }, { text: tr('Save As...'), click: newWorkspace } ])
+					.concat([ '-', { text: tr('Open...'), click: openSessionDialog }, { text: tr('Save As...'), click: newWorkspace } ]),
+				null,
+				anchor
 			);
 		};
 		el.sessBox.addEventListener('click', openSessQuick);

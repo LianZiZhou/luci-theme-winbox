@@ -15,6 +15,7 @@ const SECTIONS = {};
 /* entry: [ prio, window id | [ title, icon, window ids ], optional section ] */
 const MENU = [
 	[ 5, 'quickset' ],
+	[ 7, 'status' ],
 	[ 10, 'wifi' ],
 	[ 20, 'interfaces' ],
 	[ 30, 'wireguard' ],
@@ -362,9 +363,21 @@ return baseclass.extend({
 			});
 		}
 
+		/* Ensure Status is ALWAYS the #2 entry right underneath Quick Set */
+		if (nat.defs.status) {
+			const sd = nat.defs.status;
+
+			addTop({
+				prio: 7, id: 'status', path: '@status',
+				title: tr(sd.title || 'Status'), icon: sd.icon || 'graph',
+				section: sd.section || SECTIONS.status || null,
+				open: { kind: 'native', name: 'status' }
+			});
+		}
+
 		MENU.forEach(([ prio, e, sec ]) => {
 			if (typeof(e) == 'string') {
-				if (e != 'quickset' && allowed(tree, e)) {
+				if (e != 'quickset' && e != 'status' && allowed(tree, e)) {
 					const n = native(e);
 
 					addTop(Object.assign({ prio }, n, sec && !n.section ? { section: sec } : null));
@@ -456,6 +469,12 @@ return baseclass.extend({
 			const qsPath = nodeAt(tree, 'admin/quickstart') ? 'admin/quickstart' : nodeAt(tree, 'admin/dashboard') ? 'admin/dashboard' : '@quickset';
 
 			add(qsPath, 'quickset', tr('Quick Set'), 'Quick Set quickstart wizard setup');
+		}
+
+		if (nat.defs.status) {
+			const sd = nat.defs.status;
+
+			add('@status', sd.icon || 'graph', tr(sd.title || 'Status'), 'Status overview system network ports dhcp leases wireless');
 		}
 
 		for (const id in nat.defs) {

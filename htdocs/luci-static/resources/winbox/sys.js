@@ -1,10 +1,12 @@
 'use strict';
 'require baseclass';
 'require fs';
+'require rpc';
 'require winbox.wb as wbm';
 'require winbox.data as dm';
 'require winbox.native as nm';
 'require winbox.net as netm';
+'require winbox.table as tbl';
 
 /* System, Files, Log and Tools */
 
@@ -49,7 +51,8 @@ const pickStr = (r, ...keys) => {
 	return '';
 };
 
-const autocoreAvail = { cpuinfo: null, cpubench: null, onlineusers: null };
+const autocoreAvail = { cpuinfo: null, cpubench: null, onlineusers: null, zxflows: null };
+const callZxFlows = rpc.declare({ object: 'luci.client-traffic', method: 'summary', expect: { '': {} }, reject: false });
 
 data.define('autocore', async () => {
 	const u = data.ubus || {};
@@ -58,9 +61,15 @@ data.define('autocore', async () => {
 			return Promise.resolve({});
 
 		return Promise.resolve().then(() => fn()).then((r) => {
+			if (!r || typeof(r) != 'object' || ('code' in r && !('hw' in r) && !('cpuinfo' in r) && !('cpubench' in r) && !('onlineusers' in r) && !('result' in r))) {
+				if (autocoreAvail[key] === null && key === 'zxflows')
+					autocoreAvail[key] = false;
+
+				return {};
+			}
 			autocoreAvail[key] = true;
 
-			return r || {};
+			return r;
 		}).catch(() => {
 			if (autocoreAvail[key] === null)
 				autocoreAvail[key] = false;
@@ -68,21 +77,23 @@ data.define('autocore', async () => {
 			return {};
 		});
 	};
-	const [ ci, cb, ou ] = await Promise.all([
+	const [ ci, cb, ou, zx ] = await Promise.all([
 		probe('cpuinfo', u.getCPUInfo),
 		probe('cpubench', u.getCPUBench),
-		probe('onlineusers', u.getOnlineUsers)
+		probe('onlineusers', u.getOnlineUsers),
+		probe('zxflows', callZxFlows)
 	]);
 
 	return {
 		cpuinfo: pickStr(ci, 'cpuinfo', 'result'),
 		cpubench: pickStr(cb, 'cpubench', 'result'),
-		onlineusers: pickStr(ou, 'onlineusers', 'result')
+		onlineusers: pickStr(ou, 'onlineusers', 'result'),
+		zxflows: (zx && (zx.hw != null || zx.sw != null)) ? ('NPU: ' + (zx.hw || 0) + ' / SW: ' + (zx.sw || 0)) : ''
 	};
 }, 10000);
 
 const resources = {
-	id: 'resources', title: 'Resources', icon: 'resources', pages: { 'admin/status/overview': '' }, src: [ 'info', 'board', 'stat', 'sensors', 'autocore' ],
+	id: 'resources', title: 'Resources', icon: 'resources', src: [ 'info', 'board', 'stat', 'sensors', 'autocore' ],
 	object: () => ({
 		kind: 'resources', title: 'Resources', icon: 'resources', ro: true, read: () => ({}), src: [ 'info', 'board', 'stat', 'sensors', 'autocore' ],
 		actions: [ { text: 'Reboot', click: () => nat.open('@reboot') } ],
@@ -1777,7 +1788,1915 @@ const quickset = {
 	object: quicksetObject
 };
 
+/* ------------------------------------------------------------------- status */
+
+const statusOptAvail = {
+	luciVer: null, builtinPorts: null, poe: null, odhcp6c: null,
+	fwupdate: null, clientTraffic: null, clientLimits: null, meshDash: null,
+	ddns: null, upnp: null, dsl: null
+};
+
+const callLuciVersion = rpc.declare({ object: 'luci', method: 'getVersion', expect: { '': {} }, reject: false });
+const callBuiltinPorts = rpc.declare({ object: 'luci', method: 'getBuiltinEthernetPorts', expect: { result: [] }, reject: false });
+const callPoEStatus = rpc.declare({ object: 'luci-rpc', method: 'getPoEStatus', expect: { '': {} }, reject: false });
+const callOdhcp6cStats = rpc.declare({ object: 'luci', method: 'getOdhcp6cStats', expect: { '': {} }, reject: false });
+const callFwUpdateStatus = rpc.declare({ object: 'luci.fwupdate', method: 'status', expect: { '': {} }, reject: false });
+const callFwUpdateIgnore = rpc.declare({ object: 'luci.fwupdate', method: 'ignore', params: [ 'revision' ], expect: { '': {} }, reject: false });
+const callClientTrafficSnap = rpc.declare({ object: 'luci.client-traffic', method: 'snapshot', expect: { '': {} }, reject: false });
+const callClientLimitsSettings = rpc.declare({ object: 'luci.client-limits', method: 'settings', expect: { '': {} }, reject: false });
+const callClientLimitsList = rpc.declare({ object: 'luci.client-limits', method: 'list', expect: { '': {} }, reject: false });
+const callClientLimitsCounts = rpc.declare({ object: 'luci.client-limits', method: 'counts', params: [ 'addresses' ], expect: { '': {} }, reject: false });
+const callClientLimitsArp = rpc.declare({ object: 'luci.client-limits', method: 'arp', expect: { '': {} }, reject: false });
+const callClientLimitsSet = rpc.declare({ object: 'luci.client-limits', method: 'set', params: [ 'mac', 'upload_bytes_per_sec', 'download_bytes_per_sec', 'connections' ], expect: { '': {} }, reject: false });
+const callZteMeshDash = rpc.declare({ object: 'luci.zte_mesh', method: 'get_dashboard', expect: { '': {} }, reject: false });
+const callDdnsStatus = rpc.declare({ object: 'luci.ddns', method: 'get_services_status', expect: { '': {} }, reject: false });
+const callUpnpStatus = rpc.declare({ object: 'luci.upnp', method: 'get_status', expect: { '': {} }, reject: false });
+const callUpnpDelete = rpc.declare({ object: 'luci.upnp', method: 'delete_rule', params: [ 'token' ], expect: { '': {} }, reject: false });
+const callDslMetrics = rpc.declare({ object: 'dsl', method: 'metrics', expect: { '': {} }, reject: false });
+
+function probeOptRpc(key, fn, timeoutMs, validFn) {
+	if (statusOptAvail[key] === false || typeof(fn) != 'function')
+		return Promise.resolve(null);
+
+	const p = Promise.resolve().then(() => fn()).then((res) => {
+		if (res == null || (typeof(res) == 'object' && 'code' in res && Object.keys(res).length <= 2 && typeof(res.code) == 'number')) {
+			if (statusOptAvail[key] === null)
+				statusOptAvail[key] = false;
+
+			return null;
+		}
+
+		if (validFn && !validFn(res)) {
+			if (statusOptAvail[key] === null)
+				statusOptAvail[key] = false;
+
+			return null;
+		}
+
+		statusOptAvail[key] = true;
+
+		return res;
+	}).catch(() => {
+		if (statusOptAvail[key] === null)
+			statusOptAvail[key] = false;
+
+		return null;
+	});
+
+	if (!timeoutMs)
+		return p;
+
+	return Promise.race([
+		p,
+		new Promise((resolve) => setTimeout(() => resolve(null), timeoutMs))
+	]);
+}
+
+let statusStaticCache = { ts: 0, ver: null, ports: null, fw: null, dsl: null };
+
+data.define('status_ext', async () => {
+	const now = Date.now();
+	const hasNetifd = Array.isArray(get('ifdump')) && get('ifdump').length > 0;
+
+	if (!statusStaticCache.ts || now - statusStaticCache.ts > 30000) {
+		const [ ver, ports, fw, dsl ] = await Promise.all([
+			probeOptRpc('luciVer', callLuciVersion, 2500),
+			hasNetifd ? probeOptRpc('builtinPorts', callBuiltinPorts, 2200, (r) => Array.isArray(r) && r.length > 0) : Promise.resolve(null),
+			probeOptRpc('fwupdate', callFwUpdateStatus, 2500),
+			probeOptRpc('dsl', callDslMetrics, 2000, (r) => !!(r && r.state))
+		]);
+
+		statusStaticCache = { ts: now, ver, ports, fw, dsl };
+	}
+
+	const [ poe, odhcp6c, ctraffic, climits, mesh, ddns, upnp, arpRes ] = await Promise.all([
+		probeOptRpc('poe', callPoEStatus, 2000, (r) => !!(r && r.present === true && r.ports)),
+		probeOptRpc('odhcp6c', callOdhcp6cStats, 2000),
+		probeOptRpc('clientTraffic', callClientTrafficSnap, 2500, (r) => !!(r && typeof(r) == 'object' && ('ready' in r || 'clients' in r))),
+		probeOptRpc('clientLimits', callClientLimitsSettings, 2500, (r) => !!(r && typeof(r) == 'object' && ('limits' in r || 'ok' in r))),
+		probeOptRpc('meshDash', callZteMeshDash, 2500, (r) => !!(r && Array.isArray(r.nodes))),
+		probeOptRpc('ddns', callDdnsStatus, 2500, (r) => !!(r && typeof(r) == 'object')),
+		probeOptRpc('upnp', callUpnpStatus, 2500, (r) => !!(r && Array.isArray(r.rules))),
+		statusOptAvail.clientLimits !== false
+			? probeOptRpc('clientLimits', callClientLimitsArp, 2000).then((r) => typeof(r?.data) == 'string' ? r.data : fs.read('/proc/net/arp').catch(() => ''))
+			: fs.read('/proc/net/arp').catch(() => '')
+	]);
+
+	let ccounts = null;
+
+	if (ctraffic && statusOptAvail.clientLimits === true) {
+		const ips = new Set();
+		const ls = get('leases') || {};
+
+		(ls.dhcp_leases || []).forEach((l) => { if (l.ipaddr) ips.add(String(l.ipaddr).replace(/\/\d+$/, '')); });
+		(ls.dhcp6_leases || []).forEach((l) => { list(l.ip6addrs || l.ip6addr).forEach((a) => ips.add(String(a).replace(/\/\d+$/, ''))); });
+		String(arpRes || '').split('\n').slice(1).forEach((ln) => {
+			const f = ln.trim().split(/\s+/);
+
+			if (f.length >= 6 && f[0] && /^\d+\./.test(f[0]))
+				ips.add(f[0]);
+		});
+
+		const arr = Array.from(ips).slice(0, 120);
+
+		if (arr.length)
+			ccounts = await Promise.resolve(callClientLimitsCounts(arr)).catch(() => null);
+	}
+
+	return {
+		ver: statusStaticCache.ver,
+		builtinPorts: statusStaticCache.ports,
+		fw: statusStaticCache.fw,
+		dsl: statusStaticCache.dsl,
+		poe: poe?.ports || null,
+		odhcp6c: odhcp6c?.result || odhcp6c || null,
+		ctraffic,
+		climits: climits?.limits || null,
+		ccounts,
+		mesh,
+		ddns,
+		upnp: upnp?.rules || null,
+		arp: typeof(arpRes) == 'string' ? arpRes : ''
+	};
+}, 3000);
+
+const STATUS_NS = 'http://www.w3.org/2000/svg';
+const svgEl = (tag, attrs, children) => {
+	const el = document.createElementNS(STATUS_NS, tag);
+
+	for (const k in attrs || {})
+		if (attrs[k] != null)
+			el.setAttribute(k, String(attrs[k]));
+
+	(children || []).forEach((c) => c && el.appendChild(c));
+
+	return el;
+};
+
+function makePortJackSvg(carrier, isOptical, isPoe) {
+	const upFill = wb.legacy ? (carrier ? '#1E8E2A' : '#B8B8B8') : (carrier ? '#16a34a' : 'rgba(128,138,148,0.22)');
+	const stroke = wb.legacy ? (carrier ? '#0F5216' : '#707070') : (carrier ? '#22c55e' : 'var(--border)');
+	const holeFill = wb.legacy ? (carrier ? '#0B2E10' : '#585858') : (carrier ? 'rgba(10,36,18,0.88)' : 'rgba(0,0,0,0.28)');
+	const pinColor = carrier ? '#facc15' : (wb.legacy ? '#9A9A9A' : 'rgba(160,170,180,0.45)');
+	const ledL = carrier ? '#22c55e' : (wb.legacy ? '#8A8A8A' : 'rgba(140,150,160,0.35)');
+	const ledR = isPoe ? '#f59e0b' : (carrier ? '#38bdf8' : (wb.legacy ? '#8A8A8A' : 'rgba(140,150,160,0.35)'));
+
+	if (isOptical) {
+		return svgEl('svg', { viewBox: '0 0 44 34', width: '42', height: '32', 'style': 'display:block;margin:0 auto' }, [
+			svgEl('rect', { x: 2, y: 4, width: 40, height: 26, rx: wb.legacy ? 0 : 3, fill: upFill, stroke, 'stroke-width': 1.4 }),
+			svgEl('rect', { x: 6, y: 10, width: 14, height: 14, rx: 1, fill: holeFill, stroke, 'stroke-width': 1 }),
+			svgEl('rect', { x: 24, y: 10, width: 14, height: 14, rx: 1, fill: holeFill, stroke, 'stroke-width': 1 }),
+			svgEl('circle', { cx: 13, cy: 17, r: 3.2, fill: carrier ? '#38bdf8' : pinColor }),
+			svgEl('circle', { cx: 31, cy: 17, r: 3.2, fill: carrier ? '#22c55e' : pinColor }),
+			svgEl('rect', { x: 6, y: 6, width: 6, height: 2.4, fill: ledL }),
+			svgEl('rect', { x: 32, y: 6, width: 6, height: 2.4, fill: ledR })
+		]);
+	}
+
+	const pins = [];
+
+	for (let i = 0; i < 8; i++)
+		pins.push(svgEl('rect', { x: 10.5 + i * 3.1, y: 19, width: 1.7, height: 6.5, fill: pinColor }));
+
+	return svgEl('svg', { viewBox: '0 0 44 34', width: '42', height: '32', 'style': 'display:block;margin:0 auto' }, [
+		svgEl('rect', { x: 3, y: 3, width: 38, height: 28, rx: wb.legacy ? 0 : 3, fill: upFill, stroke, 'stroke-width': 1.4 }),
+		svgEl('rect', { x: 6, y: 5.5, width: 6.5, height: 3, rx: 0.6, fill: ledL }),
+		svgEl('rect', { x: 31.5, y: 5.5, width: 6.5, height: 3, rx: 0.6, fill: ledR }),
+		svgEl('path', { d: 'M16 9h12v3h5v15H11V12h5z', fill: holeFill, stroke, 'stroke-width': 0.9 }),
+		...pins
+	]);
+}
+
+function zoneColorOf(zname) {
+	if (!zname)
+		return wb.legacy ? '#B8B8B8' : 'rgba(140,150,160,0.38)';
+
+	const n = String(zname).toLowerCase();
+
+	if (n === 'lan')
+		return wb.legacy ? '#5CC85C' : '#2ea043';
+
+	if (n === 'wan')
+		return wb.legacy ? '#E05A5A' : '#e3434d';
+
+	if (/^br-pon|^pon|iptv|opt/i.test(n))
+		return wb.legacy ? '#3FBBEF' : '#1192f0';
+
+	if (/guest|dmz|iot/i.test(n))
+		return '#d97706';
+
+	let h = 0;
+
+	for (let i = 0; i < n.length; i++)
+		h = ((h << 5) - h + n.charCodeAt(i)) | 0;
+
+	return 'hsl(' + (Math.abs(h) % 360) + ', 58%, 48%)';
+}
+
+function formatPortSpeed(carrier, speed, duplex) {
+	if (carrier && speed > 0 && speed < 1e8 && duplex && duplex !== 'unknown') {
+		const half = duplex === 'half' ? ' (' + tr('half') + ')' : '';
+
+		if (speed < 1000)
+			return speed + ' M' + half;
+
+		if (speed === 1000)
+			return '1 GbE' + half;
+
+		if (speed >= 1e6)
+			return (speed / 1e6).toFixed(speed % 1e6 === 0 ? 0 : 1) + ' TbE';
+
+		return (speed / 1000).toFixed(speed % 1000 === 0 ? 0 : 1) + ' GbE' + half;
+	}
+
+	if (carrier && speed > 0 && speed < 1e8)
+		return speed >= 1000 ? ((speed / 1000).toFixed(speed % 1000 === 0 ? 0 : 1) + ' GbE') : (speed + ' M');
+
+	return carrier ? tr('Connected') : tr('no link');
+}
+
+function formatWifiRate(r) {
+	if (!r || !r.rate)
+		return '—';
+
+	let s = (r.rate / 1000).toFixed(1) + ' Mbit/s';
+
+	if (r.mhz)
+		s += ', ' + r.mhz + ' MHz';
+
+	if (r.eht) {
+		if (r.mcs != null) s += ', EHT-MCS ' + r.mcs;
+		if (r.nss) s += ', EHT-NSS ' + r.nss;
+	}
+	else if (r.he) {
+		if (r.mcs != null) s += ', HE-MCS ' + r.mcs;
+		if (r.nss) s += ', HE-NSS ' + r.nss;
+	}
+	else if (r.vht) {
+		if (r.mcs != null) s += ', VHT-MCS ' + r.mcs;
+		if (r.nss) s += ', VHT-NSS ' + r.nss;
+	}
+	else if (r.ht && r.mcs != null) {
+		s += ', MCS ' + r.mcs;
+	}
+
+	if (r.short_gi)
+		s += ', Short GI';
+
+	return s;
+}
+
+function resolvePhysicalPorts() {
+	const naturalCmp = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
+	const ext = get('status_ext') || {};
+	const bj = get('boardjson') || {};
+	const devs = get('netdev') || {};
+	const dstat = get('devstat') || {};
+	const ifaces = Array.isArray(get('ifdump')) ? get('ifdump') : [];
+	const uciNetDevs = data.sections('network', 'device') || [];
+	const uciBrVlans = data.sections('network', 'bridge-vlan') || [];
+	const uciIfaces = data.sections('network', 'interface') || [];
+	const uciZones = data.sections('firewall', 'zone') || [];
+
+	/* 1. Build exact 29_ports.js VLAN & bridge chain mapping */
+	const bridges = {};
+	const vlanMap = {};
+
+	uciBrVlans.forEach((s) => {
+		if (!s.device || !/^\d{1,4}$/.test(String(s.vlan || '')) || +s.vlan > 4095)
+			return;
+
+		const br = bridges[s.device] = bridges[s.device] || { ports: [], vlans: {}, vlan_filtering: true };
+
+		br.vlans[s.vlan] = [];
+		list(s.ports).forEach((p) => {
+			const port = String(p).replace(/:[ut*]+$/, '');
+
+			if (!br.ports.includes(port))
+				br.ports.push(port);
+
+			br.vlans[s.vlan].push(port);
+		});
+		list(s.alias).forEach((a) => {
+			if (a != s.vlan)
+				br.vlans[a] = br.vlans[s.vlan];
+		});
+	});
+
+	uciNetDevs.forEach((s) => {
+		if (s.type === 'bridge' && s.name) {
+			const br = bridges[s.name] = bridges[s.name] || { ports: [], vlans: {}, vlan_filtering: false };
+
+			if (s.vlan_filtering === '0') br.vlan_filtering = false;
+			else if (s.vlan_filtering === '1') br.vlan_filtering = true;
+			list(s.ports).forEach((p) => { if (!br.ports.includes(p)) br.ports.push(p); });
+			vlanMap[s.name] = br.ports;
+		}
+		else if ((s.type === '8021q' || s.type === '8021ad') && s.name && s.vid && s.ifname) {
+			if (bridges[s.ifname])
+				vlanMap[s.name] = bridges[s.ifname].vlan_filtering ? (bridges[s.ifname].vlans[s.vid] || []) : bridges[s.ifname].ports;
+			else
+				vlanMap[s.name] = [ s.ifname ];
+		}
+	});
+
+	/* Also include live kernel bridge masters (e.g. br-lan, br-pon-41 D-13 optical bridges) */
+	Object.keys(devs).forEach((dn) => {
+		const m = devs[dn]?.master;
+
+		if (m) {
+			(vlanMap[m] = vlanMap[m] || []);
+			if (!vlanMap[m].includes(dn))
+				vlanMap[m].push(dn);
+		}
+	});
+
+	const resolveChain = (ifn) => {
+		let cur = ifn;
+
+		while (cur && !vlanMap[cur]) {
+			const m = /^(.+)\.([^.]+)$/.exec(cur);
+
+			if (!m)
+				break;
+
+			if (bridges[m[1]])
+				vlanMap[cur] = bridges[m[1]].vlan_filtering ? (bridges[m[1]].vlans[m[2]] || []) : bridges[m[1]].ports;
+			else if (/^\d{1,4}$/.test(m[2]) && +m[2] <= 4095)
+				vlanMap[cur] = [ m[1] ];
+			else
+				break;
+
+			cur = m[1];
+		}
+	};
+
+	Object.keys(bridges).forEach((bn) => {
+		(bridges[bn].ports || []).forEach(resolveChain);
+		Object.values(bridges[bn].vlans || {}).forEach((arr) => (arr || []).forEach(resolveChain));
+	});
+	uciIfaces.forEach((s) => s.device && resolveChain(s.device));
+	ifaces.forEach((ifc) => {
+		if (ifc.device) resolveChain(ifc.device);
+		if (ifc.l3_device) resolveChain(ifc.l3_device);
+	});
+	Object.keys(devs).forEach((dn) => { if (dn.includes('.')) resolveChain(dn); });
+
+	const resolveLeafPorts = (ifn, seen) => {
+		seen = seen || {};
+		if (!ifn) return [];
+
+		if (vlanMap[ifn]) {
+			const out = [];
+
+			vlanMap[ifn].forEach((m) => {
+				if (!seen[m]) {
+					seen[m] = true;
+					out.push(...resolveLeafPorts(m, seen));
+				}
+			});
+
+			return out;
+		}
+
+		return [ ifn ];
+	};
+
+	const netToZone = {};
+
+	uciZones.forEach((z) => {
+		if (!z.name) return;
+		list(z.network).forEach((nn) => { netToZone[nn] = z.name; });
+	});
+
+	const portMeta = {};
+	const addPortNet = (p, netName, zoneName) => {
+		if (!p || !netName) return;
+		const pm = portMeta[p] = portMeta[p] || { networks: [], zones: [] };
+
+		if (!pm.networks.includes(netName))
+			pm.networks.push(netName);
+
+		if (zoneName && !pm.zones.includes(zoneName))
+			pm.zones.push(zoneName);
+	};
+
+	ifaces.forEach((ifc) => {
+		const nn = ifc['interface'];
+		const dev = ifc.l3_device || ifc.device;
+
+		if (!nn || !dev || nn === 'loopback')
+			return;
+
+		const z = netToZone[nn] || (/^wan/i.test(nn) ? 'wan' : /^lan/i.test(nn) ? 'lan' : '');
+
+		resolveLeafPorts(dev).forEach((p) => addPortNet(p, nn, z));
+	});
+
+	uciIfaces.forEach((s) => {
+		const nn = s['.name'];
+
+		if (!nn || nn === 'loopback' || !s.device)
+			return;
+
+		const z = netToZone[nn] || (/^wan/i.test(nn) ? 'wan' : /^lan/i.test(nn) ? 'lan' : '');
+
+		resolveLeafPorts(s.device).forEach((p) => addPortNet(p, nn, z));
+	});
+
+	/* Also tag D-13 optical bridges (br-pon-*) attached to physical ports */
+	Object.keys(vlanMap).forEach((brName) => {
+		if (/^br-pon/i.test(brName))
+			resolveLeafPorts(brName).forEach((p) => addPortNet(p, brName, brName));
+	});
+
+	/* 2. Discover strictly built-in physical ports (29_ports.js order) */
+	const portMap = new Map();
+	const pushPort = (device, role) => {
+		if (!device || typeof(device) != 'string')
+			return;
+
+		const clean = device.trim();
+
+		if (!clean || clean === 'lo' || clean.includes('.'))
+			return;
+
+		/* If board.json points role.device at a bridge (e.g. br-lan), expand its member ports */
+		if (/^br-/i.test(clean) && vlanMap[clean]?.length) {
+			resolveLeafPorts(clean).forEach((lp) => pushPort(lp, role));
+
+			return;
+		}
+
+		if (/^(br-|pppoe-|wg|tun|tap|veth|sit|gre|ifb|teql|ip6|erspan|pon$)/i.test(clean))
+			return;
+
+		if (!portMap.has(clean))
+			portMap.set(clean, { device: clean, role: role || '' });
+	};
+
+	if (Array.isArray(ext.builtinPorts) && ext.builtinPorts.length > 0) {
+		ext.builtinPorts.forEach((p) => pushPort(p.device, p.role));
+	}
+
+	if (portMap.size === 0 && bj?.network && typeof(bj.network) == 'object') {
+		[ 'lan', 'wan' ].concat(Object.keys(bj.network).filter((k) => k !== 'lan' && k !== 'wan')).forEach((role) => {
+			const rn = bj.network[role];
+
+			if (!rn || typeof(rn) != 'object')
+				return;
+
+			if (Array.isArray(rn.ports))
+				rn.ports.forEach((p) => pushPort(p, role));
+			else if (typeof(rn.device) == 'string')
+				pushPort(rn.device, role);
+		});
+	}
+
+	if (portMap.size === 0) {
+		Object.keys(devs).forEach((n) => {
+			const nd = devs[n] || {};
+
+			if (nd.devtype === 'ethernet' && !nd.wireless && !nd.bridge && !n.includes('.') && !/^(lo|br-|pon|pppoe-|wg|tun|tap|veth|sit|gre|ifb|teql|ip6|erspan|docker|tailscale|zt|phy|wlan|wl|ra)/i.test(n))
+				pushPort(n, /^wan/i.test(n) ? 'wan' : 'lan');
+		});
+	}
+
+	const poePorts = ext.poe || {};
+	const listOut = Array.from(portMap.values()).sort((a, b) => naturalCmp(a.device, b.device));
+
+	return listOut.map((item) => {
+		const name = item.device;
+		const nd = devs[name] || {};
+		const ds = dstat[name] || {};
+		const hasLinkCarrier = typeof(nd.link?.carrier) == 'boolean' || typeof(ds.carrier) == 'boolean';
+		const carrier = hasLinkCarrier ? !!(nd.link?.carrier ?? ds.carrier) : !!(nd.up || ds.up);
+		const speed = Number(nd.link?.speed ?? ds.speed ?? nd.speed ?? -1);
+		const duplex = String(nd.link?.duplex ?? ds.duplex ?? nd.duplex ?? '');
+		const speedText = formatPortSpeed(carrier, speed, duplex);
+		const pse = ds.pse || poePorts[name] || null;
+		const pseStatus = pse ? (pse['c33-power-status'] || pse['podl-power-status'] || '') : '';
+		const pseDelivering = pseStatus === 'delivering';
+		const psePowerMw = pse?.['c33-actual-power'];
+		let poeText = '';
+
+		if (pse) {
+			if (pseDelivering && psePowerMw != null)
+				poeText = '⚡ ' + (psePowerMw < 1000 && psePowerMw > 0 ? (psePowerMw / 1000).toFixed(2) : (psePowerMw / 1000).toFixed(1)) + ' W';
+			else if (pseStatus === 'disabled')
+				poeText = '⚡ ' + tr('off');
+			else
+				poeText = '⚡ ' + (carrier ? '—' : tr('Unplugged'));
+		}
+
+		const pm = portMeta[name] || { networks: [], zones: [] };
+		const zones = pm.zones.length ? pm.zones : (item.role ? [ item.role ] : []);
+		const networks = pm.networks.length ? pm.networks : (item.role ? [ item.role ] : []);
+		const st = nd.stats || ds.statistics || {};
+		const rt = data.rates[name] || { rx: 0, tx: 0 };
+		const isOptical = /^(fttr|sfp|pon|opt)/i.test(name);
+
+		return {
+			name,
+			role: item.role,
+			carrier,
+			speed,
+			duplex,
+			speedText,
+			isOptical,
+			pse,
+			pseStatus,
+			pseDelivering,
+			poeText,
+			zones,
+			networks,
+			mac: String(nd.mac || ds.macaddr || '').toUpperCase(),
+			rxRate: rt.rx || 0,
+			txRate: rt.tx || 0,
+			rxBytes: Number(st.rx_bytes || 0),
+			txBytes: Number(st.tx_bytes || 0),
+			rxPackets: Number(st.rx_packets || 0),
+			txPackets: Number(st.tx_packets || 0),
+			multicast: Number(st.multicast || 0),
+			rxErrors: Number(st.rx_errors || 0),
+			txErrors: Number(st.tx_errors || 0),
+			rxDropped: Number(st.rx_dropped || 0),
+			txDropped: Number(st.tx_dropped || 0),
+			collisions: Number(st.collisions || 0)
+		};
+	});
+}
+
+function buildPortTooltip(p) {
+	const lines = [];
+
+	lines.push(E('b', {}, [
+		p.name + ' — ' + p.speedText
+		+ (p.speed > 0 && p.duplex && p.duplex !== 'unknown' ? ' (' + p.speed + ' Mbit/s, ' + tr(p.duplex) + ')' : '')
+	]));
+
+	if (p.networks.length)
+		lines.push(tr('Part of network') + ': ' + p.networks.join(', ') + (p.zones.length ? ' [' + p.zones.join(', ') + ']' : ''));
+	else
+		lines.push(tr('Port is not part of any network'));
+
+	if (p.mac)
+		lines.push(tr('MAC Address') + ': ' + p.mac);
+
+	lines.push(
+		tr('Received bytes') + ': ' + fmt.bytes(p.rxBytes) + ' (' + p.rxPackets + ' pkts)',
+		tr('Received multicast') + ': ' + p.multicast + ' pkts',
+		tr('Receive errors') + ' / ' + tr('Receive dropped') + ': ' + p.rxErrors + ' / ' + p.rxDropped,
+		tr('Transmitted bytes') + ': ' + fmt.bytes(p.txBytes) + ' (' + p.txPackets + ' pkts)',
+		tr('Transmit errors') + ' / ' + tr('Transmit dropped') + ': ' + p.txErrors + ' / ' + p.txDropped,
+		tr('Collisions seen') + ': ' + p.collisions
+	);
+
+	if (p.pse) {
+		const pw = p.pse['c33-actual-power'], vMv = p.pse.voltage_mv, cMa = p.pse.current_ma, cls = p.pse['c33-power-class'], lim = p.pse['c33-available-power-limit'];
+
+		lines.push(tr('PoE status') + ': ' + (p.pseDelivering ? tr('Delivering') : p.pseStatus === 'disabled' ? tr('off') : p.carrier ? '—' : tr('Unplugged')));
+		if (pw != null && (p.pseDelivering || pw > 0))
+			lines.push(tr('PoE power') + ': ' + (pw / 1000).toFixed(2) + ' W');
+		if (vMv > 0 && p.pseDelivering)
+			lines.push(tr('PoE voltage') + ': ' + (vMv / 1000).toFixed(1) + ' V');
+		if (cMa > 0 && p.pseDelivering)
+			lines.push(tr('PoE current') + ': ' + cMa + ' mA');
+		if (cls && p.pseDelivering)
+			lines.push(tr('PoE class') + ': ' + cls);
+		if (lim)
+			lines.push(tr('PoE limit') + ': ' + (lim / 1000).toFixed(1) + ' W');
+	}
+
+	return lines.map((l, idx) => idx === 0 ? l : E('div', {}, [ l ]));
+}
+
+function renderPortCard(p, opts) {
+	const compact = !!opts?.compact;
+	const cardStyle = wb.legacy
+		? 'display:flex;flex-direction:column;background:#FFFFFF;border:1px solid;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0;box-shadow:inset 1px 1px 0 #808080;overflow:hidden;min-width:0;' + (opts?.onClick ? 'cursor:pointer' : '')
+		: 'display:flex;flex-direction:column;background:var(--frame);border:1px solid var(--border);border-radius:var(--rad);overflow:hidden;min-width:0;' + (opts?.onClick ? 'cursor:pointer' : '');
+	const headStyle = wb.legacy
+		? 'display:flex;align-items:center;justify-content:space-between;gap:4px;padding:2px 6px;background:#E4E4E4;border-bottom:1px solid #C0C0C0;font-weight:700;color:#000000'
+		: 'display:flex;align-items:center;justify-content:space-between;gap:4px;padding:4px 8px;background:var(--tbact);border-bottom:1px solid var(--border);font-weight:var(--w7);color:var(--laccent)';
+	const netTag = p.networks.join(', ') || '—';
+
+	const zoneSegs = (p.zones.length ? p.zones : [ '' ]).map((zn) => E('span', {
+		'style': 'flex:1;height:' + (wb.legacy ? '4px' : '4px') + ';background:' + zoneColorOf(zn) + ';opacity:' + (p.carrier ? '1' : '0.3')
+	}));
+
+	const card = E('div', { 'class': 'wb-port-card', 'style': cardStyle, 'click': opts?.onClick || null }, [
+		E('div', { 'style': headStyle }, [
+			E('span', { 'style': 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, [ p.name ]),
+			E('small', {
+				'style': 'font-weight:400;font-size:calc(var(--fs,12px) - 2px);opacity:0.78;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'
+			}, [ netTag ])
+		]),
+		E('div', {
+			'style': 'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:' + (compact ? '6px 6px 5px' : '8px 8px 6px') + ';text-align:center'
+		}, [
+			makePortJackSvg(p.carrier, p.isOptical, p.pseDelivering),
+			E('div', {
+				'style': 'font-weight:' + (p.carrier ? '600' : '400') + ';color:' + (p.carrier ? (wb.legacy ? '#006400' : 'var(--label)') : (wb.legacy ? '#808080' : 'var(--fade)')) + ';white-space:nowrap'
+			}, [ p.speedText ])
+		]),
+		E('div', { 'style': 'display:flex;width:100%' }, zoneSegs),
+		E('div', {
+			'style': (wb.legacy ? 'background:#F5F5F5;border-top:1px solid #D8D8D8;color:#000000;' : 'background:var(--form);border-top:1px solid var(--border);color:var(--label);')
+				+ 'padding:' + (compact ? '4px 6px' : '5px 8px') + ';font-size:calc(var(--fs,12px) - 1px);line-height:1.35;display:flex;flex-direction:column;gap:1px'
+		}, [
+			E('div', { 'style': 'display:flex;justify-content:space-between;gap:4px;white-space:nowrap' }, [
+				E('span', {}, [ '▲ ' + fmt.bytes(p.txBytes) ]),
+				E('span', { 'style': 'opacity:0.78' }, [ p.txRate > 0 ? fmt.bps(p.txRate) : '' ])
+			]),
+			E('div', { 'style': 'display:flex;justify-content:space-between;gap:4px;white-space:nowrap' }, [
+				E('span', {}, [ '▼ ' + fmt.bytes(p.rxBytes) ]),
+				E('span', { 'style': 'opacity:0.78' }, [ p.rxRate > 0 ? fmt.bps(p.rxRate) : '' ])
+			]),
+			p.poeText ? E('div', { 'style': 'color:' + (p.pseDelivering ? '#d97706' : 'var(--fade)') + ';white-space:nowrap' }, [ p.poeText ]) : ''
+		])
+	]);
+
+	wb.tip(card, () => buildPortTooltip(p));
+
+	return card;
+}
+
+function makeStatusGroup(title, bodyEl, extraRight) {
+	const legNodes = [ E('span', {}, [ tr(title) ]) ];
+
+	if (extraRight)
+		legNodes.push(extraRight);
+
+	const fsStyle = wb.legacy
+		? 'border:1px solid #A0A0A0;box-shadow:inset 1px 1px 0 #FFFFFF,1px 1px 0 #FFFFFF;padding:6px 8px 7px;margin:0;min-width:0;width:100%;box-sizing:border-box;background:#F0F0F0'
+		: 'border:1px solid var(--border);border-radius:var(--rad);padding:8px 12px 10px;margin:0;min-width:0;width:100%;box-sizing:border-box;background:var(--form)';
+
+	const legStyle = wb.legacy
+		? 'padding:0 4px;color:#000000;font-weight:400'
+		: 'padding:0 6px;color:var(--laccent);font-weight:var(--w6)';
+
+	return E('fieldset', { 'class': 'wb-grp', 'style': fsStyle }, [
+		E('legend', { 'style': legStyle + ';display:inline-flex;align-items:center;gap:8px' }, legNodes),
+		bodyEl
+	]);
+}
+
+function makeKvGrid() {
+	return E('div', {
+		'style': 'display:grid;grid-template-columns:minmax(108px,max-content) minmax(0,1fr);column-gap:' + (wb.legacy ? '8px' : '10px') + ';row-gap:' + (wb.legacy ? '3px' : '4px') + ';align-items:center;width:100%;min-width:0'
+	});
+}
+
+function makeKvRow(label, text, pctVal) {
+	const lbl = E('div', {
+		'style': 'text-align:right;white-space:nowrap;' + (wb.legacy ? 'color:#000000;font-weight:400' : 'color:var(--laccent);font-weight:var(--w5)')
+	}, [ tr(label) ]);
+
+	const boxStyle = wb.legacy
+		? 'position:relative;height:18px;line-height:16px;padding:0 5px;background:#FFFFFF;border:1px solid;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0;color:#000000;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0'
+		: 'position:relative;min-height:calc(var(--lh,16px) + 6px);display:flex;align-items:center;padding:1px 8px;background:var(--input);border:1px solid var(--border);border-radius:var(--rad);color:var(--label);overflow:hidden;min-width:0';
+
+	if (pctVal == null || !Number.isFinite(pctVal)) {
+		const val = E('div', { 'style': boxStyle, 'title': String(text ?? '') }, [
+			E('span', { 'style': 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;width:100%' }, [ String(text ?? '—') ])
+		]);
+
+		return [ lbl, val ];
+	}
+
+	const clamped = Math.max(0, Math.min(100, pctVal));
+	const fillColor = wb.legacy
+		? (clamped > 90 ? '#E05050' : clamped > 75 ? '#E09830' : '#3FBBEF')
+		: (clamped > 90 ? 'rgba(227,67,77,0.34)' : clamped > 75 ? 'rgba(245,158,11,0.30)' : 'rgba(17,146,240,0.26)');
+
+	const val = E('div', { 'style': boxStyle, 'title': String(text ?? '') }, [
+		E('i', {
+			'style': 'position:absolute;left:0;top:0;bottom:0;width:' + clamped.toFixed(1) + '%;background:' + fillColor + (wb.legacy ? ';opacity:0.35' : '') + ';pointer-events:none;transition:width .25s linear'
+		}),
+		E('span', { 'style': 'position:relative;z-index:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100%' }, [ String(text ?? '') ])
+	]);
+
+	return [ lbl, val ];
+}
+
+function renderUpstreamCard(title, ifc, isV6, odhcp6cStats) {
+	const active = !!(ifc && ifc.up && ifc.proto && ifc.proto !== 'none');
+	const devName = ifc?.l3_device || ifc?.device || '';
+	const nd = devName ? (get('netdev') || {})[devName] : null;
+	const mac = String(nd?.mac || '').toUpperCase();
+	const addrs = isV6
+		? (ifc?.['ipv6-address'] || []).concat(ifc?.['ipv6-prefix-assignment'] || []).map((a) => a.address ? (a.address + (a.mask != null ? '/' + a.mask : '')) : '').filter(Boolean)
+		: (ifc?.['ipv4-address'] || []).map((a) => a.address + (a.mask != null ? '/' + a.mask : ''));
+	const prefixes = isV6 ? (ifc?.['ipv6-prefix'] || []).map((p) => p.address + '/' + p.mask) : [];
+	const gw = (ifc?.route || []).find((r) => r.mask === 0 && (isV6 ? String(r.nexthop || '').includes(':') : !String(r.nexthop || '').includes(':')))?.nexthop || (isV6 ? '::' : '0.0.0.0');
+	const dns = (ifc?.['dns-server'] || []).filter((d) => isV6 ? d.includes(':') : !d.includes(':'));
+	const exp = ifc?.data?.leasetime ?? null;
+
+	const cardStyle = wb.legacy
+		? 'display:flex;flex-direction:column;background:#FFFFFF;border:1px solid;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0;min-width:0'
+		: 'display:flex;flex-direction:column;background:var(--frame);border:1px solid var(--border);border-radius:var(--rad);overflow:hidden;min-width:0';
+	const headStyle = wb.legacy
+		? 'display:flex;align-items:center;justify-content:space-between;padding:3px 8px;background:' + (active ? '#CBE8CB' : '#E4E4E4') + ';border-bottom:1px solid #C0C0C0;font-weight:700;color:#000000'
+		: 'display:flex;align-items:center;justify-content:space-between;padding:5px 10px;background:' + (active ? 'color-mix(in srgb, var(--green, #22c55e) 18%, var(--tbact))' : 'var(--tbact)') + ';border-bottom:1px solid var(--border);font-weight:var(--w7);color:var(--laccent)';
+
+	const rows = [];
+	const pushItem = (k, v) => {
+		if (v == null || v === '')
+			return;
+
+		rows.push(E('div', { 'style': 'display:flex;gap:6px;min-width:0;line-height:1.45' }, [
+			E('span', { 'style': 'flex:none;' + (wb.legacy ? 'color:#505050' : 'color:var(--fade)') }, [ tr(k) + ':' ]),
+			E('span', { 'style': 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500' }, [ String(v) ])
+		]));
+	};
+
+	pushItem('Protocol', ifc?.proto ? String(ifc.proto).toUpperCase() : tr('not connected'));
+	if (isV6 && prefixes.length)
+		prefixes.forEach((pf) => pushItem('Prefix Delegated', pf));
+	if (addrs.length)
+		addrs.forEach((ad) => pushItem('Address', ad));
+	else if (active)
+		pushItem('Address', '—');
+	if (active) {
+		pushItem('Gateway', gw);
+		if (dns.length)
+			pushItem('DNS', dns.join(', '));
+		if (exp != null && exp > 0)
+			pushItem('Expires', fmt.time(exp));
+		if (ifc?.uptime > 0)
+			pushItem('Connected', fmt.time(ifc.uptime));
+	}
+
+	if (isV6 && ifc?.proto === 'dhcpv6' && devName && odhcp6cStats?.[devName]) {
+		const summary = Object.entries(odhcp6cStats[devName]).map(([ k, v ]) => k.replace(/^dhcp_/, '') + ': ' + v).join(', ');
+
+		if (summary)
+			pushItem('DHCPv6', summary);
+	}
+
+	const devBadge = E('div', {
+		'style': (wb.legacy ? 'margin-top:auto;padding:3px 8px;background:#F4F4F4;border-top:1px solid #DCDCDC;' : 'margin-top:auto;padding:4px 10px;background:var(--form);border-top:1px solid var(--border);')
+			+ 'display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:calc(var(--fs,12px) - 1px);cursor:pointer',
+		'click': () => nat.open('@interfaces')
+	}, [
+		E('span', {}, [ tr('Device') + ': ' + (ifc ? (ifc['interface'] + (devName ? ' (' + devName + ')' : '')) : '—') ]),
+		mac ? E('span', { 'style': 'font-family:var(--mono);opacity:0.8' }, [ mac ]) : ''
+	]);
+
+	return E('div', { 'style': cardStyle }, [
+		E('div', { 'style': headStyle }, [
+			E('span', {}, [ tr(title) ]),
+			E('span', {
+				'style': 'display:inline-block;width:8px;height:8px;border-radius:50%;background:' + (active ? '#22c55e' : (wb.legacy ? '#9A9A9A' : 'var(--fade)'))
+			})
+		]),
+		E('div', { 'style': 'padding:6px 10px;display:flex;flex-direction:column;gap:2px;min-width:0' }, rows),
+		devBadge
+	]);
+}
+
+const STATUS_SRCS = [
+	'info', 'board', 'boardjson', 'stat', 'sensors', 'autocore', 'ctstat',
+	'ifdump', 'netdev', 'devstat', 'mounts', 'leases', 'hints', 'wifi', 'assoc',
+	'status_ext', 'uci:network', 'uci:firewall', 'uci:dhcp', 'uci:system', 'uci:wireless', 'uci:ddns', 'uci:upnpd'
+];
+
+const hasStatusWifi = () => nat.hasPage('admin/network/wireless')
+	|| Object.keys(get('wifi') || {}).length > 0
+	|| (data.sections('wireless', 'wifi-device') || []).length > 0;
+const hasStatusServices = () => {
+	const ext = get('status_ext') || {};
+
+	return nat.hasPage('admin/services/ddns')
+		|| nat.hasPage('admin/services/upnp')
+		|| !!(ext.ddns && Object.keys(ext.ddns).length)
+		|| (data.sections('ddns', 'service') || []).length > 0
+		|| Array.isArray(ext.upnp)
+		|| (data.sections('upnpd', 'upnpd') || []).some((s) => s.enabled === '1');
+};
+
+function renderStatusOverviewTab(el, ctx) {
+	const rootBox = E('div', {
+		'style': 'padding:' + (wb.legacy ? '8px' : '10px 12px') + ';display:flex;flex-direction:column;gap:' + (wb.legacy ? '8px' : '10px') + ';width:100%;min-width:0;box-sizing:border-box'
+	});
+	const fwBanner = E('div', { 'hidden': true });
+	const portsGrid = E('div', {
+		'style': 'display:grid;grid-template-columns:repeat(auto-fit,minmax(126px,1fr));gap:' + (wb.legacy ? '6px' : '8px') + ';width:100%;min-width:0'
+	});
+	const sysGrid = makeKvGrid();
+	const memGrid = makeKvGrid();
+	const stoGrid = makeKvGrid();
+	const upGrid = E('div', {
+		'style': 'display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:' + (wb.legacy ? '6px' : '8px') + ';width:100%;min-width:0;margin-bottom:' + (wb.legacy ? '6px' : '8px')
+	});
+	const netKvGrid = makeKvGrid();
+
+	const portMoreBtn = wb.btn({
+		text: tr('Details'),
+		cls: wb.legacy ? '' : 'flat',
+		click: () => ctx.setTab('ports')
+	});
+
+	if (wb.legacy)
+		portMoreBtn.style.cssText = 'height:17px;min-height:17px;padding:0 6px;font-size:11px';
+	else
+		portMoreBtn.style.cssText = 'min-height:0;padding:1px 6px;font-size:calc(var(--fs) - 1px)';
+
+	const twoCol = E('div', {
+		'style': 'display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:' + (wb.legacy ? '8px' : '10px') + ';align-items:start;width:100%;min-width:0'
+	}, [
+		makeStatusGroup('System', sysGrid),
+		E('div', { 'style': 'display:flex;flex-direction:column;gap:' + (wb.legacy ? '8px' : '10px') + ';min-width:0' }, [
+			makeStatusGroup('Memory', memGrid),
+			makeStatusGroup('Storage', stoGrid)
+		])
+	]);
+
+	const portsGroup = makeStatusGroup('Port Status', portsGrid, portMoreBtn);
+	const netGroup = makeStatusGroup('Network', E('div', { 'style': 'display:flex;flex-direction:column;min-width:0' }, [ upGrid, netKvGrid ]));
+
+	rootBox.append(fwBanner, portsGroup, twoCol, netGroup);
+	el.appendChild(rootBox);
+
+	const pad2 = (n) => String(n).padStart(2, '0');
+	const fmtLocalTime = () => {
+		const lt = R().localtime;
+
+		if (!lt) return '—';
+		const d = new Date(lt * 1000);
+
+		return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate()) + ' '
+			+ pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes()) + ':' + pad2(d.getUTCSeconds());
+	};
+
+	const ifList = () => Array.isArray(get('ifdump')) ? get('ifdump') : [];
+	const findWan4 = () => {
+		const all = ifList();
+
+		return all.find((i) => i.up && (i.route || []).some((r) => r.target === '0.0.0.0' && r.mask === 0))
+			|| all.find((i) => i['interface'] === 'wan')
+			|| all.find((i) => /^wan/i.test(i['interface'] || '') && !(i['interface'] || '').endsWith('6'))
+			|| null;
+	};
+	const findWan6 = () => {
+		const all = ifList();
+
+		return all.find((i) => i.up && (i.route || []).some((r) => (r.target === '::' || r.target === '') && r.mask === 0 && String(r.nexthop || '').includes(':')))
+			|| all.find((i) => i['interface'] === 'wan6' || i['interface'] === 'wan_6')
+			|| all.find((i) => i['interface'] === 'wan' && ((i['ipv6-address'] || []).length || (i['ipv6-prefix'] || []).length || (i['ipv6-prefix-assignment'] || []).length))
+			|| null;
+	};
+
+	let ignoredRev = null;
+
+	const paint = () => {
+		const ext = get('status_ext') || {};
+		const ac = get('autocore') || {};
+		const b = B();
+		const r = R();
+		const rel = b.release || {};
+
+		/* 05_fwupdate.js */
+		const fw = ext.fw;
+		const fwRev = fw?.release?.image?.parsed?.revision || fw?.release?.tag || '';
+
+		if (fw && fw.update === 'available' && fwRev !== ignoredRev) {
+			fwBanner.hidden = false;
+			const bannerStyle = wb.legacy
+				? 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:5px 8px;background:#FFFFE1;border:1px solid #808080;color:#000000'
+				: 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 10px;background:color-mix(in srgb, var(--primary) 14%, var(--form));border:1px solid var(--primary);border-radius:var(--rad);color:var(--label)';
+
+			fwBanner.replaceChildren(E('div', { 'style': bannerStyle }, [
+				E('span', {}, [
+					tr('Firmware Update') + ': ' + (fw.release?.name || fw.release?.tag || fwRev)
+					+ (fw.firmware?.revision ? ' (' + tr('Current') + ': ' + fw.firmware.revision + ')' : '')
+				]),
+				E('div', { 'style': 'display:inline-flex;gap:6px' }, [
+					wb.btn({
+						text: tr('Ignore'),
+						click: () => {
+							ignoredRev = fwRev;
+							callFwUpdateIgnore(fwRev);
+							fwBanner.hidden = true;
+						}
+					}),
+					wb.btn({
+						text: tr('Firmware Update'),
+						cls: wb.legacy ? 'def' : 'primary',
+						click: () => nat.open('@fwupdate')
+					})
+				])
+			]));
+		}
+		else {
+			fwBanner.hidden = true;
+		}
+
+		/* 29_ports.js — strictly built-in physical ports */
+		const ports = resolvePhysicalPorts();
+
+		portsGroup.hidden = !ports.length;
+		portsGrid.replaceChildren(...ports.map((p) => renderPortCard(p, { compact: true, onClick: () => ctx.setTab('ports') })));
+
+		/* 10_system.js */
+		const fwDesc = [ rel.description, rel.revision && !String(rel.description || '').includes(rel.revision) ? rel.revision : '' ].filter(Boolean).join(' ')
+			|| [ rel.distribution, rel.version, rel.revision ].filter(Boolean).join(' ');
+		const fwFull = [ fwDesc, ext.ver?.branch ].filter(Boolean).join(' / ') || '—';
+		const cpuPct = Number(get('stat')?.load ?? 0);
+		const cpuLabel = cpuPct + '%' + (ac.zxflows ? ' (' + ac.zxflows.replace(' / SW:', ', Flow:') + ')' : '');
+		const sysNodes = [
+			...makeKvRow('Hostname', b.hostname || main()?.hostname || '—'),
+			...makeKvRow('Model', [ b.model, ac.cpubench ].filter(Boolean).join(' ') || '—'),
+			...makeKvRow('Architecture', ac.cpuinfo || b.system || '—'),
+			...makeKvRow('Target Platform', rel.target || '—'),
+			...makeKvRow('Firmware Version', fwFull),
+			...makeKvRow('Kernel Version', b.kernel || '—'),
+			...makeKvRow('Local Time', fmtLocalTime()),
+			...makeKvRow('Uptime', fmt.time(r.uptime)),
+			...makeKvRow('Load Average', (r.load || []).map((x) => (x / 65535).toFixed(2)).join(', ') || '—'),
+			...makeKvRow('CPU usage (%)', cpuLabel, cpuPct)
+		];
+
+		if (get('sensors')?.maxTemp != null)
+			sysNodes.push(...makeKvRow('Temperature', get('sensors').maxTemp.toFixed(1) + ' °C'));
+
+		sysGrid.replaceChildren(...sysNodes);
+
+		/* 20_memory.js */
+		const mem = M();
+		const mTot = Number(mem.total || 0);
+		const mAvail = Number(mem.available != null ? mem.available : (mem.free || 0) + (mem.buffered || 0));
+		const mUsed = Math.max(0, mTot - mAvail);
+		const mBuf = Number(mem.buffered || 0);
+		const mCache = Number(mem.cached || 0);
+		const sw = r.swap || {};
+		const fmtBar = (v, tot) => fmt.bytes(v) + ' / ' + fmt.bytes(tot) + ' (' + Math.floor(pct(v, tot)) + '%)';
+		const memNodes = [
+			...makeKvRow('Total Available', fmtBar(mAvail, mTot), pct(mAvail, mTot)),
+			...makeKvRow('Used', fmtBar(mUsed, mTot), pct(mUsed, mTot))
+		];
+
+		if (mBuf > 0)
+			memNodes.push(...makeKvRow('Buffered', fmtBar(mBuf, mTot), pct(mBuf, mTot)));
+
+		if (mCache > 0)
+			memNodes.push(...makeKvRow('Cached', fmtBar(mCache, mTot), pct(mCache, mTot)));
+
+		if (Number(sw.total) > 0)
+			memNodes.push(...makeKvRow('Swap free', fmtBar(Number(sw.free || 0), Number(sw.total)), pct(Number(sw.free || 0), Number(sw.total))));
+
+		memGrid.replaceChildren(...memNodes);
+
+		/* 25_storage.js */
+		const rt = r.root || {}, tp = r.tmp || {};
+		const rtTot = Number(rt.total || 0) * 1024;
+		const rtUsed = rt.used != null ? Number(rt.used) * 1024 : Math.max(0, rtTot - Number(rt.avail ?? rt.free ?? 0) * 1024);
+		const tpTot = Number(tp.total || 0) * 1024;
+		const tpUsed = tp.used != null ? Number(tp.used) * 1024 : Math.max(0, tpTot - Number(tp.avail ?? tp.free ?? 0) * 1024);
+		const stoNodes = [];
+
+		if (rtTot > 0)
+			stoNodes.push(...makeKvRow('Disk space', fmtBar(rtUsed, rtTot), pct(rtUsed, rtTot)));
+
+		if (tpTot > 0)
+			stoNodes.push(...makeKvRow('Temp space', fmtBar(tpUsed, tpTot), pct(tpUsed, tpTot)));
+
+		const skipMounts = new Set([ '/rom', '/tmp', '/dev', '/overlay', '/' ]);
+
+		(get('mounts') || []).forEach((mp) => {
+			if (!mp?.mount || skipMounts.has(mp.mount) || !(mp.size > 0))
+				return;
+
+			const u = Math.max(0, Number(mp.size) - Number(mp.avail ?? mp.free ?? 0));
+
+			stoNodes.push(...makeKvRow(mp.device + ' (' + mp.mount + ')', fmtBar(u, Number(mp.size)), pct(u, Number(mp.size))));
+		});
+		stoGrid.replaceChildren(...stoNodes);
+
+		/* 30_network.js + 50_dsl.js */
+		const w4 = findWan4(), w6 = findWan6();
+		const upCards = [
+			renderUpstreamCard('IPv4 Upstream', w4, false, null),
+			renderUpstreamCard('IPv6 Upstream', w6, true, ext.odhcp6c)
+		];
+
+		if (ext.dsl?.state) {
+			const dsl = ext.dsl;
+			const dslGrid = makeKvGrid();
+
+			dslGrid.append(
+				...makeKvRow('Status', dsl.state || '—'),
+				...makeKvRow('Mode', dsl.mode || '—'),
+				...makeKvRow('Uptime', dsl.uptime != null ? fmt.time(dsl.uptime) : '—')
+			);
+			upCards.push(makeStatusGroup('DSL', dslGrid));
+		}
+
+		upGrid.replaceChildren(...upCards);
+
+		/* WAN bandwidth & conntrack */
+		const seenDevs = new Set();
+		let rxBps = 0, txBps = 0, capMbps = 0;
+
+		[ w4, w6 ].forEach((w) => {
+			const dn = w?.l3_device || w?.device;
+
+			if (dn && !seenDevs.has(dn)) {
+				seenDevs.add(dn);
+				const rt = data.rates[dn];
+
+				if (rt) { rxBps += rt.rx || 0; txBps += rt.tx || 0; }
+				const base = dn.split('.')[0];
+				const sp = Number((get('netdev') || {})[base]?.link?.speed || 0);
+
+				if (sp > 0 && sp < 1e8)
+					capMbps += sp;
+			}
+		});
+
+		if (!seenDevs.size && ports.length) {
+			ports.forEach((p) => {
+				if (p.carrier) {
+					rxBps += p.rxRate;
+					txBps += p.txRate;
+					if (p.speed > 0 && p.speed < 1e8)
+						capMbps = Math.max(capMbps, p.speed);
+				}
+			});
+		}
+
+		if (!(capMbps > 0))
+			capMbps = 1000;
+
+		const capBps = capMbps * 1e6;
+		const capLabel = capMbps >= 1000 ? ((capMbps / 1000).toFixed(capMbps % 1000 === 0 ? 0 : 1) + ' Gbps') : (capMbps + ' Mbps');
+		const ct = get('ctstat') || {};
+		const ctPct = ct.max ? pct(ct.count || 0, ct.max) : 0;
+		const netNodes = [
+			...makeKvRow('Active Connections', (ct.count || 0) + (ct.max ? ' / ' + ct.max + ' (' + Math.floor(ctPct) + '%)' : ''), ctPct)
+		];
+
+		if (ac.onlineusers)
+			netNodes.push(...makeKvRow('Online Users', ac.onlineusers));
+
+		netNodes.push(
+			...makeKvRow('Total download bandwidth', fmt.bps(rxBps) + ' / ' + capLabel + ' (' + pct(rxBps, capBps).toFixed(1) + '%)', pct(rxBps, capBps)),
+			...makeKvRow('Total upload bandwidth', fmt.bps(txBps) + ' / ' + capLabel + ' (' + pct(txBps, capBps).toFixed(1) + '%)', pct(txBps, capBps))
+		);
+		netKvGrid.replaceChildren(...netNodes);
+	};
+
+	const w = data.watch(STATUS_SRCS, paint);
+
+	ctx.onRefresh(() => data.refresh(...STATUS_SRCS));
+	ctx.onDispose(() => w.stop());
+	paint();
+}
+
+function renderStatusPortsTab(el, ctx) {
+	el.style.overflow = 'hidden';
+
+	const wrap = E('div', {
+		'style': 'display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0'
+	});
+	const cardsWrap = E('div', {
+		'style': 'flex:none;padding:' + (wb.legacy ? '8px 8px 6px' : '10px 12px 8px') + ';border-bottom:1px solid ' + (wb.legacy ? '#A0A0A0' : 'var(--border)') + ';background:' + (wb.legacy ? '#F0F0F0' : 'var(--form)')
+	});
+	const cardsGrid = E('div', {
+		'style': 'display:grid;grid-template-columns:repeat(auto-fit,minmax(144px,1fr));gap:' + (wb.legacy ? '8px' : '10px') + ';width:100%;min-width:0'
+	});
+
+	cardsWrap.appendChild(cardsGrid);
+
+	const table = new tbl.Table({
+		key: 'status.ports',
+		fill: true,
+		noSelectCol: true,
+		legacyIcons: true,
+		oncopy: () => nat.event(tr('Copied to clipboard'), 'ok'),
+		status: () => {
+			const ps = resolvePhysicalPorts();
+			const upCnt = ps.filter((p) => p.carrier).length;
+
+			return upCnt + ' / ' + ps.length + ' ' + tr('Connected');
+		}
+	});
+
+	table.el.style.flex = '1 1 0';
+	table.el.style.minHeight = '140px';
+	wrap.append(cardsWrap, table.el);
+	el.appendChild(wrap);
+
+	const paint = () => {
+		const ports = resolvePhysicalPorts();
+		const hasPoe = ports.some((p) => !!p.pse);
+
+		cardsGrid.replaceChildren(...ports.map((p) => renderPortCard(p, { compact: false })));
+
+		const cols = [
+			{ id: 'port', text: tr('Port') },
+			{ id: 'net', text: tr('Part of network') },
+			{ id: 'speed', text: tr('Speed / Duplex') },
+			{ id: 'rxr', text: tr('Rx Rate'), align: 'right' },
+			{ id: 'txr', text: tr('Tx Rate'), align: 'right' },
+			{ id: 'rxb', text: tr('Received bytes'), align: 'right' },
+			{ id: 'rxp', text: tr('Received packets'), align: 'right' },
+			{ id: 'mcast', text: tr('Received multicast'), align: 'right' },
+			{ id: 'rxe', text: tr('Rx Err / Drop'), align: 'right' },
+			{ id: 'txb', text: tr('Transmitted bytes'), align: 'right' },
+			{ id: 'txp', text: tr('Transmitted packets'), align: 'right' },
+			{ id: 'txe', text: tr('Tx Err / Drop'), align: 'right' },
+			{ id: 'col', text: tr('Collisions seen'), align: 'right' },
+			...(hasPoe ? [ { id: 'poe', text: 'PoE' } ] : []),
+			{ id: 'mac', text: tr('MAC Address') }
+		];
+
+		const rows = ports.map((p) => ({
+			id: p.name,
+			name: p.name,
+			cls: (!p.carrier ? 'dis' : (p.rxErrors + p.txErrors > 0 ? 'warn' : '')),
+			cells: {
+				port: { t: p.name, icon: p.isOptical ? 'fiber' : 'iface', icls: p.carrier ? 'green' : 'fade' },
+				net: { t: p.networks.length ? (p.networks.join(', ') + (p.zones.length ? ' [' + p.zones.join(', ') + ']' : '')) : '—' },
+				speed: { t: p.speedText },
+				rxr: { t: fmt.bps(p.rxRate) },
+				txr: { t: fmt.bps(p.txRate) },
+				rxb: { t: fmt.bytes(p.rxBytes) },
+				rxp: { t: String(p.rxPackets) },
+				mcast: { t: String(p.multicast) },
+				rxe: { t: p.rxErrors + ' / ' + p.rxDropped },
+				txb: { t: fmt.bytes(p.txBytes) },
+				txp: { t: String(p.txPackets) },
+				txe: { t: p.txErrors + ' / ' + p.txDropped },
+				col: { t: String(p.collisions) },
+				...(hasPoe ? { poe: { t: p.poeText || '—' } } : {}),
+				mac: { t: p.mac || '—' }
+			}
+		}));
+
+		table.setModel(cols, rows);
+	};
+
+	const w = data.watch(STATUS_SRCS, paint);
+
+	ctx.onRefresh(() => data.refresh(...STATUS_SRCS));
+	ctx.onDispose(() => { w.stop(); table.destroy(); });
+	paint();
+}
+
+function renderStatusDhcpTab(el, ctx) {
+	el.style.overflow = 'hidden';
+
+	const wrap = E('div', {
+		'style': 'display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0'
+	});
+	const switchBar = E('div', {
+		'style': 'flex:none;display:flex;align-items:center;gap:6px;padding:4px 8px;border-bottom:1px solid ' + (wb.legacy ? '#A0A0A0' : 'var(--border)') + ';background:' + (wb.legacy ? '#F0F0F0' : 'var(--tbact)')
+	});
+	const hostBox = E('div', { 'style': 'flex:1 1 0;min-height:0;display:flex;flex-direction:column' });
+	const leaseSplit = E('div', { 'style': 'flex:1 1 0;min-height:0;display:flex;flex-direction:column' });
+
+	const v4Hdr = E('div', {
+		'style': 'flex:none;padding:3px 8px;font-weight:600;border-bottom:1px solid ' + (wb.legacy ? '#A0A0A0' : 'var(--border)') + ';background:' + (wb.legacy ? '#E6E6E6' : 'var(--form)')
+	}, [ tr('Active DHCPv4 Leases') ]);
+	const v6Hdr = E('div', {
+		'style': 'flex:none;padding:3px 8px;font-weight:600;border-top:1px solid ' + (wb.legacy ? '#A0A0A0' : 'var(--border)') + ';border-bottom:1px solid ' + (wb.legacy ? '#A0A0A0' : 'var(--border)') + ';background:' + (wb.legacy ? '#E6E6E6' : 'var(--form)')
+	}, [ tr('Active DHCPv6 Leases') ]);
+
+	const staticMacSet = () => {
+		const s = new Set();
+
+		(data.sections('dhcp', 'host') || []).forEach((h) => {
+			list(h.mac).forEach((m) => s.add(String(m).toUpperCase()));
+		});
+
+		return s;
+	};
+	const staticDuidSet = () => {
+		const s = new Set();
+
+		(data.sections('dhcp', 'host') || []).forEach((h) => {
+			list(h.duid).forEach((d) => s.add(String(d).toLowerCase()));
+		});
+
+		return s;
+	};
+
+	const reserveIpv4 = (rows) => nat.run(async () => {
+		const sm = staticMacSet();
+		const targets = (rows || []).filter((r) => r._lease?.macaddr && !sm.has(String(r._lease.macaddr).toUpperCase()));
+
+		if (!targets.length)
+			return;
+
+		await data.commit(tr('Reserve IP') + ': ' + targets.map((r) => r._lease.hostname || r._lease.ipaddr).join(', '), (tx) => {
+			targets.forEach((r) => {
+				const l = r._lease;
+				const vals = { mac: [ String(l.macaddr).toLowerCase() ], ip: l.ipaddr };
+
+				if (l.hostname)
+					vals.name = l.hostname;
+
+				tx.add('dhcp', 'host', null, vals);
+			});
+		});
+		nat.event(tr('Static lease added'), 'ok');
+	});
+
+	const reserveIpv6 = (rows) => nat.run(async () => {
+		const sd = staticDuidSet();
+		const targets = (rows || []).filter((r) => r._lease?.duid && !sd.has(String(r._lease.duid).toLowerCase()));
+
+		if (!targets.length)
+			return;
+
+		await data.commit(tr('Reserve IP') + ': ' + targets.map((r) => r._lease.hostname || r._lease.duid).join(', '), (tx) => {
+			targets.forEach((r) => {
+				const l = r._lease;
+				let duidKey = String(l.duid).toLowerCase();
+
+				if (l.iaid)
+					duidKey += '%' + String(l.iaid).toLowerCase();
+
+				const vals = { duid: [ duidKey ] };
+
+				if (l.hostname)
+					vals.name = l.hostname;
+				if (l.macaddr)
+					vals.mac = [ String(l.macaddr).toLowerCase() ];
+
+				const first6 = list(l.ip6addrs || l.ip6addr)[0]?.replace(/\/\d+$/, '') || '';
+				const tail = /:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i.exec(first6);
+
+				if (tail)
+					vals.hostid = ((parseInt(tail[1], 16) * 0x10000) + parseInt(tail[2], 16)).toString(16);
+
+				tx.add('dhcp', 'host', null, vals);
+			});
+		});
+		nat.event(tr('Static lease added'), 'ok');
+	});
+
+	const openClientLimitDialog = async (row) => {
+		const mac = row?._mac;
+
+		if (!mac)
+			return;
+
+		const rt = await Promise.resolve(callClientLimitsList()).catch(() => null);
+		const cur = rt?.limits?.[mac] || (get('status_ext')?.climits || {})[mac] || {};
+		const dlInp = E('input', { 'type': 'text', 'class': 'wbf', 'value': String(Number(cur.download_bytes_per_sec || 0) / 1048576) });
+		const ulInp = E('input', { 'type': 'text', 'class': 'wbf', 'value': String(Number(cur.upload_bytes_per_sec || 0) / 1048576) });
+		const grid = makeKvGrid();
+
+		grid.append(
+			E('div', { 'style': 'text-align:right' }, [ tr('Download Limit (MiB/s)') ]), dlInp,
+			E('div', { 'style': 'text-align:right' }, [ tr('Upload Limit (MiB/s)') ]), ulInp
+		);
+
+		const body = E('div', { 'style': 'display:flex;flex-direction:column;gap:8px;min-width:300px' }, [
+			E('div', { 'style': 'font-weight:600' }, [ (row._host || mac) + ' (' + mac + ')' ]),
+			E('small', { 'style': 'opacity:0.78' }, [ tr('0 means unlimited (L2 wire speed in MiB/s).') ]),
+			grid
+		]);
+
+		if (!await wb.dialog({ title: tr('Client Rate Limit'), ok: tr('Save'), body, enter: true }))
+			return;
+
+		const dl = Number(dlInp.value.trim()), ul = Number(ulInp.value.trim());
+
+		if (!Number.isFinite(dl) || !Number.isFinite(ul) || dl < 0 || ul < 0 || dl > 1000 || ul > 1000)
+			return nat.event(tr('Rate must be between 0 and 1000 MiB/s'), 'bad');
+
+		const res = await callClientLimitsSet(mac, Math.round(ul * 1048576), Math.round(dl * 1048576), 0);
+
+		if (!res?.ok)
+			return nat.event(res?.error || tr('Action failed'), 'bad');
+
+		nat.event(tr('Client rate limit updated'), 'ok');
+		data.refresh('status_ext');
+	};
+
+	const hostsTable = new tbl.Table({
+		key: 'status.hosts',
+		fill: true,
+		legacyIcons: true,
+		oncopy: () => nat.event(tr('Copied to clipboard'), 'ok'),
+		onOpen: (r) => statusOptAvail.clientLimits === true && r._mac && openClientLimitDialog(r),
+		actions: (rows) => [
+			...(statusOptAvail.clientLimits === true ? [ {
+				text: 'Client Rate Limit',
+				enabled: rows.length === 1 && !!rows[0]._mac,
+				click: () => openClientLimitDialog(rows[0])
+			} ] : []),
+			{ text: 'DHCP Server', config: true, click: () => nat.open('@dhcp') }
+		]
+	});
+
+	const v4Table = new tbl.Table({
+		key: 'status.dhcp4',
+		fill: true,
+		legacyIcons: true,
+		oncopy: () => nat.event(tr('Copied to clipboard'), 'ok'),
+		actions: (rows) => {
+			const sm = staticMacSet();
+			const canRes = rows.some((r) => r._lease?.macaddr && !sm.has(String(r._lease.macaddr).toUpperCase()));
+
+			return [
+				{ text: 'Reserve IP', enabled: canRes, click: () => reserveIpv4(rows) },
+				{ text: 'DHCP Server', config: true, click: () => nat.open('@dhcp') }
+			];
+		}
+	});
+
+	const v6Table = new tbl.Table({
+		key: 'status.dhcp6',
+		fill: true,
+		legacyIcons: true,
+		oncopy: () => nat.event(tr('Copied to clipboard'), 'ok'),
+		actions: (rows) => {
+			const sd = staticDuidSet();
+			const canRes = rows.some((r) => r._lease?.duid && !sd.has(String(r._lease.duid).toLowerCase()));
+
+			return [
+				{ text: 'Reserve IP', enabled: canRes, click: () => reserveIpv6(rows) },
+				{ text: 'DHCP Server', config: true, click: () => nat.open('@dhcp') }
+			];
+		}
+	});
+
+	hostsTable.el.style.flex = '1 1 0';
+	v4Table.el.style.flex = '3 1 0';
+	v4Table.el.style.minHeight = '120px';
+	v6Table.el.style.flex = '2 1 0';
+	v6Table.el.style.minHeight = '100px';
+
+	hostBox.appendChild(hostsTable.el);
+	leaseSplit.append(v4Hdr, v4Table.el, v6Hdr, v6Table.el);
+	wrap.append(switchBar, hostBox, leaseSplit);
+	el.appendChild(wrap);
+
+	let mode = null;
+
+	const syncModeUi = (hasClientTraffic) => {
+		if (!hasClientTraffic) {
+			switchBar.hidden = true;
+			hostBox.hidden = true;
+			leaseSplit.hidden = false;
+
+			return;
+		}
+
+		if (!mode)
+			mode = 'hosts';
+
+		switchBar.hidden = false;
+		hostBox.hidden = mode !== 'hosts';
+		leaseSplit.hidden = mode === 'hosts';
+
+		switchBar.replaceChildren(
+			wb.btn({
+				text: tr('Online Hosts'),
+				cls: mode === 'hosts' ? (wb.legacy ? 'def' : 'primary') : (wb.legacy ? '' : 'flat'),
+				click: () => { mode = 'hosts'; paint(); }
+			}),
+			wb.btn({
+				text: tr('DHCP Leases'),
+				cls: mode === 'leases' ? (wb.legacy ? 'def' : 'primary') : (wb.legacy ? '' : 'flat'),
+				click: () => { mode = 'leases'; paint(); }
+			}),
+			E('span', { 'style': 'flex:1' }),
+			wb.btn({
+				text: tr('DHCP Server'),
+				cls: wb.legacy ? '' : 'flat',
+				click: () => nat.open('@dhcp')
+			})
+		);
+	};
+
+	const paint = () => {
+		const ext = get('status_ext') || {};
+		const ls = get('leases') || {};
+		const hints = get('hints') || {};
+		const sm = staticMacSet();
+		const sd = staticDuidSet();
+		const hasCt = !!(ext.ctraffic && typeof(ext.ctraffic) == 'object');
+
+		syncModeUi(hasCt);
+
+		/* ZWRT 40_dhcp.js Online Hosts */
+		if (hasCt) {
+			const arpMap = new Map();
+
+			String(ext.arp || '').split('\n').slice(1).forEach((ln) => {
+				const f = ln.trim().split(/\s+/);
+
+				if (f.length >= 6 && (parseInt(f[2], 16) & 2) && /^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(f[3]) && f[3] !== '00:00:00:00:00:00')
+					arpMap.set(f[3].toUpperCase(), f[0]);
+			});
+
+			const meshByMac = {};
+			const meshVia = {};
+
+			if (Array.isArray(ext.mesh?.nodes)) {
+				ext.mesh.nodes.forEach((mn) => {
+					if (mn.role !== 'agent') return;
+					const mm = String(mn.al_mac || mn.br_mac || '').toUpperCase();
+
+					if (mm) meshByMac[mm] = mn;
+					(mn.clients || []).forEach((mc) => {
+						const cm = String(mc.mac || '').toUpperCase();
+
+						if (cm && !meshVia[cm]) meshVia[cm] = mn;
+					});
+				});
+			}
+
+			const hostMap = new Map();
+			const ensure = (mac) => {
+				const m = String(mac || '').toUpperCase();
+
+				if (!m || m === '00:00:00:00:00:00') return null;
+				if (!hostMap.has(m))
+					hostMap.set(m, { mac: m, hostname: '', ips: [], online: arpMap.has(m) });
+
+				return hostMap.get(m);
+			};
+
+			arpMap.forEach((ip, mac) => {
+				const h = ensure(mac);
+
+				if (h && !h.ips.includes(ip)) h.ips.push(ip);
+			});
+			(ls.dhcp_leases || []).forEach((l) => {
+				const h = ensure(l.macaddr);
+
+				if (!h) return;
+				if (l.hostname && !h.hostname) h.hostname = l.hostname;
+				if (l.ipaddr && !h.ips.includes(l.ipaddr)) h.ips.push(l.ipaddr);
+			});
+
+			const uciHostNames = {};
+
+			(data.sections('dhcp', 'host') || []).forEach((uh) => {
+				if (uh.enable === '0' || !uh.name) return;
+				list(uh.mac).forEach((m) => { uciHostNames[String(m).toUpperCase()] = uh.name; });
+			});
+
+			const ctClients = ext.ctraffic?.clients || {};
+			const lims = ext.climits || {};
+			const addrCounts = ext.ccounts?.addresses || {};
+			const hostCols = [
+				{ id: 'st', text: tr('Status') },
+				{ id: 'host', text: tr('Hostname') },
+				{ id: 'ip', text: tr('IPv4 Address') },
+				{ id: 'mac', text: tr('MAC Address') },
+				{ id: 'ul', text: tr('Tx Rate'), align: 'right' },
+				{ id: 'dl', text: tr('Rx Rate'), align: 'right' },
+				{ id: 'tot', text: tr('Total (↑ / ↓)'), align: 'right' },
+				{ id: 'conn', text: tr('Connections'), align: 'right' },
+				...(statusOptAvail.clientLimits === true ? [ { id: 'lim', text: tr('Rate Limit') } ] : [])
+			];
+
+			const hostRows = Array.from(hostMap.values()).map((h) => {
+				const mn = meshByMac[h.mac];
+				const via = !mn ? meshVia[h.mac] : null;
+				const hintObj = hints[h.mac] || hints[h.mac.toLowerCase()] || {};
+				let name = uciHostNames[h.mac] || (mn ? (mn.alias || mn.model) : '') || h.hostname || data.hostName(h.mac) || hintObj.name || '—';
+
+				if (mn)
+					name += ' [' + tr('Mesh Agent') + ']';
+				else if (via)
+					name += ' [' + tr('via') + ' ' + (via.alias || via.model || 'Mesh') + ']';
+
+				const ctd = ctClients[h.mac] || {};
+				const ulBps = Number(ctd.upload_bytes_per_sec || 0) * 8;
+				const dlBps = Number(ctd.download_bytes_per_sec || 0) * 8;
+				const totUp = Number(ctd.total_upload || 0);
+				const totDn = Number(ctd.total_download || 0);
+				const online = h.online || Number(ctd.connections || 0) > 0 || ulBps > 0 || dlBps > 0;
+				let ipConn = 0;
+
+				h.ips.forEach((ip) => { ipConn += Number(addrCounts[ip] || 0); });
+				const hwConn = Number(ctd.hw_connections ?? ctd.connections ?? 0);
+				const connTxt = ext.ccounts?.ready ? (ipConn + ' (' + hwConn + ')') : (hwConn ? String(hwConn) : '—');
+				const pol = lims[h.mac] || {};
+				const hasLim = Number(pol.upload_bytes_per_sec) > 0 || Number(pol.download_bytes_per_sec) > 0;
+				const limTxt = hasLim
+					? ('↓' + (Number(pol.download_bytes_per_sec || 0) / 1048576).toFixed(1) + ' / ↑' + (Number(pol.upload_bytes_per_sec || 0) / 1048576).toFixed(1) + ' MiB/s')
+					: tr('unlimited');
+
+				return {
+					id: h.mac,
+					name,
+					_mac: h.mac,
+					_host: name,
+					cls: online ? '' : 'dis',
+					cells: {
+						st: { t: tr(online ? 'Online' : 'Offline'), icon: 'host', icls: online ? 'green' : 'fade' },
+						host: { t: name },
+						ip: { t: h.ips.join(', ') || '—' },
+						mac: { t: h.mac },
+						ul: { t: ext.ctraffic?.ready ? fmt.bps(ulBps) : '—' },
+						dl: { t: ext.ctraffic?.ready ? fmt.bps(dlBps) : '—' },
+						tot: { t: ext.ctraffic?.ready ? (fmt.bytes(totUp) + ' / ' + fmt.bytes(totDn)) : '—', k: String(totUp + totDn).padStart(20, '0') },
+						conn: { t: connTxt },
+						...(statusOptAvail.clientLimits === true ? { lim: { t: limTxt } } : {})
+					}
+				};
+			});
+
+			hostsTable.setModel(hostCols, hostRows);
+		}
+
+		/* Upstream 40_dhcp.js Active DHCPv4 Leases */
+		const cols4 = [
+			{ id: 'host', text: tr('Hostname') },
+			{ id: 'ip', text: tr('IPv4 Address') },
+			{ id: 'mac', text: tr('MAC Address') },
+			{ id: 'duid', text: 'DUID', autohide: true },
+			{ id: 'iaid', text: 'IAID', autohide: true },
+			{ id: 'exp', text: tr('Remaining time'), align: 'right' },
+			{ id: 'st', text: tr('Static Lease') }
+		];
+		const rows4 = (ls.dhcp_leases || []).map((l, idx) => {
+			const macUp = String(l.macaddr || '').toUpperCase();
+			const isStatic = !!(macUp && sm.has(macUp));
+			const exp = l.expires === false ? tr('unlimited') : l.expires <= 0 ? tr('expired') : fmt.time(l.expires);
+			const hintName = macUp ? data.hostName(macUp) : '';
+			const host = l.hostname && hintName && l.hostname !== hintName
+				? (l.hostname + ' (' + hintName + ')')
+				: (l.hostname || hintName || '—');
+
+			return {
+				id: 'v4_' + (macUp || idx) + '_' + (l.ipaddr || idx),
+				name: host,
+				_lease: l,
+				cells: {
+					host: { t: host, icon: 'host', icls: isStatic ? 'cyan' : 'green' },
+					ip: { t: l.ipaddr || '—' },
+					mac: { t: macUp || '—' },
+					duid: { t: l.duid || '—' },
+					iaid: { t: l.iaid || '—' },
+					exp: { t: exp },
+					st: { t: tr(isStatic ? 'Static' : 'Dynamic') }
+				}
+			};
+		});
+
+		v4Table.setModel(cols4, rows4);
+
+		/* Upstream 40_dhcp.js Active DHCPv6 Leases */
+		const cols6 = [
+			{ id: 'host', text: tr('Hostname') },
+			{ id: 'ip6', text: tr('IPv6 Address') },
+			{ id: 'duid', text: 'DUID' },
+			{ id: 'iaid', text: 'IAID' },
+			{ id: 'exp', text: tr('Remaining time'), align: 'right' },
+			{ id: 'st', text: tr('Static Lease') }
+		];
+		const rows6 = (ls.dhcp6_leases || []).map((l, idx) => {
+			const addrs = list(l.ip6addrs || l.ip6addr).join(', ');
+			const duidLow = String(l.duid || '').toLowerCase();
+			const iaidLow = String(l.iaid || '').toLowerCase();
+			const isStatic = !!(duidLow && (sd.has(duidLow) || (iaidLow && sd.has(duidLow + '%' + iaidLow))));
+			const exp = l.expires === false ? tr('unlimited') : l.expires <= 0 ? tr('expired') : fmt.time(l.expires);
+			const hintName = l.macaddr ? data.hostName(l.macaddr) : '';
+			const host = l.hostname || hintName || '—';
+
+			return {
+				id: 'v6_' + (duidLow || idx) + '_' + addrs,
+				name: host,
+				_lease: l,
+				cells: {
+					host: { t: host, icon: 'host', icls: isStatic ? 'cyan' : 'green' },
+					ip6: { t: addrs || '—' },
+					duid: { t: l.duid || '—' },
+					iaid: { t: l.iaid ? String(l.iaid) : '—' },
+					exp: { t: exp },
+					st: { t: tr(isStatic ? 'Static' : 'Dynamic') }
+				}
+			};
+		});
+
+		v6Table.setModel(cols6, rows6);
+	};
+
+	const w = data.watch(STATUS_SRCS, paint);
+
+	ctx.onRefresh(() => data.refresh(...STATUS_SRCS));
+	ctx.onDispose(() => { w.stop(); hostsTable.destroy(); v4Table.destroy(); v6Table.destroy(); });
+	paint();
+}
+
+function renderStatusWifiTab(el, ctx) {
+	el.style.overflow = 'hidden';
+
+	const wrap = E('div', {
+		'style': 'display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0'
+	});
+	const radiosWrap = E('div', {
+		'style': 'flex:none;padding:' + (wb.legacy ? '8px 8px 6px' : '10px 12px 8px') + ';border-bottom:1px solid ' + (wb.legacy ? '#A0A0A0' : 'var(--border)') + ';background:' + (wb.legacy ? '#F0F0F0' : 'var(--form)') + ';max-height:46%;overflow:auto'
+	});
+	const radiosGrid = E('div', {
+		'style': 'display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:' + (wb.legacy ? '8px' : '10px') + ';width:100%;min-width:0'
+	});
+	const assocHdr = E('div', {
+		'style': 'flex:none;padding:3px 10px;font-weight:600;border-bottom:1px solid ' + (wb.legacy ? '#A0A0A0' : 'var(--border)') + ';background:' + (wb.legacy ? '#E6E6E6' : 'var(--tbact)') + ';display:flex;align-items:center;justify-content:space-between'
+	}, [
+		E('span', {}, [ tr('Associated Stations') ]),
+		wb.btn({ text: tr('WiFi'), cls: wb.legacy ? '' : 'flat', click: () => nat.open('@wifi') })
+	]);
+
+	radiosWrap.appendChild(radiosGrid);
+
+	const disconnectStation = (rows) => nat.run(async () => {
+		for (const r of rows || []) {
+			if (!r._ifname || !r._mac)
+				continue;
+
+			const fn = rpc.declare({
+				object: 'hostapd.' + r._ifname,
+				method: 'del_client',
+				params: [ 'addr', 'deauth', 'reason', 'ban_time' ],
+				reject: false
+			});
+
+			await fn(r._mac.toLowerCase(), true, 5, 60000);
+		}
+
+		nat.event(tr('Client disconnected'), 'ok');
+		await data.sleep(400);
+		data.refresh('assoc', 'wifi');
+	});
+
+	const assocTable = new tbl.Table({
+		key: 'status.wifi.assoc',
+		fill: true,
+		legacyIcons: true,
+		oncopy: () => nat.event(tr('Copied to clipboard'), 'ok'),
+		actions: (rows) => [
+			{ text: 'Disconnect', enabled: rows.length > 0 && rows.some((r) => r._ifname && r._mac), click: () => disconnectStation(rows) },
+			{ text: 'WiFi', config: true, click: () => nat.open('@wifi') }
+		]
+	});
+
+	assocTable.el.style.flex = '1 1 0';
+	assocTable.el.style.minHeight = '140px';
+	wrap.append(radiosWrap, assocHdr, assocTable.el);
+	el.appendChild(wrap);
+
+	const naturalCmp = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
+
+	const paint = () => {
+		const w = get('wifi') || {};
+		const assoc = get('assoc') || [];
+		const hints = get('hints') || {};
+
+		const rCards = Object.keys(w).sort(naturalCmp).map((rName) => {
+			const rad = w[rName] || {};
+			const ifs = rad.interfaces || [];
+			const iw0 = ifs.find((x) => x.iwinfo)?.iwinfo || {};
+			const hwName = iw0.hardware?.name || rad.config?.type || rName;
+			const chan = iw0.channel ? (iw0.channel + (iw0.frequency ? ' (' + (iw0.frequency / 1000).toFixed(3) + ' GHz)' : '')) : (rad.config?.channel || 'auto');
+			const rate = iw0.bitrate ? ((iw0.bitrate / 1000).toFixed(1) + ' Mbit/s') : '—';
+			const txp = iw0.txpower != null ? (iw0.txpower + ' dBm') : '—';
+			const noise = iw0.noise != null ? (iw0.noise + ' dBm') : '—';
+			const country = iw0.country || rad.config?.country || '—';
+
+			const cardStyle = wb.legacy
+				? 'display:flex;flex-direction:column;background:#FFFFFF;border:1px solid;border-color:#A0A0A0 #FFFFFF #FFFFFF #A0A0A0;min-width:0'
+				: 'display:flex;flex-direction:column;background:var(--frame);border:1px solid var(--border);border-radius:var(--rad);overflow:hidden;min-width:0';
+			const headStyle = wb.legacy
+				? 'display:flex;align-items:center;justify-content:space-between;padding:3px 8px;background:' + (rad.up ? '#CBE8CB' : '#E4E4E4') + ';border-bottom:1px solid #C0C0C0;font-weight:700;color:#000000'
+				: 'display:flex;align-items:center;justify-content:space-between;padding:5px 10px;background:' + (rad.up ? 'color-mix(in srgb, var(--green, #22c55e) 16%, var(--tbact))' : 'var(--tbact)') + ';border-bottom:1px solid var(--border);font-weight:var(--w7);color:var(--laccent)';
+
+			const ssidBadges = ifs.length ? ifs.map((iface) => {
+				const iw = iface.iwinfo || {};
+				const cfg = iface.config || {};
+				const disabled = cfg.disabled === '1' || cfg.disabled === true || !rad.up;
+				const active = !disabled && iw.bssid && iw.bssid !== '00:00:00:00:00:00';
+				const cnt = assoc.filter((a) => a.ifname === iface.ifname).length;
+				const enc = iw.encryption?.description || (cfg.encryption && cfg.encryption !== 'none' ? String(cfg.encryption).toUpperCase() : tr('None'));
+
+				return E('div', {
+					'style': (wb.legacy ? 'background:#F6F6F6;border:1px solid #D0D0D0;' : 'background:var(--form);border:1px solid var(--border);border-radius:var(--rad);')
+						+ 'padding:4px 8px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;cursor:pointer',
+					'click': () => nat.open('@wifi')
+				}, [
+					E('div', { 'style': 'display:inline-flex;align-items:center;gap:6px;min-width:0' }, [
+						wb.icon('wifi', active ? 'green' : 'fade'),
+						E('b', {}, [ iw.ssid || cfg.ssid || iface.ifname || '—' ]),
+						E('small', { 'style': 'opacity:0.75' }, [ '(' + (iw.mode || cfg.mode || 'Master') + (iface.ifname ? ' · ' + iface.ifname : '') + ')' ])
+					]),
+					E('div', { 'style': 'display:inline-flex;align-items:center;gap:8px;font-size:calc(var(--fs,12px) - 1px);opacity:0.88' }, [
+						active && iw.bssid ? E('span', { 'style': 'font-family:var(--mono)' }, [ iw.bssid.toUpperCase() ]) : '',
+						E('span', {}, [ disabled ? tr('Disabled') : enc ]),
+						active ? E('span', { 'style': 'font-weight:600' }, [ tr('Clients') + ': ' + cnt ]) : ''
+					])
+				]);
+			}) : [ E('div', { 'style': 'opacity:0.7' }, [ tr('Disabled') ]) ];
+
+			return E('div', { 'style': cardStyle }, [
+				E('div', { 'style': headStyle }, [
+					E('span', {}, [ rName + ' — ' + hwName ]),
+					E('span', { 'style': 'font-weight:400;font-size:calc(var(--fs,12px) - 1px)' }, [ tr('Channel') + ': ' + chan ])
+				]),
+				E('div', { 'style': 'padding:6px 10px;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:calc(var(--fs,12px) - 1px)' }, [
+					E('span', {}, [ tr('Bitrate') + ': ' + rate ]),
+					E('span', {}, [ tr('TX Power') + ': ' + txp ]),
+					E('span', {}, [ tr('Noise') + ': ' + noise ]),
+					E('span', {}, [ tr('Country') + ': ' + country ])
+				]),
+				E('div', { 'style': 'padding:0 10px 8px;display:flex;flex-direction:column;gap:4px' }, ssidBadges)
+			]);
+		});
+
+		radiosGrid.replaceChildren(...rCards);
+
+		const cols = [
+			{ id: 'net', text: tr('Network') },
+			{ id: 'mac', text: tr('MAC Address') },
+			{ id: 'host', text: tr('Hostname') },
+			{ id: 'sig', text: tr('Signal / Noise'), align: 'right' },
+			{ id: 'rx', text: tr('Rx Rate') },
+			{ id: 'tx', text: tr('Tx Rate') },
+			{ id: 'up', text: tr('Uptime'), align: 'right' }
+		];
+
+		const rows = assoc.map((a, idx) => {
+			const mac = String(a.mac || '').toUpperCase();
+			const h = hints[mac] || hints[mac.toLowerCase()] || {};
+			const ip4 = (h.ipaddrs || [])[0] || '';
+			const name = data.hostName(mac) || h.name || '';
+			const hostDisp = name && ip4 ? (name + ' (' + ip4 + ')') : (name || ip4 || '—');
+			const snr = (a.signal != null && a.noise != null) ? (' (SNR ' + (a.signal - a.noise) + ')') : '';
+			const sigTxt = a.signal != null ? (a.signal + (a.noise != null ? ' / ' + a.noise : '') + ' dBm' + snr) : '—';
+			const icls = a.signal == null ? 'fade' : a.signal >= -65 ? 'green' : a.signal >= -78 ? 'orange' : 'red';
+
+			return {
+				id: (a.ifname || '') + '_' + (mac || idx),
+				name: hostDisp,
+				_ifname: a.ifname || '',
+				_mac: mac,
+				cells: {
+					net: { t: (a.ssid || '—') + (a.ifname ? ' (' + a.ifname + ')' : ''), icon: 'wifi', icls },
+					mac: { t: mac },
+					host: { t: hostDisp },
+					sig: { t: sigTxt },
+					rx: { t: formatWifiRate(a.rx) },
+					tx: { t: formatWifiRate(a.tx) },
+					up: { t: a.connected_time != null ? fmt.time(a.connected_time) : '—' }
+				}
+			};
+		});
+
+		assocTable.setModel(cols, rows);
+	};
+
+	const w = data.watch(STATUS_SRCS, paint);
+
+	ctx.onRefresh(() => data.refresh(...STATUS_SRCS));
+	ctx.onDispose(() => { w.stop(); assocTable.destroy(); });
+	paint();
+}
+
+function renderStatusServicesTab(el, ctx) {
+	el.style.overflow = 'hidden';
+
+	const wrap = E('div', {
+		'style': 'display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0'
+	});
+	const ddnsHdr = E('div', {
+		'style': 'flex:none;padding:3px 10px;font-weight:600;border-bottom:1px solid ' + (wb.legacy ? '#A0A0A0' : 'var(--border)') + ';background:' + (wb.legacy ? '#E6E6E6' : 'var(--form)')
+	}, [ tr('Dynamic DNS') ]);
+	const upnpHdr = E('div', {
+		'style': 'flex:none;padding:3px 10px;font-weight:600;border-top:1px solid ' + (wb.legacy ? '#A0A0A0' : 'var(--border)') + ';border-bottom:1px solid ' + (wb.legacy ? '#A0A0A0' : 'var(--border)') + ';background:' + (wb.legacy ? '#E6E6E6' : 'var(--form)')
+	}, [ tr('Active UPnP Redirects') ]);
+
+	const ddnsTable = new tbl.Table({
+		key: 'status.ddns',
+		fill: true,
+		noSelectCol: true,
+		legacyIcons: true,
+		oncopy: () => nat.event(tr('Copied to clipboard'), 'ok')
+	});
+
+	const deleteUpnpRules = (rows) => nat.run(async () => {
+		for (const r of rows || [])
+			if (r._num != null)
+				await callUpnpDelete(r._num);
+
+		nat.event(tr('UPnP redirect deleted'), 'ok');
+		data.refresh('status_ext');
+	});
+
+	const upnpTable = new tbl.Table({
+		key: 'status.upnp',
+		fill: true,
+		legacyIcons: true,
+		oncopy: () => nat.event(tr('Copied to clipboard'), 'ok'),
+		actions: (rows) => [
+			{ text: 'Remove', enabled: rows.length > 0, click: () => deleteUpnpRules(rows) }
+		]
+	});
+
+	ddnsTable.el.style.flex = '1 1 0';
+	ddnsTable.el.style.minHeight = '120px';
+	upnpTable.el.style.flex = '1 1 0';
+	upnpTable.el.style.minHeight = '120px';
+	wrap.append(ddnsHdr, ddnsTable.el, upnpHdr, upnpTable.el);
+	el.appendChild(wrap);
+
+	const paint = () => {
+		const ext = get('status_ext') || {};
+		const ddnsSvcs = ext.ddns || {};
+		const uciDdns = {};
+
+		(data.sections('ddns', 'service') || []).forEach((s) => { uciDdns[s['.name']] = s; });
+
+		const allKeys = Array.from(new Set([ ...Object.keys(ddnsSvcs), ...Object.keys(uciDdns) ]));
+		const showDdns = allKeys.length > 0;
+		const showUpnp = Array.isArray(ext.upnp) || (data.sections('upnpd', 'upnpd') || []).length > 0;
+
+		ddnsHdr.hidden = !showDdns;
+		ddnsTable.el.hidden = !showDdns;
+		upnpHdr.hidden = !showUpnp;
+		upnpTable.el.hidden = !showUpnp;
+
+		ddnsTable.setModel([
+			{ id: 'cfg', text: tr('Configuration') },
+			{ id: 'host', text: tr('Lookup Hostname') },
+			{ id: 'ip', text: tr('Registered IP') },
+			{ id: 'net', text: tr('Network') },
+			{ id: 'next', text: tr('Next Update') }
+		], allKeys.map((k) => {
+			const st = ddnsSvcs[k] || {};
+			const uc = uciDdns[k] || {};
+			const active = !!(st.pid || (st.ip && st.next_update && st.next_update !== 'Stopped'));
+
+			return {
+				id: k,
+				name: k,
+				cls: uc.enabled === '0' ? 'dis' : '',
+				cells: {
+					cfg: { t: k, icon: 'dns', icls: active ? 'green' : 'fade' },
+					host: { t: uc.lookup_host || uc.domain || '—' },
+					ip: { t: st.ip || tr('No Data') },
+					net: { t: (uc.use_ipv6 === '1' ? 'IPv6' : 'IPv4') + ' / ' + (uc['interface'] || 'wan') },
+					next: { t: st.next_update ? tr(st.next_update) : tr('Unknown') }
+				}
+			};
+		}));
+
+		upnpTable.setModel([
+			{ id: 'host', text: tr('Client Name') },
+			{ id: 'addr', text: tr('Client Address') },
+			{ id: 'cport', text: tr('Client Port'), align: 'right' },
+			{ id: 'eport', text: tr('External Port'), align: 'right' },
+			{ id: 'proto', text: tr('Protocol') },
+			{ id: 'exp', text: tr('Expires'), align: 'right' },
+			{ id: 'desc', text: tr('Description') }
+		], (ext.upnp || []).map((rule, idx) => ({
+			id: 'upnp_' + (rule.num ?? idx),
+			name: rule.descr || String(rule.extport || idx),
+			_num: rule.num,
+			cells: {
+				host: { t: rule.host_hint || tr('Unknown'), icon: 'host', icls: 'cyan' },
+				addr: { t: rule.intaddr || '—' },
+				cport: { t: String(rule.intport ?? '') },
+				eport: { t: String(rule.extport ?? '') },
+				proto: { t: String(rule.proto || '').toUpperCase() },
+				exp: { t: rule.expires > 0 ? fmt.time(rule.expires) : '—' },
+				desc: { t: rule.descr || '—' }
+			}
+		})));
+	};
+
+	const w = data.watch(STATUS_SRCS, paint);
+
+	ctx.onRefresh(() => data.refresh(...STATUS_SRCS));
+	ctx.onDispose(() => { w.stop(); ddnsTable.destroy(); upnpTable.destroy(); });
+	paint();
+}
+
+const status = {
+	id: 'status', title: 'Status', icon: 'graph', always: true, custom: true,
+	width: 960, height: 650, minW: 580, minH: 400,
+	src: STATUS_SRCS,
+	pages: { 'admin/status/overview': 'overview' },
+	tabs: [
+		{ id: 'overview', title: 'Overview', render: renderStatusOverviewTab },
+		{ id: 'ports', title: 'Port Status', render: renderStatusPortsTab },
+		{ id: 'dhcp', title: 'DHCP Leases', render: renderStatusDhcpTab },
+		{ id: 'wireless', title: 'Wireless', need: hasStatusWifi, render: renderStatusWifiTab },
+		{ id: 'services', title: 'DDNS & UPnP', need: hasStatusServices, render: renderStatusServicesTab }
+	]
+};
+
 return baseclass.extend({ __init__() {
 	nat.register('quickset', quickset);
+	nat.register('status', status);
 	nat.define(resources, health, identity, clock, logging, password, sshkeys, scheduler, startup, processes, disks, leds, history, backup, files, log, ping, traceroute, lookup, torch, sniffer, ipscan, wol, traffic, reboot, shutdown);
 } });
